@@ -12,3 +12,11 @@
 
 ## Cập nhật
 Khi sửa `app.js` hoặc `index.html`, hãy tăng hằng số `C` trong `sw.js` để điện thoại tải bản mới.
+
+## Máy chủ (thông báo nhắc giờ và đồng bộ)
+Thư mục `server/` là một Cloudflare Worker (`routine-api`) dùng cơ sở dữ liệu D1 và có lịch chạy mỗi phút.
+- `worker.js`: API đồng bộ, lưu đăng ký Web Push và gửi nhắc nhở (VAPID tự sinh, không cần secret).
+- `schema.sql`: các bảng trong D1.
+- `deploy.sh`: triển khai bằng Cloudflare REST API (`CF_ACCOUNT=<account id> CF_TOKEN=<token> ./server/deploy.sh`).
+
+Mỗi người dùng được nhận diện bằng một mã đồng bộ ngẫu nhiên tạo trên máy. Máy chủ chỉ lưu giá trị băm SHA-256 của mã này.

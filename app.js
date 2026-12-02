@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.0.1';
+const VER='1.1.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -78,7 +78,7 @@ let S=null;try{S=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
 function normalize(){if(!S||S.v!==2)S=SEED();for(const k of['habits','tasks','notes'])if(!Array.isArray(S[k]))S[k]=[];if(!S.log||typeof S.log!=='object')S.log={};
   for(const t of S.tasks){t.subs=Array.isArray(t.subs)?t.subs:[];t.files=Array.isArray(t.files)?t.files:[];t.d=t.d||'';t.t=t.t||''}}
 normalize();
-function save(){S.u=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Không lưu được: bộ nhớ đầy')}}
+function save(){S.u=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Không lưu được: bộ nhớ đầy')}cloudSchedule()}
 try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
 
 /* files in IndexedDB */
@@ -126,7 +126,7 @@ const sheetOpen=()=>sh.classList.contains('open');
 function openSheet(build,onClose,label){lastFocus=document.activeElement;sh.innerHTML='';const pn=mk('div','pn');sh.appendChild(pn);
   sh.setAttribute('aria-label',label||'');shClose=onClose||null;sh.classList.add('open');document.documentElement.style.overflow='hidden';build(pn)}
 function closeSheet(skip){if(!sheetOpen())return;const cb=shClose;shClose=null;sh.classList.remove('open');document.documentElement.style.overflow='';
-  setTimeout(()=>{if(!sheetOpen())sh.innerHTML=''},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}}
+  setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}}
 sh.addEventListener('click',e=>{if(e.target===sh)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOpen())closeSheet()});
 
@@ -455,7 +455,7 @@ function addToCalendar(t){if(!t.rem)return;
   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Moi Ngay//VI','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${t.id}-${st}@moingay`,`DTSTAMP:${now}`,`DTSTART:${st}`,'DURATION:PT15M',`SUMMARY:${e(t.t||'Công việc')}`,t.d?`DESCRIPTION:${e(t.d)}`:'','BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${e(t.t||'Công việc')}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
   const a=mk('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='nhac-viec.ics';document.body.append(a);a.click();a.remove()}
 function checkRem(){const now=Date.now();let ch=false;
-  for(const t of S.tasks){if(t.done||!t.rem||t.remN)continue;if(new Date(t.rem).getTime()<=now){t.remN=true;ch=true;toast('Nhắc: '+t.t,'bell')}}
+  for(const t of S.tasks){if(t.done||!t.rem||t.remN)continue;if(new Date(t.rem).getTime()<=now){t.remN=true;ch=true;if(!cloud.push)toast('Nhắc: '+t.t,'bell')}}
   if(ch)save()}
 
 /* ================= NOTES ================= */
@@ -502,8 +502,75 @@ async function restore(o){if(o.v===1){S.habits=o.habits.filter(h=>h&&h.id&&h.t);
     for(const[id,url]of Object.entries(files)){try{await fput(id,await (await fetch(url)).blob())}catch(e){}}
     S=o;normalize()}
   save();renderAll();toast('Đã khôi phục dữ liệu','check')}
+/* ================= CLOUD: đồng bộ + thông báo ================= */
+const API='https://routine-api.minhtuandesign.workers.dev',CK='moingay-cloud';
+let cloud={};try{cloud=JSON.parse(localStorage.getItem(CK)||'{}')||{}}catch(e){}
+const saveCloud=()=>{try{localStorage.setItem(CK,JSON.stringify(cloud))}catch(e){}};
+const genKey=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function api(path,method='GET',body,key){const r=await fetch(API+path,{method,headers:{Authorization:'Bearer '+(key||cloud.key),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+const remItems=()=>{const now=Date.now();return S.tasks.filter(t=>!t.done&&t.rem).map(t=>({tid:t.id,at:new Date(t.rem).getTime(),title:t.t,
+  body:t.d?t.d.split('\n')[0]:(t.due?'Hạn: '+dueLabel(t.due):'Đến giờ làm việc này')})).filter(x=>x.at>now-60e3)};
+let cT=0,cBusy=false,pendingRemote=null,lastPull=0;
+function cloudSchedule(){if(!cloud.key)return;clearTimeout(cT);cT=setTimeout(cloudPush,2000)}
+async function cloudPush(){if(!cloud.key)return;if(cBusy){cloudSchedule();return}cBusy=true;
+  try{const r=await api('/sync','PUT',{data:S,u:S.u});
+    if(!r.applied&&r.u>S.u){cBusy=false;await cloudPull();return}
+    if(cloud.push)await api('/rems','PUT',{items:remItems()});
+    cloud.last=Date.now();cloud.err='';saveCloud()}
+  catch(e){cloud.err=navigator.onLine===false?'Đang ngoại tuyến':String(e.message||e);saveCloud()}finally{cBusy=false}}
+async function cloudPull(){if(!cloud.key)return;lastPull=Date.now();
+  try{const r=await api('/sync');cloud.last=Date.now();cloud.err='';saveCloud();
+    if(r.data&&r.u>S.u){if(busy||tbusy||sheetOpen())pendingRemote=r;else applyRemote(r)}
+    else if(r.u<S.u)cloudSchedule()}
+  catch(e){cloud.err=navigator.onLine===false?'Đang ngoại tuyến':String(e.message||e);saveCloud()}}
+function applyRemote(r){S=r.data;normalize();S.u=r.u;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}pendingRemote=null;renderAll();show(view)}
+const pushSupported=()=>'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window;
+async function enablePush(){
+  if(!pushSupported()){toast(isIOS&&!standalone()?'Hãy cài app lên màn hình chính trước':'Trình duyệt này không hỗ trợ thông báo');return false}
+  const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Bạn chưa cho phép thông báo');return false}
+  try{if(!cloud.key){cloud.key=genKey();saveCloud()}
+    const reg=await navigator.serviceWorker.ready;const{key}=await(await fetch(API+'/vapid')).json();
+    let sub=await reg.pushManager.getSubscription();if(sub&&cloud.vapid&&cloud.vapid!==key){await sub.unsubscribe();sub=null}
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64d(key)});
+    await api('/push','PUT',{sub:sub.toJSON()});cloud.push=true;cloud.vapid=key;saveCloud();await cloudPush();toast('Đã bật thông báo','bell');return true}
+  catch(e){toast('Không bật được thông báo: '+(e.message||e));return false}}
+async function disablePush(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+  if(sub){await api('/push','DELETE',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){}cloud.push=false;saveCloud()}
+function drawCloud(box,pn){
+  if(!cloud.key){box.innerHTML=`<button class="si" id="cOn" type="button">${ui('bell')}<div>Bật thông báo &amp; đồng bộ<small>Nhắc đúng giờ kể cả khi app đóng. Dữ liệu được sao lưu tự động lên máy chủ riêng của bạn.</small></div></button>
+    <button class="si" id="cJoin" type="button">${ui('paste')}<div>Dùng mã đồng bộ có sẵn<small>Lấy dữ liệu từ máy khác của bạn</small></div></button>
+    <div id="cJB" hidden><input class="pin1" id="cJI" placeholder="Dán mã đồng bộ" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Mã đồng bộ"><p class="m" id="cJM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="cJGo" type="button">Kết nối</button></div></div>`;
+    $('#cOn',box).onclick=async()=>{const ok=pushSupported()&&(!isIOS||standalone())?await enablePush():false;
+      if(!cloud.key){cloud.key=genKey();saveCloud()}await cloudPush();if(!ok&&!cloud.push)toast('Đã bật đồng bộ'+(isIOS&&!standalone()?'. Cài app lên MH chính để bật thông báo':''),'check');drawCloud(box,pn)};
+    $('#cJoin',box).onclick=()=>{$('#cJB',box).hidden=false;$('#cJI',box).focus()};
+    let remote=null;$('#cJGo',box).onclick=async()=>{const k=$('#cJI',box).value.trim(),M=$('#cJM',box);if(k.length<32){M.textContent='Mã không đúng (cần ít nhất 32 ký tự).';return}
+      if(remote){cloud.key=k;saveCloud();applyRemote(remote);closeSheet(true);toast('Đã lấy dữ liệu đồng bộ','check');return}
+      try{const r=await api('/sync','GET',null,k);
+        if(!r.data){cloud.key=k;saveCloud();await cloudPush();drawCloud(box,pn);toast('Đã kết nối','check');return}
+        remote=r;M.textContent='Sẽ thay dữ liệu trên máy này bằng: '+describe(r.data)+'.';$('#cJGo',box).textContent='Thay thế dữ liệu'}
+      catch(e){M.textContent='Không kết nối được: '+(e.message||e)}};
+    return}
+  const st=cloud.err?('Lỗi: '+cloud.err):(cloud.last?'Lần cuối '+fmtWhen(cloud.last).toLowerCase():'Đang đồng bộ…');
+  box.innerHTML=(cloud.push?`<div class="si">${ui('bell')}<div>Thông báo đang bật<small>Nhắc giờ được gửi kể cả khi app đóng</small></div><button class="mb" id="cTest" type="button">Gửi thử</button></div>`
+    :`<button class="si" id="cPush" type="button">${ui('bell')}<div>Bật thông báo trên máy này<small>${isIOS&&!standalone()?'Cần cài app lên màn hình chính trước':'Nhắc giờ kể cả khi app đóng'}</small></div></button>`)+
+    `<button class="si" id="cSync" type="button">${ui('up')}<div>Đồng bộ ngay<small id="cSt"></small></div></button>
+    <button class="si" id="cKey" type="button">${ui('paste')}<div>Sao chép mã đồng bộ<small>Dán mã này vào máy khác để dùng chung dữ liệu. Giữ bí mật.</small></div></button>
+    ${cloud.push?`<button class="si" id="cPOff" type="button">${ui('x')}<div>Tắt thông báo trên máy này</div></button>`:''}
+    <button class="si dz" id="cOff" type="button">${ui('x')}<div>Ngắt đồng bộ trên máy này<small>Dữ liệu trên máy vẫn giữ nguyên</small></div></button>`;
+  $('#cSt',box).textContent=st+' · tập tin đính kèm chỉ lưu trên máy';
+  const p=$('#cPush',box);if(p)p.onclick=async()=>{await enablePush();drawCloud(box,pn)};
+  const t=$('#cTest',box);if(t)t.onclick=async()=>{t.disabled=true;try{const r=await api('/test','POST');toast(r.results.some(x=>x===201||x===200)?'Đã gửi, chờ vài giây…':'Gửi lỗi: '+r.results.join(', '),'bell')}catch(e){toast('Gửi lỗi: '+(e.message||e))}t.disabled=false};
+  $('#cSync',box).onclick=async()=>{$('#cSt',box).textContent='Đang đồng bộ…';await cloudPush();await cloudPull();drawCloud(box,pn)};
+  $('#cKey',box).onclick=async()=>{try{await navigator.clipboard.writeText(cloud.key);toast('Đã chép mã đồng bộ','check')}catch(e){$('#cKey small',box).textContent=cloud.key}};
+  const po=$('#cPOff',box);if(po)po.onclick=async()=>{await disablePush();drawCloud(box,pn);toast('Đã tắt thông báo')};
+  let armed=false;$('#cOff',box).onclick=async e=>{if(!armed){armed=true;$('small',e.currentTarget).textContent='Bấm lần nữa để ngắt. Hãy chép mã trước nếu muốn kết nối lại.';return}
+    await disablePush();cloud={};saveCloud();drawCloud(box,pn);toast('Đã ngắt đồng bộ')}}
+
 function openSettings(){openSheet(pn=>{
-  pn.innerHTML=`<h2>Cài đặt</h2><p class="m">Dữ liệu chỉ lưu trên máy này. Hãy sao lưu định kỳ, nhất là trước khi xoá app.</p>
+  pn.innerHTML=`<h2>Cài đặt</h2><p class="m">${cloud.key?'Dữ liệu lưu trên máy và được đồng bộ lên máy chủ riêng của bạn.':'Dữ liệu chỉ lưu trên máy này. Hãy bật đồng bộ hoặc sao lưu định kỳ.'}</p>
+  <div class="sh2">Thông báo &amp; đồng bộ</div><div class="sl" id="cloudBox"></div><div class="sh2">Dữ liệu</div>
   <div class="sl">
     <button class="si" id="sBak" type="button">${ui('down')}<div>Sao lưu dữ liệu<small>Tạo file .json, lưu vào Tệp hoặc gửi đi</small></div></button>
     <label class="si" for="sFile" tabindex="0" role="button">${ui('up')}<div>Khôi phục từ file sao lưu<small>Thay thế toàn bộ dữ liệu hiện tại</small></div></label><input type="file" id="sFile" accept="application/json,.json" hidden>
@@ -513,6 +580,7 @@ function openSettings(){openSheet(pn=>{
     <div class="si">${ui('share')}<div>Cài lên màn hình chính<small>${standalone()?'Đang chạy như ứng dụng':'Mở bằng Safari → Chia sẻ → Thêm vào MH chính'}</small></div></div>
     <button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button>
   </div><p class="m" style="margin:14px 0 0">Mỗi ngày · phiên bản ${VER}</p>`;
+  drawCloud($('#cloudBox',pn),pn);
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
   $('#sBak',pn).onclick=backup;
@@ -544,14 +612,15 @@ function show(v){if(!VIEWS[v])v='habit';view=v;for(const k in VIEWS)$('#v-'+k).h
 function renderAll(){renderHabits();renderTasks();renderNotes();drawHint()}
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.row,.day.can,label[role=button]')){e.preventDefault();e.target.click()}});
 
-function tick(){checkRem();if(busy||tbusy||sheetOpen())return;const t=key(new Date());
+function tick(){checkRem();if(busy||tbusy||sheetOpen())return;if(pendingRemote)applyRemote(pendingRemote);if(cloud.key&&Date.now()-lastPull>60e3)cloudPull();const t=key(new Date());
   if(t!==TODAY){const wasT=sel===TODAY;TODAY=t;if(wasT)setSel(TODAY);renderAll()}}
-setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick()}});
+addEventListener('online',()=>{if(cloud.key){cloudPush();cloudPull()}});
 addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S=JSON.parse(e.newValue);normalize();renderAll()}catch(err){}}});
 
 renderAll();
 let start='habit';try{start=location.hash.slice(1)||localStorage.getItem('moingay-tab')||'habit'}catch(e){}
-show(start);checkRem();
+show(start);checkRem();if(cloud.key)cloudPull();
 
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   navigator.serviceWorker.register('sw.js').then(reg=>{reg.onupdatefound=()=>{const w=reg.installing;if(!w)return;
