@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.0.0';
+const VER='1.0.1';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,6 +43,7 @@ const U={
  search:'<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/>',
  share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4M12 2v13"/>',
  chev:'<path d="M15 18l-6-6 6-6"/>',
+ chevR:'<path d="M9 18l6-6-6-6"/>',
  down:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
  up:'<path d="M12 21V9M7 14l5-5 5 5M5 3h14"/>',
  paste:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
@@ -315,6 +316,67 @@ async function taskToggle(id){if(tbusy)return;const t=S.tasks.find(x=>x.id===id)
       await fly(p0,()=>center(nic.getBoundingClientRect()),10,34,TICON,true);nic.classList.remove('hide');pop(nic,1.12)}
   }}finally{tbusy=false}}
 
+/* ---- date / time picker (bottom sheet) ---- */
+const toK=d=>key(d)+'T'+hm(d);
+function pick({mode,value,due}){return new Promise(resolve=>{
+  const dt=mode==='datetime',now=new Date();
+  let selK=null,H=8,M=0;
+  if(value){selK=value.slice(0,10);if(dt){H=+value.slice(11,13);M=Math.round(+value.slice(14,16)/5)*5;if(M===60){M=55}}}
+  else if(dt){selK=due&&due>=TODAY?due:TODAY;if(selK===TODAY){const n=new Date(now.getTime()+60*60e3);H=n.getHours();M=0;if(H<now.getHours()){selK=tomorrow();H=8}}}
+  let vy,vm;{const b=fromKey(selK||TODAY);vy=b.getFullYear();vm=b.getMonth()}
+  const ov=mk('div','pk');ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label',dt?'Chọn giờ nhắc':'Chọn ngày');
+  const quick=[];
+  if(dt){const r=new Date(now.getTime()+60*60e3);r.setMinutes(Math.ceil(r.getMinutes()/5)*5,0,0);quick.push(['Sau 1 giờ',toK(r)]);
+    if(now.getHours()<19)quick.push(['Tối nay 20:00',TODAY+'T20:00']);
+    quick.push(['Sáng mai 08:00',tomorrow()+'T08:00']);
+    if(due&&due>tomorrow())quick.push([`${WD[fromKey(due).getDay()]} ${fromKey(due).getDate()}/${fromKey(due).getMonth()+1}, 08:00`,due+'T08:00']);
+    else quick.push(['Thứ Hai 08:00',nextMon()+'T08:00'])}
+  else quick.push(['Hôm nay',TODAY],['Ngày mai',tomorrow()],['Cuối tuần',key(addDays(fromKey(TODAY),(6-fromKey(TODAY).getDay()+7)%7||7))],['Tuần tới',nextMon()]);
+  ov.innerHTML=`<div class="pkp"><div class="pkh"><h3>${dt?'Nhắc tôi lúc':'Chọn ngày'}</h3><button class="xb" type="button" data-a="x" aria-label="Đóng">${ui('x')}</button></div>
+    <div class="qk">${quick.map((q,i)=>`<button type="button" class="chip" data-q="${i}"></button>`).join('')}</div>
+    <div class="mh"><button type="button" class="nv" data-a="prev" aria-label="Tháng trước">${ui('chev')}</button><div class="mt" aria-live="polite"></div><button type="button" class="nv" data-a="next" aria-label="Tháng sau">${ui('chevR')}</button></div>
+    <div class="dow">${['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cg" role="grid"></div>
+    ${dt?`<div class="tm"><span class="tml">${ui('clock')}Giờ</span><div class="whw"><div class="wh" data-w="h" aria-label="Giờ"></div><b>:</b><div class="wh" data-w="m" aria-label="Phút"></div></div></div>`:''}
+    <div class="pks" id="pkS"></div>
+    <div class="pkf"><button type="button" class="btn no" data-a="clr">${dt?'Bỏ nhắc':'Bỏ ngày'}</button><span class="sp"></span><button type="button" class="btn ok" data-a="ok">Xong</button></div></div>`;
+  $$('[data-q]',ov).forEach(b=>b.textContent=quick[+b.dataset.q][0]);
+  document.body.append(ov);requestAnimationFrame(()=>ov.classList.add('open'));
+  const cg=$('.cg',ov),S2=$('#pkS',ov),okB=$('[data-a=ok]',ov);
+  const result=()=>dt?(selK?`${selK}T${pad(H)}:${pad(M)}`:null):selK;
+  const close=v=>{ov.classList.remove('open');window.removeEventListener('keydown',onKey,true);setTimeout(()=>ov.remove(),260);resolve(v)};
+  if(!dt)okB.hidden=true;
+  const summary=()=>{if(!dt){S2.textContent='Chạm vào một ngày để chọn';S2.classList.add('hn');return}
+    if(!selK){S2.textContent=dt?'Chọn ngày và giờ':'Chưa chọn ngày';okB.disabled=true;return}
+    const d=fromKey(selK),past=dt&&new Date(result()).getTime()<Date.now();
+    S2.textContent=`${WL[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`+(dt?` · ${pad(H)}:${pad(M)}`:'')+(past?' · đã qua':'');
+    S2.classList.toggle('bad',past);okB.disabled=past};
+  const drawCal=(dir)=>{const first=new Date(vy,vm,1),off=(first.getDay()+6)%7,dim=new Date(vy,vm+1,0).getDate(),rows=Math.ceil((off+dim)/7);
+    $('.mt',ov).textContent=`Tháng ${vm+1}, ${vy}`;let h='';
+    for(let i=0;i<rows*7;i++){const d=new Date(vy,vm,1-off+i),k=key(d),out=d.getMonth()!==vm,dis=dt&&k<TODAY;
+      h+=`<button type="button" class="dc${out?' out':''}${k===TODAY?' td':''}${k===selK?' sel':''}" data-k="${k}"${dis?' disabled':''} aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}" aria-pressed="${k===selK}">${d.getDate()}</button>`}
+    cg.innerHTML=h;if(dir&&!RM)cg.animate([{transform:`translateX(${dir*28}px)`,opacity:0},{transform:'none',opacity:1}],{duration:240,easing:E});summary()};
+  const go=n=>{vm+=n;if(vm<0){vm=11;vy--}if(vm>11){vm=0;vy++}drawCal(n)};
+  cg.onclick=e=>{const b=e.target.closest('.dc');if(!b||b.disabled)return;const k=b.dataset.k;
+    if(!dt){close(k);return}
+    selK=k;const d=fromKey(k);if(d.getMonth()!==vm||d.getFullYear()!==vy){vy=d.getFullYear();vm=d.getMonth();drawCal(0)}else{$$('.dc',cg).forEach(x=>{const on=x.dataset.k===k;x.classList.toggle('sel',on);x.setAttribute('aria-pressed',on)});pop(b,1.12);summary()}};
+  let sx=null;cg.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+  cg.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50)go(dx<0?1:-1)});
+  ov.onclick=e=>{if(e.target===ov){close(undefined);return}const a=e.target.closest('[data-a]')?.dataset.a,qb=e.target.closest('[data-q]');
+    if(qb){close(quick[+qb.dataset.q][1]);return}
+    if(a==='x')close(undefined);else if(a==='prev')go(-1);else if(a==='next')go(1);else if(a==='clr')close(null);else if(a==='ok'&&!okB.disabled)close(result())};
+  const onKey=e=>{if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();close(undefined)}};window.addEventListener('keydown',onKey,true);
+  if(dt){const mkWheel=(el,vals,cur,set)=>{const sc=mk('div','whs');sc.tabIndex=0;sc.setAttribute('role','listbox');
+      vals.forEach(v=>{const it=mk('div','whi');it.textContent=pad(v);it.dataset.v=v;sc.append(it)});el.append(sc);
+      const idx=()=>Math.max(0,Math.min(vals.length-1,Math.round(sc.scrollTop/44)));
+      const mark=()=>{const i=idx();$$('.whi',sc).forEach((x,j)=>x.classList.toggle('on',j===i));set(vals[i]);summary()};
+      let t;sc.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(mark,70)});
+      sc.onclick=e=>{const it=e.target.closest('.whi');if(it)sc.scrollTo({top:[...sc.children].indexOf(it)*44,behavior:RM?'auto':'smooth'})};
+      sc.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sc.scrollTo({top:(idx()+(e.key==='ArrowDown'?1:-1))*44})}};
+      requestAnimationFrame(()=>{sc.scrollTop=Math.max(0,vals.indexOf(cur))*44;mark()})};
+    mkWheel($('[data-w=h]',ov),[...Array(24).keys()],H,v=>H=v);
+    mkWheel($('[data-w=m]',ov),[...Array(12).keys()].map(i=>i*5),M,v=>M=v)}
+  drawCal(0);setTimeout(()=>$('.sel,.td',cg)?.focus({preventScroll:true}),50)})}
+
 /* ---- task form ---- */
 const blankTask=due=>({id:uid(),t:'',d:'',due:due||null,rem:null,subs:[],files:[],done:false,doneAt:null,c:Date.now()});
 function openTask(id){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex)return;
@@ -351,13 +413,11 @@ function openTask(id){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex)ret
     const drawDue=()=>{const box=$('#fDue',pn),opts=[['Hôm nay',TODAY],['Ngày mai',tomorrow()],['Tuần tới',nextMon()]];box.innerHTML='';
       for(const[l,v]of opts){const b=mk('button','chip'+(d.due===v?' on':''));b.type='button';b.textContent=l;b.onclick=()=>{d.due=d.due===v?null:v;drawDue()};box.append(b)}
       const custom=d.due&&!opts.some(o=>o[1]===d.due);
-      const c=mk('span','chip'+(custom?' on':''));c.textContent=custom?fmtShort(d.due):'Tùy chỉnh';
-      const inp=mk('input','ov');inp.type='date';inp.value=d.due||'';inp.setAttribute('aria-label','Chọn ngày');
-      inp.onclick=()=>{try{inp.showPicker()}catch(e){}};inp.onchange=()=>{d.due=inp.value||null;drawDue()};c.append(inp);box.append(c)};
+      const c=mk('button','chip'+(custom?' on':''));c.type='button';c.textContent=custom?fmtShort(d.due):'Tùy chỉnh';
+      c.onclick=async()=>{const v=await pick({mode:'date',value:d.due});if(v!==undefined){d.due=v;drawDue()}};box.append(c)};
     const drawRem=()=>{const box=$('#fRem',pn);box.innerHTML='';
-      const lab=mk('span','pl'+(d.rem?' set':''));lab.textContent=d.rem?'Nhắc lúc '+remText(d.rem):'Nhắc tôi lúc';
-      const inp=mk('input','ov');inp.type='datetime-local';inp.value=d.rem||'';inp.setAttribute('aria-label','Chọn giờ nhắc');
-      inp.onclick=()=>{try{inp.showPicker()}catch(e){}};inp.onchange=()=>{d.rem=inp.value||null;d.remN=false;drawRem()};lab.append(inp);box.append(lab);
+      const lab=mk('button','pl'+(d.rem?' set':''));lab.type='button';lab.textContent=d.rem?'Nhắc lúc '+remText(d.rem):'Nhắc tôi lúc';
+      lab.onclick=async()=>{const v=await pick({mode:'datetime',value:d.rem,due:d.due});if(v!==undefined){d.rem=v;d.remN=false;drawRem()}};box.append(lab);
       if(d.rem){const m=mk('div','mini');m.innerHTML=`<button type="button" id="fIcs">${ui('cal')}Thêm vào Lịch iPhone</button><button type="button" class="g" id="fRemX">${ui('x')}Bỏ nhắc</button>`;box.append(m);
         $('#fIcs',pn).onclick=()=>addToCalendar(d);$('#fRemX',pn).onclick=()=>{d.rem=null;drawRem()}}};
     const drawSubs=()=>{const box=$('#fSubs',pn),ring=$('#fRing',pn);box.innerHTML='';const n=d.subs.length,k=d.subs.filter(s=>s.done).length;
