@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.16.2';
+const VER='1.16.3';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,16 +114,22 @@ function hSwitch(){const l=document.createElement('label');l.className='hpt';l.s
   const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;
   i.addEventListener('click',e=>e.stopPropagation());l.append(i);return l}
 /* kind: tick (chạm nhẹ), ok (thành công), warn (xoá, lỗi) */
+let hTick=0;
 function hap(kind='tick'){if(!hapOn)return;
+  if(kind==='tick'){const t=performance.now();if(t-hTick<120)return;hTick=t}   // một cú chạm chỉ rung một lần
   if(HVB){try{navigator.vibrate(HPAT[kind]||8)}catch(e){}return}
   if(!HSW||performance.now()-hNative<450)return;          // ngón tay vừa chạm vào lớp phủ: iOS đã rung rồi
   if(!hLbl){hLbl=hSwitch();hLbl.classList.add('hg');document.body.append(hLbl)}
   const n=kind==='warn'?3:kind==='ok'?2:1;try{hLbl.click()}catch(e){}for(let j=1;j<n;j++)setTimeout(()=>{try{hLbl.click()}catch(e){}},j*90)}
-/* những chỗ được chạm thường xuyên sẽ có lớp phủ rung (chỉ trên WebKit có công tắc) */
-const HSEL=['#hcard .rw>.row','#hcard .wn button','#hcard .day.can','#tcard .rw .cb','.tab','#fab','.hs','.btn.ok','#fDel','#nDel','#nPin','#cmS','#cmD','.pn .cb','.pn .rm','[role=switch]','.seg button','.cseg button','.wipe','.dz'].join(',');
+/* mọi điều khiển để đánh dấu, chuyển hoặc chọn đều rung nhẹ khi bấm: iPhone qua lớp phủ công tắc, Android qua bộ nghe click bên dưới.
+   Không rung khi cuộn hay bấm vào vùng không phải điều khiển. */
+const HSEL=['#hcard .rw>.row','#hcard .wn button','#hcard .day.can','#tcard .rw .cb','#tMore','.tab','#fab','.hs','.btn.ok','#fDel','#nDel','#nPin','#cmS','#cmD',
+  '.pn .cb','.pn .rm','[role=switch]','.seg button','.cseg button','.wipe','.dz',
+  '#ccard [data-cv]','#ccard [data-w]','#ccard [data-m]','#ccard .cd','#cRf','.chip','.cg .dc','.pn [data-l]','#cmC [data-c]','.ip button','.bk2'].join(',');
 function hScan(root=document){if(!HSW||!hapOn)return;
   for(const el of root.querySelectorAll(HSEL)){if(el.querySelector(':scope>.hpt')||el.type==='submit')continue;
     if(getComputedStyle(el).position==='static')el.style.position='relative';el.append(hSwitch())}}
+if(HVB)document.addEventListener('click',e=>{const el=e.isTrusted&&e.target.closest?.(HSEL);if(el&&!el.disabled)hap()},true);
 if(HSW){let hq=0;new MutationObserver(()=>{if(!hq)hq=requestAnimationFrame(()=>{hq=0;hScan()})}).observe(document.body,{childList:true,subtree:true});
   const hn=e=>{if(e.isTrusted&&e.target.classList?.contains('hpt'))hNative=performance.now()};
   document.addEventListener('pointerdown',hn,true);document.addEventListener('click',hn,true)}
