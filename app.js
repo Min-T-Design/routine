@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.15.0';
+const VER='1.15.1';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1287,6 +1287,11 @@ const TOURS={
   {el:()=>firstOf('#notes .nc'),t:'Ghi chú của bạn',p:'Chạm để mở và sửa, mọi thay đổi đều tự lưu. Ghi chú đã ghim luôn nằm trên cùng.'},
   {el:()=>shown($('#fab')),t:'Viết ghi chú mới',p:'Chạm để bắt đầu viết. Dùng nút ghim trong ghi chú để giữ nó ở đầu danh sách.'}]};
 
+/* hình khung theo hình phần tử: đọc border-radius thật; tròn/pill thì khung tròn/pill, vuông/chữ nhật thì bo đúng bán kính + phần đệm */
+function shapeRadius(el,r,w,h,pad){const v=(getComputedStyle(el).borderTopLeftRadius||'0').split(' ')[0],half=Math.min(r.width,r.height)/2;
+  let px=v.endsWith('%')?parseFloat(v)/100*r.width:parseFloat(v)||0;px=Math.min(px,half);
+  if(half>0&&px>=half-.5)return Math.min(w,h)/2;
+  return Math.min(Math.max(px,3)+pad,Math.min(w,h)/2)}
 var KM=null,kmWant=null,kmT=0;
 /* không chen ngang: chờ onboarding xong, sheet đóng và bàn phím ẩn rồi mới hiện */
 const kmBlocked=()=>!introSeen()||!!$('#ob')||sheetOpen()||!!document.activeElement?.matches?.('input,textarea,select,[contenteditable]');
@@ -1319,7 +1324,8 @@ function startCoach(v){const steps=TOURS[v].filter(s=>shown(s.el()));if(!steps.l
   function place(){if(KM?.root!==root)return;const s=steps[KM.i];if(!s)return;const el=shown(s.el())||KM.last;if(!el)return;KM.last=el;
     const z=bounds(),r=el.getBoundingClientRect(),pad=el.matches('#gear,#fab,.cb')?5:el.matches('#tabs')?4:8;
     let x0=Math.max(6,r.left-pad),y0=Math.max(z.t-4,r.top-pad),x1=Math.min(z.w-6,r.right+pad),y1=Math.min(z.b+4,r.bottom+pad);if(y1<y0+24)y1=y0+24;
-    const w=x1-x0,h=y1-y0,br=getComputedStyle(el).borderTopLeftRadius,rad=br.includes('%')||parseFloat(br)>=Math.min(r.width,r.height)/2?Math.min(w,h)/2:Math.min(h/2,(parseFloat(br)||10)+pad);
+    const w=x1-x0,h=y1-y0,rad=shapeRadius(el,r,w,h,pad);
+    H.style.setProperty('--km-r',rad+'px');
     Object.assign(H.style,{transform:`translate(${x0}px,${y0}px)`,width:w+'px',height:h+'px',borderRadius:rad+'px'});
     const bw=Math.min(z.w-32,340);B.style.width=bw+'px';const bh=B.offsetHeight,gap=16;
     const below=z.b-y1-gap,above=y0-z.t-gap,down=below>=bh||(below>=above&&above<bh);
