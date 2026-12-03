@@ -97,7 +97,17 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .dg i,.dg .strip{display:block;font-style:normal}
 .dg i{height:22px;line-height:22px;text-align:center}
 .dg .strip{will-change:transform}
-.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.wn{display:flex;align-items:center;gap:6px;margin-top:14px;min-height:32px}
+.wn .wt{font-size:13px;font-weight:600;color:var(--mute);margin-right:auto;white-space:nowrap}
+.wn .wtd{position:relative;height:30px;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;color:var(--gtext);background:var(--gsoft);border-radius:99px;padding:0 12px;margin-right:2px;white-space:nowrap}
+.wn .wtd span{display:block;line-height:1;text-box:trim-both cap alphabetic}
+.wn .wtd::before{content:"";position:absolute;inset:-7px 0}
+.wn .wb{position:relative;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--chip);color:var(--ink);transition:opacity .2s,transform .15s}
+.wn .wb::before{content:"";position:absolute;inset:-7px}
+.wn .wb:active{transform:scale(.9)}
+.wn .wb:disabled{opacity:.35}
+.wn .wb svg.u{width:16px;height:16px;stroke-width:2.4}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:10px;touch-action:pan-y;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .wk .c{display:flex;flex-direction:column;align-items:center;gap:7px}
 .wk .l{font-size:11.5px;color:var(--mute)}
 .wk .l.td{color:var(--ink);font-weight:650}
