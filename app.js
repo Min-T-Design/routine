@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.2.0';
+const VER='1.3.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,7 +52,8 @@ const U={
  grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'};
 const ui=n=>`<svg viewBox="0 0 24 24" class="u" aria-hidden="true">${U[n]}</svg>`;
 const CHK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const FLAME='<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>';
+const FP='M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z';
+const FLAME=`<defs><linearGradient id="flg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb53a"/><stop offset=".55" stop-color="#ff7a22"/><stop offset="1" stop-color="#f04d1c"/></linearGradient><linearGradient id="flc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffc53d"/></linearGradient></defs><path class="ol" d="${FP}"/><g class="fi"><path class="fo" fill="url(#flg)" stroke="url(#flg)" stroke-width="1.4" stroke-linejoin="round" d="${FP}"/><path class="fc" fill="url(#flc)" d="M12 20.6a3.6 3.6 0 0 1-3.6-3.6c0-1.7 1.2-2.7 2.1-3.7.7-.8 1.1-1.8 1.1-3 1.7 1.3 4 3.4 4 6.7a3.6 3.6 0 0 1-3.6 3.6z"/></g>`;
 const TICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.8"/></svg>';
 
 /* ================= dates ================= */
@@ -108,6 +109,28 @@ function showSec(el,show,anim){const cur=el.dataset.v!=='0';if(cur===show)return
   else if(anim&&!RM){const h=el.offsetHeight;el.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0}],{duration:260,easing:E}).finished.then(()=>{if(el.dataset.v==='0')el.style.display='none'}).catch(()=>{})}
   else el.style.display='none'}
 const pop=(el,s=1.08)=>RM||!el||el.animate([{transform:'scale(1)'},{transform:`scale(${s})`},{transform:'scale(1)'}],{duration:360,easing:E});
+/* odometer: each changed digit rolls vertically (up when the number grows, down when it shrinks) */
+const digits=v=>[...String(v)].map(c=>`<span class="dg"><i>${c}</i></span>`).join('');
+function roll(el,v){if(!el)return;const to=String(v),from=el.dataset.t??el.textContent;if(from===to)return;el.dataset.t=to;
+  if(RM||!/^\d+$/.test(from)){el.innerHTML=digits(to);return}
+  const up=+to>+from,L=Math.max(from.length,to.length),f=from.padStart(L,' '),t=to.padStart(L,' ');
+  el.getAnimations({subtree:true}).forEach(a=>a.cancel());el.innerHTML='';el.classList.add('rl');const ps=[];
+  for(let i=0;i<L;i++){const s=mk('span','dg');if(t[i]!==' ')s.innerHTML=`<i>${t[i]}</i>`;el.appendChild(s);if(f[i]===t[i])continue;
+    const d=(L-1-i)*60,dir=up?1:-1,o=mk('i','o',f[i]===' '?'':f[i]);s.appendChild(o);const n=s.firstChild!==o?s.firstChild:null;
+    ps.push(o.animate([{transform:'translateY(0)',opacity:1},{transform:`translateY(${-115*dir}%)`,opacity:0}],{duration:380,delay:d,easing:'cubic-bezier(.5,0,.75,0)',fill:'both'}).finished);
+    if(n)ps.push(n.animate([{transform:`translateY(${115*dir}%)`,opacity:0},{transform:`translateY(${-12*dir}%)`,opacity:1,offset:.7},{transform:'translateY(0)',opacity:1}],{duration:560,delay:d+90,easing:'cubic-bezier(.2,.8,.3,1)',fill:'both'}).finished)}
+  Promise.all(ps).then(()=>{if(el.dataset.t===to){el.classList.remove('rl');el.innerHTML=digits(to)}}).catch(()=>{})}
+/* flame ignition: bouncy pop + warm halo + embers flying up */
+function ignite(fl){if(RM||!fl)return;
+  fl.animate([{transform:'scale(.45) rotate(-14deg)'},{transform:'scale(1.55) rotate(8deg)',offset:.32},{transform:'scale(.88) rotate(-5deg)',offset:.56},{transform:'scale(1.1) rotate(2deg)',offset:.76},{transform:'scale(1) rotate(0)'}],{duration:820,easing:'ease-out'});
+  const host=fl.parentElement,fx=mk('div','fx');const hr=host.getBoundingClientRect(),fr=fl.getBoundingClientRect();fx.style.left=fr.left-hr.left+fr.width/2+'px';fx.style.top=fr.top-hr.top+fr.height/2+'px';host.appendChild(fx);
+  const hl=mk('i','hl');fx.appendChild(hl);const ps=[hl.animate([{transform:'scale(.2)',opacity:0},{transform:'scale(1)',opacity:1,offset:.3},{transform:'scale(1.9)',opacity:0}],{duration:900,easing:'ease-out',fill:'both'}).finished];
+  const C=['#ffd34a','#ffa62e','#ff7a22','#f04d1c'];
+  for(let k=0;k<10;k++){const e=mk('i'),z=3+Math.random()*3,a=(-90+(k/9-.5)*150+(Math.random()-.5)*18)*Math.PI/180,r=18+Math.random()*16,dx=Math.cos(a)*r,dy=Math.sin(a)*r;
+    e.style.cssText=`width:${z}px;height:${z}px;margin:${-z/2}px 0 0 ${-z/2}px;background:${C[k%4]};box-shadow:0 0 ${z*1.5}px ${C[k%4]}`;fx.appendChild(e);
+    ps.push(e.animate([{transform:'translate(0,0) scale(.4)',opacity:0},{transform:`translate(${dx*.35}px,${dy*.35}px) scale(1.2)`,opacity:1,offset:.18},{transform:`translate(${dx}px,${dy-6}px) scale(.7)`,opacity:.9,offset:.7},{transform:`translate(${dx*1.1}px,${dy-2}px) scale(0)`,opacity:0}],{duration:700+Math.random()*300,delay:120+Math.random()*90,easing:'cubic-bezier(.2,.7,.4,1)',fill:'both'}).finished)}
+  Promise.all(ps).finally(()=>fx.remove())}
+function fizzle(fl){RM||!fl||fl.animate([{transform:'scale(1)'},{transform:'scale(.78) translateY(1px)'},{transform:'scale(1)'}],{duration:420,easing:E})}
 const grow=ta=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'};
 function fly(p0,target,s0,s1,iconHtml,rev){return new Promise(res=>{if(RM)return res();
   const d=mk('div','dot',iconHtml);document.body.appendChild(d);
@@ -180,7 +203,7 @@ function renderHabits(){const mon=addDays(fromKey(TODAY),-((fromKey(TODAY).getDa
   if(sel>TODAY||sel<key(mon))setSel(TODAY);
   const info=dayInfo(sel);
   hcard.innerHTML=`<div class="hd"><div><div class="ttl" id="ttl"></div><div class="sub">${fmtLong(sel)} · <span id="cnt"></span></div></div>
-  <div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl${isDone(TODAY)?' lit':''}" id="fl" aria-hidden="true">${FLAME}</svg><span><b id="sk">${streak()}</b> ngày</span></div><div class="sub">Chuỗi</div></div></div>
+  <div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl${isDone(TODAY)?' lit':''}" id="fl" aria-hidden="true">${FLAME}</svg><span><b id="sk" class="odo" data-t="${streak()}">${digits(streak())}</b> ngày</span></div><div class="sub">Chuỗi</div></div></div>
   <div class="wk" id="wk"></div><div class="sec" id="todo"></div><div class="mid" id="mid"></div>
   <div class="lab" id="dlab"><span>Đã xong (<span id="dc"></span>)</span></div><div class="sec" id="done"></div>`;
   setT($('#ttl'),titleOf());setT($('#cnt'),`${info.done.length}/${info.total} hoàn thành`);setT($('#dc'),String(info.done.length));
@@ -194,8 +217,12 @@ function renderHabits(){const mon=addDays(fromKey(TODAY),-((fromKey(TODAY).getDa
 function hSections(anim){const t=$('#todo').querySelectorAll('.rw:not(.gone)').length,d=$('#done').querySelectorAll('.rw:not(.gone)').length;
   showSec($('#mid'),t>0&&d>0,anim);showSec($('#dlab'),d>0,anim)}
 function updateHead(){const i=dayInfo(sel);swap($('#ttl'),titleOf());swap($('#cnt'),`${i.done.length}/${i.total} hoàn thành`);swap($('#dc'),String(i.done.length));
-  swap($('#sk'),String(streak()));
-  const fl=$('#fl'),lit=isDone(TODAY);if(fl.classList.contains('lit')!==lit){fl.classList.toggle('lit',lit);if(lit)pop(fl,1.35)}}
+  const fl=$('#fl'),sk=$('#sk'),lit=isDone(TODAY),ch=fl.classList.contains('lit')!==lit;
+  if(!ch){roll(sk,streak());return}
+  fl.classList.toggle('lit',lit);
+  if(!lit){fizzle(fl);roll(sk,streak());return}
+  ignite(fl);setTimeout(()=>{roll(sk,streak());if(RM)return;const c=getComputedStyle(sk).color;
+    sk.animate([{color:c,transform:'scale(1)'},{color:'#ff7a22',transform:'scale(1.18)',offset:.3},{color:'#ff7a22',transform:'scale(1)',offset:.7},{color:c,transform:'scale(1)'}],{duration:1100,easing:E})},RM?0:240)}
 function setLog(k,done){const t=k===TODAY?S.habits.length:(S.log[k]?.total||S.habits.length);S.log[k]={done,total:t};if(!done.length)delete S.log[k]}
 async function hCheck(id){busy=true;const w=$(`#todo .rw[data-id="${id}"]`),row=w.firstChild,ic=$('.ic',row),h=hab(id);
   const k=sel,dayEl=$(`.day[data-key="${k}"]`),i0=dayInfo(k),idx=i0.done.length,n=Math.max(i0.total,1);
