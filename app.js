@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.14.3';
+const VER='1.16.1';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,6 +50,7 @@ const U={
  paste:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ vib:'<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2M3.5 9v6M20.5 9v6"/>',
  help:'<circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.3-2.4 3.9M12 17.2h.01"/>',
  grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'};
 const ui=n=>`<svg viewBox="0 0 24 24" class="u" aria-hidden="true">${U[n]}</svg>`;
@@ -97,8 +98,40 @@ const fclear=()=>tx('readwrite',s=>s.clear());
 const toDataURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 const size=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 
+/* ================= HAPTICS: rung phản hồi =================
+   Android/Chrome: navigator.vibrate. iPhone (Safari/PWA) không có vibrate; iOS 17.4+ có <input type=checkbox switch>
+   rung "tích" khi bật/tắt. Từ iOS 26.5 chỉ một cú chạm THẬT lên công tắc mới rung (gọi .click() bằng script không còn rung),
+   nên mỗi nút quan trọng được phủ một <label> trong suốt chứa công tắc ẩn: ngón tay chạm vào label → iOS rung, click vẫn
+   nổi bọt lên nút như cũ. Với iOS 17.4–26.4, hap() còn thử bấm công tắc ẩn bằng script cho các cử chỉ không phải chạm (kéo, vuốt).
+   Tắt trong Cài đặt: localStorage `moingay-hap`='0'. */
+const HAPK='moingay-hap';
+let hapOn=true;try{hapOn=localStorage.getItem(HAPK)!=='0'}catch(e){}
+const HVB=typeof navigator.vibrate==='function';          // Android, Chrome… (Safari không có)
+const HSW=!HVB&&'switch'in HTMLInputElement.prototype;    // Safari có công tắc hệ thống (iOS 17.4+)
+const HPAT={tick:8,ok:[10,70,16],warn:[18,80,18,80,18]};
+let hNative=0,hLbl=null;
+function hSwitch(){const l=document.createElement('label');l.className='hpt';l.setAttribute('aria-hidden','true');
+  const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;
+  i.addEventListener('click',e=>e.stopPropagation());l.append(i);return l}
+/* kind: tick (chạm nhẹ), ok (thành công), warn (xoá, lỗi) */
+function hap(kind='tick'){if(!hapOn)return;
+  if(HVB){try{navigator.vibrate(HPAT[kind]||8)}catch(e){}return}
+  if(!HSW||performance.now()-hNative<450)return;          // ngón tay vừa chạm vào lớp phủ: iOS đã rung rồi
+  if(!hLbl){hLbl=hSwitch();hLbl.classList.add('hg');document.body.append(hLbl)}
+  const n=kind==='warn'?3:kind==='ok'?2:1;for(let j=0;j<n;j++)setTimeout(()=>{try{hLbl.click()}catch(e){}},j*90)}
+/* những chỗ được chạm thường xuyên sẽ có lớp phủ rung (chỉ trên WebKit có công tắc) */
+const HSEL=['#hcard .rw>.row','#hcard .wn button','#hcard .day.can','#tcard .rw .cb','.tab','#fab','.hs','.btn.ok','#fDel','#nDel','#nPin','#cmS','#cmD','.pn .cb','.pn .rm','[role=switch]','.seg button','.cseg button','.wipe','.dz'].join(',');
+function hScan(root=document){if(!HSW||!hapOn)return;
+  for(const el of root.querySelectorAll(HSEL)){if(el.querySelector(':scope>.hpt')||el.type==='submit')continue;
+    if(getComputedStyle(el).position==='static')el.style.position='relative';el.append(hSwitch())}}
+if(HSW){let hq=0;new MutationObserver(()=>{if(!hq)hq=requestAnimationFrame(()=>{hq=0;hScan()})}).observe(document.body,{childList:true,subtree:true});
+  const hn=e=>{if(e.isTrusted&&e.target.classList?.contains('hpt'))hNative=performance.now()};
+  document.addEventListener('pointerdown',hn,true);document.addEventListener('click',hn,true)}
+function setHap(on){hapOn=on;try{localStorage.setItem(HAPK,on?'1':'0')}catch(e){}document.documentElement.classList.toggle('nohap',!on);if(on){hScan();hap('tick')}}
+document.documentElement.classList.toggle('nohap',!hapOn);
+
 /* ================= ui helpers ================= */
-let tT;function toast(msg,icon){const t=$('#toast');t.innerHTML=icon?ui(icon):'';t.append(document.createTextNode(msg));t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2600)}
+let tT;function toast(msg,icon){if(icon==='trash')hap('warn');const t=$('#toast');t.innerHTML=icon?ui(icon):'';t.append(document.createTextNode(msg));t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2600)}
 function swap(el,txt){if(!el)return;if((el.dataset.t??el.textContent)===txt)return;el.dataset.t=txt;if(RM){el.textContent=txt;return}
   el.animate([{opacity:1,filter:'blur(0)',transform:'translateY(0)'},{opacity:0,filter:'blur(3px)',transform:'translateY(-4px)'}],{duration:140,easing:'ease-in'}).finished.then(()=>{el.textContent=el.dataset.t;
   el.animate([{opacity:0,filter:'blur(3px)',transform:'translateY(4px)'},{opacity:1,filter:'blur(0)',transform:'translateY(0)'}],{duration:220,easing:E})}).catch(()=>{el.textContent=el.dataset.t})}
@@ -157,10 +190,10 @@ function fly(p0,target,s0,s1,iconHtml,rev){return new Promise(res=>{if(RM)return
 /* sheet host */
 const sh=$('#sheet');let shClose=null,lastFocus=null,shGuard=null;
 const sheetOpen=()=>sh.classList.contains('open');
-function openSheet(build,onClose,label){lastFocus=document.activeElement;sh.innerHTML='';const pn=mk('div','pn');sh.appendChild(pn);shGuard=null;
+function openSheet(build,onClose,label){if(KM)coachEnd(false);lastFocus=document.activeElement;sh.innerHTML='';const pn=mk('div','pn');sh.appendChild(pn);shGuard=null;
   sh.setAttribute('aria-label',label||'');shClose=onClose||null;sh.classList.add('open');document.documentElement.style.overflow='hidden';build(pn);fitVV()}
 function closeSheet(skip){if(!sheetOpen())return;const cb=shClose;shClose=null;shGuard=null;sh.classList.remove('open');document.documentElement.style.overflow='';
-  setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';fitVV();if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}}
+  setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';fitVV();if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}coachKick()}
 /* tap on backdrop: if the sheet has unsaved edits (shGuard returns true), nudge instead of discarding */
 sh.addEventListener('click',e=>{if(e.target!==sh)return;if(shGuard&&shGuard()){const pn=sh.firstElementChild;if(pn){pn.classList.remove('nudge');void pn.offsetWidth;pn.classList.add('nudge')}return}closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOpen())closeSheet()});
@@ -183,7 +216,7 @@ VV?.addEventListener('resize',fitVV);VV?.addEventListener('scroll',fitVV);
     g.pn.style.transform=`translateY(${d}px)`},{passive:false});
   const end=()=>{if(!g)return;const{pn,on,dy,v}=g;g=null;if(!on)return;pn.classList.remove('swipe');
     const go=dy>Math.min(140,pn.offsetHeight*.3)||(v>.6&&dy>30);
-    if(go&&!(shGuard&&shGuard())){pn.classList.add('away');pn.style.transform=`translateY(${pn.offsetHeight+40}px)`;document.activeElement?.blur?.();closeSheet();return}
+    if(go&&!(shGuard&&shGuard())){hap();pn.classList.add('away');pn.style.transform=`translateY(${pn.offsetHeight+40}px)`;document.activeElement?.blur?.();closeSheet();return}
     pn.classList.add('snap');pn.style.transform='';if(go){setTimeout(()=>{pn.classList.remove('nudge');void pn.offsetWidth;pn.classList.add('nudge')},280)}
     setTimeout(()=>pn.classList.remove('snap'),300)};
   sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end)}
@@ -266,7 +299,7 @@ function updateHead(){const i=dayInfo(sel);swap($('#ttl'),titleOf());swap($('#cn
   const fl=$('#fl'),sk=$('#sk'),lit=isDone(TODAY),s1=streak(),s0=+(sk.dataset.t??sk.textContent)||0,ch=fl.classList.contains('lit')!==lit;
   fl.classList.toggle('lit',lit);
   if(!(s1>s0||(ch&&lit))){if(s1<s0||ch)fizzle(fl);roll(sk,s1);return}
-  ignite(fl);setTimeout(()=>{roll(sk,streak());if(RM)return;const c=getComputedStyle(sk).color;
+  ignite(fl);setTimeout(()=>hap('ok'),RM?0:350);setTimeout(()=>{roll(sk,streak());if(RM)return;const c=getComputedStyle(sk).color;
     sk.animate([{color:c},{color:'#ff7a22',offset:.25},{color:'#ff7a22',offset:.65},{color:c}],{duration:2000,easing:'ease-in-out'})},RM?0:450)}
 function setLog(k,done){const t=k===TODAY?S.habits.length:(S.log[k]?.total||S.habits.length);S.log[k]={done,total:t};if(!done.length)delete S.log[k]}
 async function hCheck(id){busy=true;const w=$(`#todo .rw[data-id="${id}"]`),row=w.firstChild,ic=$('.ic',row),h=hab(id);
@@ -312,6 +345,7 @@ hcard.addEventListener('click',e=>{
   const wb=e.target.closest('.wn button');if(wb){goWeek(+wb.dataset.w);return}
   const d=e.target.closest('.day.can');if(d){if(busy||q.length)return;if(d.dataset.key!==sel){setSel(d.dataset.key);renderHabits()}return}
   const w=e.target.closest('.rw');if(!w||w.classList.contains('gone'))return;
+  hap();
   if(busy){if(!q.includes(w.dataset.id)&&q.length<20)q.push(w.dataset.id);return}
   (w.parentElement.id==='todo'?hCheck:hUncheck)(w.dataset.id)});
 
@@ -361,7 +395,7 @@ function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON
       $$('.ip.open',el).forEach(x=>x.classList.remove('open'));
       const r=g.closest('.er'),rows=$$('.er',el);
       dg={r,g,pid:e.pointerId,rows,rects:rows.map(x=>x.getBoundingClientRect()),from:rows.indexOf(r),to:rows.indexOf(r),y0:e.clientY,y:e.clientY,st0:body.scrollTop,raf:0};
-      r.classList.add('drag');el.classList.add('dragging');navigator.vibrate?.(8);dg.raf=requestAnimationFrame(dgLoop)});
+      r.classList.add('drag');el.classList.add('dragging');hap();dg.raf=requestAnimationFrame(dgLoop)});
     el.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.pid)return;e.preventDefault();dg.y=e.clientY;dgMove()});
     const dgEnd=e=>{if(!dg||e.pointerId!==dg.pid)return;const d=dg;dg=null;cancelAnimationFrame(d.raf);
       const{r,rows,rects,from,to}=d,off=to>from?rects[to].bottom-rects[from].bottom:to<from?rects[to].top-rects[from].top:0;
@@ -380,8 +414,8 @@ function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON
     $('#addH',pn).onclick=()=>{const h={id:'h'+uid(),t:'',s:'',i:ICONS[draft.length%ICONS.length]};draft.push(h);const r=row(h);el.appendChild(r);
       $('.t1',r).focus();r.scrollIntoView({block:'nearest',behavior:RM?'auto':'smooth'})};
     $('#cxl',pn).onclick=()=>closeSheet();
-    let armed=false;$('#wipe',pn).onclick=e=>{const b=e.currentTarget;if(!armed){armed=true;b.classList.add('arm');$('span',b).textContent='Bấm lần nữa để xác nhận xoá lịch sử';return}S.log={};save();closeSheet(true);renderHabits()};
-    $('#okS',pn).onclick=()=>{S.habits=draft.filter(h=>h.t.trim()).map(h=>({id:h.id,t:h.t.trim(),s:(h.s||'').trim(),i:h.i}));
+    let armed=false;$('#wipe',pn).onclick=e=>{const b=e.currentTarget;if(!armed){armed=true;b.classList.add('arm');$('span',b).textContent='Bấm lần nữa để xác nhận xoá lịch sử';return}hap('warn');S.log={};save();closeSheet(true);renderHabits()};
+    $('#okS',pn).onclick=()=>{hap('ok');S.habits=draft.filter(h=>h.t.trim()).map(h=>({id:h.id,t:h.t.trim(),s:(h.s||'').trim(),i:h.i}));
       const L=S.log[TODAY];if(L)setLog(TODAY,L.done.filter(hab));save();closeSheet(true);renderHabits()}},null,'Sửa thói quen')}
 $('#editBtn').onclick=()=>{if(!busy&&!q.length)openHabitEditor()};
 
@@ -424,7 +458,7 @@ function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.inn
   showSec($('#tMid'),open.length>0&&done.length>0,false);showSec($('#tDlab'),done.length>0,false)}
 function onTaskClick(e){if(e.target.closest('#tMore')){showAllDone=!showAllDone;renderTaskList();return}
   const w=e.target.closest('.rw');if(!w||w.classList.contains('gone'))return;
-  if(e.target.closest('.cb'))taskToggle(w.dataset.id);else if(!tbusy)openTask(w.dataset.id)}
+  if(e.target.closest('.cb')){if(!tbusy)hap();taskToggle(w.dataset.id)}else if(!tbusy)openTask(w.dataset.id)}
 async function taskToggle(id){if(tbusy)return;const t=S.tasks.find(x=>x.id===id);if(!t)return;tbusy=true;
   const w=$(`#tcard .rw[data-id="${id}"]`),row=w.firstChild,ic=$('.ic',row),ring=$('#tRing');
   try{if(!t.done){
@@ -531,7 +565,7 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       drawDue();drawRem();drawSubs();drawFiles();
       requestAnimationFrame(()=>{grow(T);grow(D)});
       $('#fX',pn).onclick=()=>closeSheet();$('#fCancel',pn).onclick=()=>closeSheet();
-      ok.onclick=()=>{if(commit()){closeSheet(true);afterSave(d.id)}};
+      ok.onclick=()=>{if(commit()){hap('ok');closeSheet(true);afterSave(d.id)}};
       const more=$('#fMore',pn);if(more)more.onclick=()=>{if(!d.t.trim()){T.focus();toast('Nhập tiêu đề công việc trước');return}
         const name=d.t.trim();if(commit()){toast(`Đã thêm “${name}”`,'check');renderTasks();d=blankTask(d.due);added=[];removed=[];committed=false;draw();$('#fT',pn).focus()}};
       const del=$('#fDel',pn);if(del){let armed=false;del.onclick=()=>{if(!armed){armed=true;del.textContent='Bấm lần nữa để xoá';return}
@@ -708,6 +742,7 @@ function openSettings(){openSheet(pn=>{
   <div class="sh2">Thông báo &amp; đồng bộ</div><div class="sl" id="cloudBox"></div>
   <div class="sh2">Lịch</div><div class="sl"><button class="si" id="sCal" type="button">${ui('cal')}<div>Lịch đã kết nối<small>${S.cals.length?S.cals.map(c=>c.n).join(', '):'Xem lịch Google, iPhone/Mac ngay trong app'}</small></div></button>
     <button class="si" id="sCalN" type="button">${ui('bell')}<div>Nhắc sự kiện sắp đến<small>${S.calN.on?'Trước '+leadTxt(S.calN.lead):'Đang tắt'}</small></div></button></div>
+  <div class="sh2">Trải nghiệm</div><div class="sl"><button class="si${hapOn?' on':''}" id="sHap" type="button" role="switch" aria-checked="${hapOn}">${ui('vib')}<div>Rung khi chạm<small>${HSW?'Rung nhẹ khi đánh dấu, chuyển mục, lưu hoặc xoá. iPhone cần iOS 17.4 trở lên':HVB?'Rung nhẹ khi đánh dấu, chuyển mục, kéo làm mới, lưu hoặc xoá':'Thiết bị này không hỗ trợ rung'}</small></div><span class="sw2"></span></button></div>
   <div class="sh2">Dữ liệu</div>
   <div class="sl">
     <button class="si" id="sBak" type="button">${ui('down')}<div>Sao lưu dữ liệu<small>Tạo file .json, lưu vào Tệp hoặc gửi đi</small></div></button>
@@ -717,12 +752,13 @@ function openSettings(){openSheet(pn=>{
     <div id="sConfirm" hidden><p class="m" id="sCM" style="margin:10px 0 0"></p><div class="act"><button class="btn no" id="sCN" type="button">Huỷ</button><button class="btn ok" id="sCY" type="button">Thay thế dữ liệu</button></div></div>
     <div class="si">${ui('share')}<div>Cài lên màn hình chính<small>${standalone()?'Đang chạy như ứng dụng':'Mở bằng Safari → Chia sẻ → Thêm vào MH chính'}</small></div></div>
     <button class="si" id="sIntro" type="button">${ui('help')}<div>Xem lại giới thiệu<small>Các tính năng chính của Daily Routine</small></div></button>
+    <button class="si" id="sCoach" type="button">${ui('check')}<div>Xem lại hướng dẫn từng mục<small>Chỉ dẫn từng bước cho mục đang mở, các mục khác tự hiện lại khi bạn mở</small></div></button>
     <button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button>
   </div><p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
   drawCloud($('#cloudBox',pn),pn);
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
-  $('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
+  $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=()=>{coachReplay();closeSheet(true)};$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
   $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};
   $('#sPaste',pn).onclick=()=>{$('#sPB',pn).hidden=false;$('#sPT',pn).focus()};
   $('#sPT',pn).oninput=e=>{const v=e.target.value.trim();if(!v)return;try{ask(JSON.parse(v))}catch(err){}};
@@ -795,7 +831,7 @@ function openIntro(){if($('#ob'))return;
    kn.addEventListener('pointercancel',()=>{if(!g)return;kn.style.transition='transform .4s var(--E)';g=null;setX(0);setTimeout(()=>trk.classList.remove('dr'),420)});
    kn.addEventListener('click',e=>{if(e.detail===0){g={max:trk.clientWidth-kn.offsetWidth-14};fin()}})}
   const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
-    removeEventListener('keydown',kd);setTimeout(()=>ob.remove(),RM?0:450)};
+    removeEventListener('keydown',kd);setTimeout(()=>{ob.remove();coachKick()},RM?0:450)};
   const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);
   nx.onclick=()=>cur===N-1?done():to(cur+1);sk.onclick=done;dots.forEach((d,k)=>d.onclick=()=>to(k));
   addEventListener('resize',()=>{if(ob.isConnected)tr.scrollLeft=cur*tr.clientWidth});
@@ -1231,25 +1267,187 @@ function endDrag(e,cancel){if(!drag||e.pointerId!==drag.id)return;const d=drag;d
   /* taps are handled here too (not via click), so a tap right after a drag never gets lost; the click that follows is swallowed */
   if(!d.moved){const t=!cancel&&e.target.closest('.tab');if(t){eatClick=true;setTimeout(()=>eatClick=false,500);show(t.dataset.v)}return}
   eatClick=true;setTimeout(()=>eatClick=false,500);const b=cancel?$('.tab[data-v="'+view+'"]',tabsEl):nearTab(e.clientX-d.r.left);
-  if(navigator.vibrate)try{navigator.vibrate(8)}catch(err){}show(b.dataset.v)}
+  show(b.dataset.v)}
 tabsEl.addEventListener('pointerup',e=>endDrag(e,false));tabsEl.addEventListener('pointercancel',e=>endDrag(e,true));
-tabsEl.addEventListener('click',e=>{if(eatClick){e.stopPropagation();e.preventDefault()}},true);
+/* the haptic overlay (.hpt) must keep its default action so the hidden switch still flips and iOS ticks: only stop it from reaching the tab */
+tabsEl.addEventListener('click',e=>{if(!eatClick)return;const h=e.target.closest('.hpt');if(h){if(e.target===h)e.stopPropagation();return}e.stopPropagation();e.preventDefault()},true);
 addEventListener('resize',()=>placeLens($('.tab.on',tabsEl)));
 $('#fab').innerHTML=ui('plus');$('#fab').onclick=()=>view==='task'?openTask(null):view==='cal'?openTask(null,selC):openNote(null);
 $('#srchIc').innerHTML=ui('search');
-function show(v){if(!VIEWS[v])v='habit';view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
+function show(v){if(!VIEWS[v])v='habit';if(view!==v&&tabsEl.classList.contains('ready'))hap();view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
   $$('.tab').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   placeLens($('.tab.on',tabsEl));if(!tabsEl.classList.contains('ready'))requestAnimationFrame(()=>tabsEl.classList.add('ready'));
   $('#pageT').textContent=VIEWS[v];$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='note'?'Thêm ghi chú':'Thêm công việc');
   try{localStorage.setItem('moingay-tab',v)}catch(e){}if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
-  if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0)}
+  if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0);coachMaybe(v)}
 function renderAll(){renderHabits();renderTasks();renderCal();renderNotes();drawHint()}
+
+/* ================= COACH MARKS: hướng dẫn từng bước cho mỗi tab =================
+   Mỗi tab có một tour riêng, tự hiện lần đầu mở tab (sau onboarding, khi không có sheet hay bàn phím đang mở).
+   Đã xem theo từng tab: localStorage `moingay-coach` = {habit:1,task:1,...}. Xem lại: Cài đặt → Xem lại hướng dẫn từng mục. */
+const KMK='moingay-coach';
+let kmSeen={};try{kmSeen=JSON.parse(localStorage.getItem(KMK)||'{}')||{}}catch(e){}
+const kmSave=()=>{try{localStorage.setItem(KMK,JSON.stringify(kmSeen))}catch(e){}};
+const shown=el=>{if(!el)return null;const r=el.getBoundingClientRect();return r.width>0&&r.height>0?el:null};
+const firstOf=(...s)=>{for(const x of s){const e=shown($(x));if(e)return e}return null};
+const TOURS={
+ habit:[
+  {el:()=>$('#hcard .hd > div'),t:'Tiến độ trong ngày',p:'Ngày đang xem và số thói quen bạn đã hoàn thành.'},
+  {el:()=>$('#hcard .st'),t:'Chuỗi ngày',p:'Làm xong hết thói quen trong ngày để thắp lửa. Càng nhiều ngày liền nhau, chuỗi càng dài.'},
+  {el:()=>$('#hcard .wn'),t:'Chuyển tuần',p:'Dùng ‹ › để xem lại các tuần trước. Nút “Hôm nay” đưa bạn về ngày hiện tại.'},
+  {el:()=>$('#wk'),t:'Dải ngày trong tuần',p:'Mỗi vòng tròn tô dần theo số thói quen đã xong. Chạm một ngày cũ để xem hoặc đánh dấu bù, vuốt ngang để đổi tuần.'},
+  {el:()=>firstOf('#todo .row','#done .row'),t:'Đánh dấu thói quen',p:'Chạm vào một thói quen để đánh dấu đã xong. Chạm lại trong mục “Đã xong” để bỏ đánh dấu.'},
+  {el:()=>$('#editBtn'),t:'Sửa danh sách',p:'Thêm thói quen, đổi tên, chọn biểu tượng, hoặc giữ và kéo để sắp xếp lại.'},
+  {el:()=>$('#tabs'),t:'Chuyển mục',p:'Chạm để mở Công việc, Lịch hay Ghi chú. Bạn cũng có thể giữ và kéo ngang trên thanh để lướt qua các mục.'},
+  {el:()=>$('#gear'),t:'Cài đặt',p:'Bật đồng bộ và thông báo, sao lưu dữ liệu, hoặc xem lại các hướng dẫn này bất cứ lúc nào.'}],
+ task:[
+  {el:()=>$('#tcard .hd'),t:'Việc hôm nay',p:'Vòng tròn đầy dần khi bạn hoàn thành các việc có hạn hôm nay.'},
+  {el:()=>firstOf('#tList .grp .lab','#tList .empty'),t:'Nhóm theo hạn',p:'Công việc tự xếp vào các nhóm Quá hạn, Hôm nay, Ngày mai, Sắp tới và Chưa đặt hạn.'},
+  {el:()=>firstOf('#tList .row .cb'),t:'Hoàn thành công việc',p:'Chạm vào vòng tròn để đánh dấu xong. Chạm vào tên việc để mở chi tiết và sửa.'},
+  {el:()=>firstOf('#tList .row .meta'),t:'Thông tin nhanh',p:'Hạn, số việc con, tập tin đính kèm và giờ nhắc hiện ngay dưới tên việc.'},
+  {el:()=>shown($('#fab')),t:'Thêm công việc',p:'Đặt hạn, chọn giờ nhắc sau khi có ngày, chia nhỏ thành việc con và đính kèm tập tin.'},
+  {el:()=>firstOf('#tDlab'),t:'Việc đã xong',p:'Việc đã hoàn thành gom lại ở đây. Bấm “Xem tất cả” để mở toàn bộ danh sách.'}],
+ cal:[
+  {el:()=>$('#ccard .cseg'),t:'Tuần hoặc tháng',p:'Chuyển giữa dải tuần gọn gàng và lưới cả tháng.'},
+  {el:()=>$('#ccard .wn'),t:'Chuyển tuần, tháng',p:'Dùng ‹ › để đi tới hoặc lùi lại. Nút “Hôm nay” đưa bạn về ngày hiện tại.'},
+  {el:()=>firstOf('#cwk','#cmg'),t:'Chọn ngày',p:'Chạm một ngày để xem lịch trình. Chấm màu bên dưới cho biết ngày đó có sự kiện.'},
+  {el:()=>firstOf('#cList .cempty','#cList .adc','#cList .ev','#cList .empty'),
+   t:el=>el.matches('.cempty')?'Kết nối lịch':'Lịch trình trong ngày',
+   p:el=>el.matches('.cempty')?'Thêm lịch Google, iPhone hay Outlook bằng link iCal, có hướng dẫn từng bước. Sự kiện sẽ hiện ngay tại đây.':'Sự kiện từ các lịch đã kết nối và công việc có giờ nhắc nằm chung một dòng thời gian. Chạm để xem chi tiết.'},
+  {el:()=>firstOf('#cBell'),t:'Nhắc sự kiện',p:'Nhận thông báo trước khi sự kiện bắt đầu, từ 5 phút đến 1 giờ.'},
+  {el:()=>firstOf('#cRf'),t:'Cập nhật lịch',p:'Lịch tự làm mới định kỳ. Chạm để tải lại ngay.'},
+  {el:()=>$('#calBtn'),t:'Quản lý lịch',p:'Thêm lịch mới, đổi màu, tạm ẩn hoặc gỡ các lịch đã kết nối.'},
+  {el:()=>shown($('#fab')),t:'Thêm việc vào ngày này',p:'Tạo công việc có hạn đúng ngày đang chọn trên lịch.'}],
+ note:[
+  {el:()=>$('#v-note .srch'),t:'Tìm ghi chú',p:'Gõ vài chữ để lọc theo tiêu đề và nội dung.'},
+  {el:()=>firstOf('#notes .nc'),t:'Ghi chú của bạn',p:'Chạm để mở và sửa, mọi thay đổi đều tự lưu. Ghi chú đã ghim luôn nằm trên cùng.'},
+  {el:()=>shown($('#fab')),t:'Viết ghi chú mới',p:'Chạm để bắt đầu viết. Dùng nút ghim trong ghi chú để giữ nó ở đầu danh sách.'}]};
+
+/* hình khung theo hình phần tử: đọc border-radius thật; tròn/pill thì khung tròn/pill, vuông/chữ nhật thì bo đúng bán kính + phần đệm */
+function shapeRadius(el,r,w,h,pad){const v=(getComputedStyle(el).borderTopLeftRadius||'0').split(' ')[0],half=Math.min(r.width,r.height)/2;
+  let px=v.endsWith('%')?parseFloat(v)/100*r.width:parseFloat(v)||0;px=Math.min(px,half);
+  if(half>0&&px>=half-.5)return Math.min(w,h)/2;
+  return Math.min(Math.max(px,3)+pad,Math.min(w,h)/2)}
+var KM=null,kmWant=null,kmT=0;
+/* không chen ngang: chờ onboarding xong, sheet đóng và bàn phím ẩn rồi mới hiện */
+const kmBlocked=()=>!introSeen()||!!$('#ob')||sheetOpen()||!!document.activeElement?.matches?.('input,textarea,select,[contenteditable]');
+function coachMaybe(v,delay=650){clearTimeout(kmT);kmWant=v;if(KM||kmSeen[v]||!TOURS[v])return;
+  kmT=setTimeout(()=>{if(kmWant===view&&!KM&&!kmSeen[view]&&!kmBlocked())startCoach(view)},delay)}
+function coachKick(){if(kmWant&&kmWant===view)coachMaybe(view,700)}
+function coachReplay(){kmSeen={};kmSave();kmWant=view;coachMaybe(view,500)}
+
+function startCoach(v){const steps=TOURS[v].filter(s=>shown(s.el()));if(!steps.length){kmSeen[v]=1;kmSave();return}
+  const ae=document.activeElement;if(ae&&ae!==document.body)try{ae.blur()}catch(e){}
+  const N=steps.length,root=mk('div','km in');root.id='coach';
+  root.innerHTML=`<div class="km-h nt" aria-hidden="true"></div>
+   <div class="km-b" role="dialog" aria-modal="true" aria-labelledby="kmT" aria-describedby="kmP">
+    <svg class="km-a" viewBox="0 0 22 10" aria-hidden="true"><path d="M0 0h22l-8.2 8.6a3.8 3.8 0 0 1-5.6 0z"/></svg>
+    <div class="km-top"><span class="km-n" id="kmN"></span><span class="km-d" aria-hidden="true">${steps.map(()=>'<i></i>').join('')}</span><button class="km-s" type="button">Bỏ qua</button></div>
+    <h3 id="kmT"></h3><p id="kmP" aria-live="polite"></p>
+    <div class="km-f"><button class="km-bk" type="button">${ui('chev')}Quay lại</button><button class="km-nx" type="button"><span>Tiếp</span>${ui('chevR')}</button></div></div>`;
+  document.body.append(root);
+  const bg=[...document.body.children].filter(e=>e!==root&&e.id!=='toast'&&e.tagName!=='SCRIPT'&&!e.inert);bg.forEach(e=>e.inert=true);
+  const H=$('.km-h',root),B=$('.km-b',root),A=$('.km-a',root),dots=$$('.km-d i',root),bk=$('.km-bk',root),nx=$('.km-nx',root);
+  KM={v,steps,i:-1,root,last:null,bg,place:null};
+  let raf=0;const req=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(place)};
+  function bounds(){const cs=getComputedStyle(root),st=parseFloat(cs.paddingTop)||0,sb=parseFloat(cs.paddingBottom)||0;
+    const t=VV?VV.offsetTop:0,h=VV?VV.height:innerHeight,w=VV?VV.width:innerWidth;return{t:t+Math.max(st,8),b:t+h-Math.max(sb,8),w}}
+  /* đưa phần tử vào giữa vùng nhìn thấy (giữa header dính và thanh tab), chừa chỗ cho bong bóng */
+  function reveal(el){if(el.closest('.top,.tabs,.fab'))return;const r=el.getBoundingClientRect(),z=bounds();
+    const top=$('.top').getBoundingClientRect().bottom+10,bot=Math.min(z.b,$('#tabs').getBoundingClientRect().top)-10,bh=B.offsetHeight+28;
+    const inBand=r.top>=top&&r.bottom<=bot,fits=r.top-top>=bh||bot-r.bottom>=bh;if(inBand&&fits)return;
+    const want=r.height+bh+16<=bot-top?top+8:top+(bot-top-r.height)/2;window.scrollTo({top:Math.max(0,scrollY+r.top-want),behavior:RM?'auto':'smooth'})}
+  function place(){if(KM?.root!==root)return;const s=steps[KM.i];if(!s)return;const el=shown(s.el())||KM.last;if(!el)return;KM.last=el;
+    const z=bounds(),r=el.getBoundingClientRect(),pad=el.matches('#gear,#fab,.cb')?5:el.matches('#tabs')?4:8;
+    let x0=Math.max(6,r.left-pad),y0=Math.max(z.t-4,r.top-pad),x1=Math.min(z.w-6,r.right+pad),y1=Math.min(z.b+4,r.bottom+pad);if(y1<y0+24)y1=y0+24;
+    const w=x1-x0,h=y1-y0,rad=shapeRadius(el,r,w,h,pad);
+    H.style.setProperty('--km-r',rad+'px');
+    Object.assign(H.style,{transform:`translate(${x0}px,${y0}px)`,width:w+'px',height:h+'px',borderRadius:rad+'px'});
+    const bw=Math.min(z.w-32,340);B.style.width=bw+'px';const bh=B.offsetHeight,gap=16;
+    const below=z.b-y1-gap,above=y0-z.t-gap,down=below>=bh||(below>=above&&above<bh);
+    let top=down?y1+gap:y0-gap-bh;top=Math.max(z.t,Math.min(z.b-bh,top));
+    const cx=(x0+x1)/2,left=Math.max(16,Math.min(z.w-16-bw,cx-bw/2));
+    B.style.transform=`translate(${left}px,${top}px)`;B.classList.toggle('up',down);
+    const ax=Math.max(26,Math.min(bw-26,cx-left)),cover=down?top<y1:top+bh>y0;A.style.left=ax-11+'px';A.style.visibility=cover?'hidden':''}
+  KM.place=req;
+  function fill(){const s=steps[KM.i],el=shown(s.el())||KM.last;
+    $('#kmN',root).textContent=`${KM.i+1}/${N}`;$('#kmT',root).textContent=typeof s.t==='function'?s.t(el):s.t;$('#kmP',root).textContent=typeof s.p==='function'?s.p(el):s.p;
+    dots.forEach((d,k)=>{d.classList.toggle('on',k===KM.i);d.classList.toggle('pa',k<KM.i)});
+    bk.classList.toggle('off',KM.i===0);bk.tabIndex=KM.i===0?-1:0;$('span',nx).textContent=KM.i===N-1?'Xong':'Tiếp';nx.classList.toggle('last',KM.i===N-1)}
+  let swT=0;
+  function go(i){if(KM?.root!==root||i<0)return;if(i>=N){coachEnd(true);return}const first=KM.i<0;if(i===KM.i)return;KM.i=i;clearTimeout(swT);
+    const el=shown(steps[i].el());if(el)KM.last=el;
+    if(first||RM){fill();if(el)reveal(el);place();if(first)requestAnimationFrame(()=>H.classList.remove('nt'));return}
+    B.classList.add('sw');if(el)reveal(el);place();
+    swT=setTimeout(()=>{if(KM?.root!==root)return;fill();place();B.classList.remove('sw');try{nx.focus({preventScroll:true})}catch(e){}},260)}
+  KM.go=go;
+  nx.onclick=()=>go(KM.i+1);bk.onclick=()=>go(KM.i-1);$('.km-s',root).onclick=()=>coachEnd(true);
+  /* chạm ra ngoài: rung nhẹ bong bóng để gợi ý nút; vuốt ngang để chuyển bước */
+  let sx=null;
+  root.addEventListener('pointerdown',e=>{sx=B.contains(e.target)&&e.target.closest('button')?null:{x:e.clientX,y:e.clientY}});
+  root.addEventListener('pointerup',e=>{if(!sx)return;const dx=e.clientX-sx.x,dy=e.clientY-sx.y;sx=null;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4){go(KM.i+(dx<0?1:-1));return}
+    if(!B.contains(e.target)&&Math.abs(dx)<10&&Math.abs(dy)<10&&!RM){B.classList.remove('nudge');void B.offsetWidth;B.classList.add('nudge')}});
+  root.addEventListener('pointercancel',()=>{sx=null});
+  root.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});root.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
+  KM.kd=e=>{if(e.key==='Escape'){e.preventDefault();coachEnd(true)}else if(e.key==='ArrowRight')go(KM.i+1);else if(e.key==='ArrowLeft')go(KM.i-1)};
+  document.addEventListener('keydown',KM.kd,true);addEventListener('resize',req);addEventListener('scroll',req,{passive:true});
+  if(VV){VV.addEventListener('resize',req);VV.addEventListener('scroll',req)}
+  go(0);requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('in')));try{nx.focus({preventScroll:true})}catch(e){}}
+
+/* done=true: người dùng xem xong hoặc bỏ qua, đánh dấu đã xem. false: tạm dừng (một sheet vừa mở), sẽ hiện lại sau */
+function coachEnd(done){if(!KM)return;const k=KM;KM=null;if(done){kmSeen[k.v]=1;kmSave()}
+  document.removeEventListener('keydown',k.kd,true);removeEventListener('resize',k.place);removeEventListener('scroll',k.place);
+  if(VV){VV.removeEventListener('resize',k.place);VV.removeEventListener('scroll',k.place)}
+  k.bg.forEach(e=>e.inert=false);k.root.classList.add('out');setTimeout(()=>k.root.remove(),RM?0:420);
+  if(!done)kmWant=k.v}
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.row,.day.can,label[role=button]')){e.preventDefault();e.target.click()}});
+
+/* ================= PULL TO REFRESH: kéo xuống ở đầu trang để làm mới tab đang mở =================
+   Thói quen / Công việc / Ghi chú: đẩy rồi kéo dữ liệu đồng bộ. Lịch: tải lại các link iCal (và danh sách lịch đồng bộ).
+   Chỉ bắt đầu khi trang đang ở trên cùng, không có sheet, hướng dẫn hay màn giới thiệu đang mở; khoá theo hướng dọc
+   nên không đụng vuốt ngang chuyển tuần/tháng. Giảm chuyển động: nội dung đứng yên, chỉ vòng chỉ báo hiện dần. */
+{const ptr=$('#ptr'),arc=$('.ar',ptr),TH=56,HOLD=52,MAXP=130,LEN=2*Math.PI*11;let g=null,busyR=false;
+  const damp=dy=>MAXP*(1-Math.exp(-dy/200));
+  const curView=()=>$('#v-'+view);
+  const blocked=t=>sheetOpen()||KM||$('#ob')||$('.lb')||busyR||!t.closest||t.closest('#tabs,#sheet,.km,input,textarea,select,[contenteditable],[data-noptr]');
+  const scrolledUp=t=>{for(let el=t;el&&el!==document.body;el=el.parentElement)if(el.scrollTop>0&&el.scrollHeight>el.clientHeight)return true;return false};
+  function paint(p,fill){const top=$('.top').getBoundingClientRect().bottom;ptr.style.top=top+'px';
+    const k=Math.min(1,p/TH);arc.style.strokeDashoffset=String(LEN*(1-(fill??k)*.82));
+    ptr.style.opacity=String(Math.min(1,p/24));ptr.classList.toggle('go',p>=TH);
+    if(RM){ptr.style.transform='translate(-50%,10px)';return}
+    ptr.style.transform=`translate(-50%,${p-40}px) rotate(${k*270}deg)`;curView().style.transform=p?`translateY(${p}px)`:''}
+  function reset(){ptr.classList.add('back');curView().classList.add('back');paint(0,0);ptr.classList.remove('run','go');
+    setTimeout(()=>{ptr.classList.remove('back');for(const v of $$('.view')){v.classList.remove('back');v.style.transform=''}},360)}
+  document.addEventListener('touchstart',e=>{g=null;if(e.touches.length>1)return;const t=e.target;
+    if((document.scrollingElement||document.documentElement).scrollTop>0||blocked(t)||scrolledUp(t))return;
+    g={x:e.touches[0].clientX,y:e.touches[0].clientY,on:false,p:0,armed:false}},{passive:true});
+  document.addEventListener('touchmove',e=>{if(!g)return;const x=e.touches[0].clientX,y=e.touches[0].clientY,dx=x-g.x,dy=y-g.y;
+    if(!g.on){if(Math.abs(dy)<8&&Math.abs(dx)<8)return;
+      if(dy<=0||Math.abs(dx)*1.2>dy||(document.scrollingElement||document.documentElement).scrollTop>0||sheetOpen()){g=null;return}
+      g.on=true;g.y=y;ptr.classList.remove('back');curView().classList.remove('back');return}
+    e.preventDefault();g.p=damp(Math.max(0,y-g.y));paint(g.p);
+    const over=g.p>=TH;if(over!==g.armed){g.armed=over;if(over)hap('tick')}},{passive:false});
+  async function run(v){busyR=true;ptr.classList.add('run');paint(HOLD,.82);const t0=Date.now();let msg='',bad=false,info=false;
+    try{if(v==='cal'){if(cloud.key)await cloudPull();
+        const on=S.cals.filter(c=>!c.off);
+        if(!on.length){msg='Chưa kết nối lịch nào';info=true}
+        else{await refreshCals(true);const n=on.filter(c=>CC[c.id]?.err&&(CC[c.id].et||0)>=t0).length;
+          if(n){bad=true;msg=n===on.length?(CC[on[0].id].err||'Không tải được lịch'):`Không tải được ${n}/${on.length} lịch`}else msg='Đã tải lại lịch'}}
+      else if(!cloud.key){msg='Chưa bật đồng bộ: dữ liệu chỉ lưu trên máy này';info=true}
+      else{await cloudPush();await cloudPull();if(cloud.err){bad=true;msg='Không đồng bộ được: '+cloud.err}else msg='Đã cập nhật'}}
+    catch(err){bad=true;msg='Không làm mới được'}
+    const left=650-(Date.now()-t0);if(left>0)await new Promise(r=>setTimeout(r,left));
+    if(!busy&&!tbusy&&!sheetOpen()){if(v==='habit')renderHabits();else if(v==='task')renderTasks();else if(v==='cal')renderCal();else renderNotes()}
+    reset();busyR=false;if(!info)hap(bad?'warn':'ok');toast(msg,bad||info?null:'check')}
+  const end=()=>{if(!g)return;const{on,p}=g;g=null;if(!on)return;if(p>=TH&&!sheetOpen())run(view);else reset()};
+  document.addEventListener('touchend',end);document.addEventListener('touchcancel',()=>{if(g?.on){g=null;reset()}else g=null})}
 
 function tick(){checkRem();if(busy||tbusy||sheetOpen())return;if(pendingRemote)applyRemote(pendingRemote);if(cloud.key&&Date.now()-lastPull>60e3)cloudPull();const t=key(new Date());
   if(t!==TODAY){const wasT=sel===TODAY,wasC=selC===TODAY;TODAY=t;if(wasT)setSel(TODAY);if(wasC)setSelC(TODAY);renderAll()}
   else if(view==='cal'&&selC===TODAY)renderCal()}
 setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();evLocal();remSync(30*60e3);if(view==='cal'||S.calN.on)refreshCals()}});
+document.addEventListener('focusout',()=>setTimeout(coachKick,60));
 addEventListener('online',()=>{if(cloud.key){cloudPush();cloudPull()}});
 addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S=JSON.parse(e.newValue);normalize();renderAll()}catch(err){}}});
 

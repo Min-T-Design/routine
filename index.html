@@ -611,11 +611,69 @@ p.m.bad{color:var(--red);margin:12px 0 0}
 @media(max-height:700px){.obp{gap:14px}.obc .ev:nth-of-type(4){display:none}.obc{padding:14px 16px}.obx p{font-size:15px}.obsy{height:190px;transform:scale(.9)}.obf{gap:16px}}
 @media(prefers-reduced-motion:reduce){.ob *{animation:none!important}.ob .obtr .ch svg.u{animation:obchr 1.6s ease-in-out infinite!important}.obtr .ch svg.u:nth-child(2){animation-delay:.2s!important}.obtr .ch svg.u:nth-child(3){animation-delay:.4s!important}}
 @keyframes obchr{0%,100%{opacity:.2}45%{opacity:1}}
+/* coach marks: lớp phủ tối + vùng sáng viền neon + bong bóng kính mờ */
+.km{position:fixed;inset:0;z-index:80;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);touch-action:none;user-select:none;-webkit-user-select:none;
+  --km-dim:light-dark(rgba(14,14,16,.56),rgba(0,0,0,.68));transition:opacity .45s var(--E)}
+.km.in,.km.out{opacity:0}.km.out{pointer-events:none}
+.km-h{position:absolute;left:0;top:0;border-radius:16px;pointer-events:none;
+  box-shadow:0 0 0 1.5px var(--green),0 0 0 6px color-mix(in srgb,var(--green) 22%,transparent),0 0 28px 4px color-mix(in srgb,var(--green) 38%,transparent),0 0 0 200vmax var(--km-dim);
+  transition:transform .6s var(--E),width .6s var(--E),height .6s var(--E),border-radius .6s var(--E)}
+.km-h.nt,.km-h.nt::after{transition:none}
+.km-h::after{content:"";position:absolute;inset:-6px;border-radius:calc(var(--km-r,16px) + 6px);transition:border-radius .6s var(--E);border:1.5px solid var(--green);opacity:0;animation:kmPulse 2.8s ease-in-out 1s infinite}
+@keyframes kmPulse{0%{opacity:.7;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.08)}}
+.km-b{position:absolute;left:0;top:0;padding:14px 16px 14px;border-radius:24px;color:var(--ink);
+  background:light-dark(rgba(255,255,255,.86),rgba(36,36,40,.80));-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  border:.5px solid light-dark(rgba(255,255,255,.95),rgba(255,255,255,.14));
+  box-shadow:inset 0 1px 0 light-dark(#fff,rgba(255,255,255,.10)),0 18px 44px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.12);
+  transition:opacity .32s ease,scale .45s var(--E);transform-origin:50% 0}
+.km.in .km-b{opacity:0;scale:.96}
+.km-b.sw{opacity:0;scale:.97;transition:opacity .22s ease,scale .26s ease}
+.km-b.nudge{animation:kmNudge .5s var(--E)}
+@keyframes kmNudge{0%,100%{rotate:0deg}25%{rotate:-1.4deg}60%{rotate:1deg}}
+.km-a{position:absolute;bottom:-9px;width:22px;height:10px;fill:light-dark(rgba(255,255,255,.86),rgba(36,36,40,.80))}
+.km-b.up .km-a{bottom:auto;top:-9px;rotate:180deg}
+.km-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.km-n{font-size:12px;font-weight:700;color:var(--gtext);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.km-d{display:flex;gap:4px;flex:1}
+.km-d i{width:6px;height:6px;border-radius:3px;background:var(--faint);transition:width .45s var(--E),background .45s}
+.km-d i.pa{background:color-mix(in srgb,var(--green) 55%,var(--faint))}
+.km-d i.on{width:18px;background:var(--green)}
+.km-s{font-size:13px;font-weight:600;color:var(--mute);padding:6px 4px 6px 10px;margin:-6px -4px -6px 0}
+.km-b h3{margin:0 0 4px;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.km-b p{margin:0;font-size:14.5px;line-height:1.45;color:light-dark(#4a4a48,#b8b8bd)}
+.km-f{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px}
+.km-f button{display:inline-flex;align-items:center;gap:2px;height:38px;border-radius:999px;font-size:14px;font-weight:600;transition:opacity .3s,scale .2s var(--E),background .3s}
+.km-f button:active{scale:.95}
+.km-f svg.u{width:17px;height:17px;stroke-width:2.2}
+.km-bk{padding:0 14px 0 8px;background:var(--chip)}
+.km-bk.off{opacity:0;pointer-events:none}
+.km-nx{padding:0 10px 0 18px;background:var(--green);color:var(--on-g);box-shadow:0 6px 16px color-mix(in srgb,var(--green) 40%,transparent)}
+.km-nx.last{padding:0 20px}.km-nx.last svg{display:none}
+@media(prefers-reduced-transparency:reduce){.km-b{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}.km-a{fill:var(--card)}}
+@media(prefers-reduced-motion:reduce){.km,.km-h,.km-b,.km-d i{transition:none!important}.km-h::after,.km-b.nudge{animation:none}}
+
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.fl.lit .fc,.fl.lit .fo,.rf.spin svg{animation:none}.tab,.tabs .lens{scale:none!important}}
+
+/* pull to refresh: a small card-colored disc slides out from under the header, its neon arc fills as you pull, spins while loading */
+.ptr{position:fixed;left:50%;top:0;z-index:19;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:0 2px 10px rgba(0,0,0,.14);opacity:0;transform:translate(-50%,-40px);pointer-events:none}
+.ptr svg{width:24px;height:24px;fill:none;stroke-width:2.6;stroke-linecap:round}
+.ptr .tr{stroke:var(--faint)}
+.ptr .ar{stroke:var(--gtext);stroke-dasharray:69.115;stroke-dashoffset:69.115;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke .2s}
+.ptr.go .ar{stroke:var(--green)}
+.ptr.run svg{animation:spin .8s linear infinite}
+.ptr.back,.view.back{transition:transform .34s var(--E),opacity .3s}
+@media(prefers-reduced-motion:reduce){.ptr.run svg{animation:ptrp 1.2s ease-in-out infinite}}
+@keyframes ptrp{50%{opacity:.45}}
+/* haptics: a transparent label over tappable things holds a hidden system switch; a real tap toggles it and iOS ticks */
+.hpt{position:absolute;inset:0;z-index:3;margin:0;border-radius:inherit;-webkit-tap-highlight-color:transparent;cursor:inherit}
+.hpt input{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.hpt.hg{position:fixed;inset:auto;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+.nohap .hpt:not(.hg){display:none}
 </style>
 </head>
 <body>
 <header class="top"><h1 id="pageT">Thói quen</h1><button class="ib" id="gear" type="button" aria-label="Cài đặt"></button></header>
+<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 28 28"><circle class="tr" cx="14" cy="14" r="11"/><circle class="ar" cx="14" cy="14" r="11"/></svg></div>
 
 <main class="view" id="v-habit">
   <div class="hint" id="installHint" hidden></div>
