@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.11.0';
+const VER='1.12.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -517,7 +517,7 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
     const draw=()=>{pn.innerHTML=`<div class="th"><div class="tw"><textarea id="fT" rows="1" maxlength="200" aria-label="Tiêu đề công việc" enterkeyhint="next"></textarea><div class="ph" id="fTph">Tiêu đề công việc <i>*</i></div></div><button class="xb" id="fX" type="button" aria-label="Đóng">${ui('x')}</button></div>
       <div class="fr"><span class="fi">${ui('lines')}</span><textarea id="fD" rows="1" placeholder="Nội dung mô tả công việc" aria-label="Mô tả công việc"></textarea></div>
       <div class="fr"><span class="fi">${ui('cal')}</span><div class="fc"><div class="chips" id="fDue"></div></div></div>
-      <div class="fr"><span class="fi">${ui('alarm')}</span><div class="fc" id="fRem"></div></div>
+      <div class="rx${d.due||d.rem?' on':''}" id="fRemW"${d.due||d.rem?'':' inert'}><div><div class="fr"><span class="fi">${ui('alarm')}</span><div class="fc" id="fRem"></div></div></div></div>
       <div class="fr"><span class="fi">${ui('sub')}</span><div class="fc"><div class="subh"><span class="pl" id="fSubL">Tác vụ con</span><div class="ring" id="fRing" hidden>${ringSvg()}</div></div><div id="fSubs"></div><input class="sbn" id="fSubIn" maxlength="200" placeholder="+ Thêm tác vụ con" enterkeyhint="done" aria-label="Thêm tác vụ con"></div></div>
       <div class="fr"><span class="fi">${ui('clip')}</span><div class="fc"><label class="pl" for="fFile" tabindex="0" role="button">Thêm tập tin</label><input type="file" id="fFile" multiple hidden><div class="files" id="fFiles"></div></div></div>
       <div class="ff">${ex?`<button class="btn del" id="fDel" type="button">Xoá việc</button>`:`<button class="btn ol" id="fMore" type="button">${ui('plus')}Thêm việc</button>`}<span class="sp"></span><button class="btn no" id="fCancel" type="button">Huỷ</button><button class="btn ok" id="fOk" type="button">${ex?'Lưu':'Tạo công việc'}</button></div>`;
@@ -543,10 +543,13 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       const SI=$('#fSubIn',pn);const addSub=()=>{const v=SI.value.trim();if(!v)return;d.subs.push({id:uid(),t:v,done:false});SI.value='';drawSubs()};
       SI.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addSub()}};SI.onblur=addSub};
     const drawDue=()=>{const box=$('#fDue',pn),opts=[['Hôm nay',TODAY],['Ngày mai',tomorrow()],['Tuần tới',nextMon()]];box.innerHTML='';
-      for(const[l,v]of opts){const b=mk('button','chip'+(d.due===v?' on':''));b.type='button';b.textContent=l;b.onclick=()=>{d.due=d.due===v?null:v;drawDue()};box.append(b)}
+      for(const[l,v]of opts){const b=mk('button','chip'+(d.due===v?' on':''));b.type='button';b.textContent=l;b.onclick=()=>setDue(d.due===v?null:v);box.append(b)}
       const custom=d.due&&!opts.some(o=>o[1]===d.due);
       const c=mk('button','chip'+(custom?' on':''));c.type='button';c.textContent=custom?fmtShort(d.due):'Tùy chỉnh';
-      c.onclick=async()=>{const v=await pick({mode:'date',value:d.due});if(v!==undefined){d.due=v;drawDue()}};box.append(c)};
+      c.onclick=async()=>{const v=await pick({mode:'date',value:d.due});if(v!==undefined)setDue(v)};box.append(c)};
+    /* "Nhắc tôi lúc" only appears once a date is picked; un-picking the date hides it and drops the reminder */
+    const setDue=v=>{d.due=v||null;if(!d.due&&d.rem){d.rem=null;d.remN=false;drawRem()}drawDue();
+      const w=$('#fRemW',pn),on=!!(d.due||d.rem);w.classList.toggle('on',on);w.inert=!on};
     const drawRem=()=>{const box=$('#fRem',pn);box.innerHTML='';
       const lab=mk('button','pl'+(d.rem?' set':''));lab.type='button';lab.textContent=d.rem?'Nhắc lúc '+remText(d.rem):'Nhắc tôi lúc';
       lab.onclick=async()=>{const v=await pick({mode:'datetime',value:d.rem,due:d.due});if(v!==undefined){d.rem=v;d.remN=false;drawRem()}};box.append(lab);
