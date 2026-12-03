@@ -74,7 +74,8 @@ async function sendDue(env) {
   for (const r of results) {
     await env.DB.prepare('UPDATE rems SET sent=1 WHERE uid=? AND tid=? AND at=?').bind(r.uid, r.tid, r.at).run();
     if (now - r.at > 6 * 3600e3) continue; // quá cũ, bỏ qua
-    await pushUser(env, r.uid, { title: r.title, body: r.body, tag: 'task-' + r.tid, url: './#task' });
+    const ev = String(r.tid).startsWith('ev-'); // nhắc sự kiện lịch: mở tab Lịch
+    await pushUser(env, r.uid, { title: r.title, body: r.body, tag: ev ? r.tid : 'task-' + r.tid, url: ev ? './#cal' : './#task' });
   }
   await env.DB.prepare('DELETE FROM rems WHERE sent=1 AND at<?').bind(now - 7 * 864e5).run();
 }

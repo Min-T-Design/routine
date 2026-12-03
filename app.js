@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.8.0';
+const VER='1.9.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -79,6 +79,7 @@ const LS='moingay-v2';
 const SEED=()=>({v:2,habits:[{id:'h1',t:'Uống 2 lít nước',s:'8 ly',i:'drop'},{id:'h2',t:'Đọc sách 20 phút',s:'Lúc nào cũng được',i:'book'},{id:'h3',t:'Đi bộ 8.000 bước',s:'Theo điện thoại',i:'steps'},{id:'h4',t:'Không dùng điện thoại sau 22h',s:'Tối qua',i:'moon'}],log:{},tasks:[],notes:[],u:0});
 let S=null;try{S=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
 function normalize(){if(!S||S.v!==2)S=SEED();for(const k of['habits','tasks','notes','cals'])if(!Array.isArray(S[k]))S[k]=[];if(!S.log||typeof S.log!=='object')S.log={};
+  if(!S.calN||typeof S.calN!=='object')S.calN={on:false,lead:15};
   for(const t of S.tasks){t.subs=Array.isArray(t.subs)?t.subs:[];t.files=Array.isArray(t.files)?t.files:[];t.d=t.d||'';t.t=t.t||''}}
 normalize();
 function save(){S.u=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Không lưu được: bộ nhớ đầy')}cloudSchedule()}
@@ -620,7 +621,7 @@ const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';r
 async function api(path,method='GET',body,key){const r=await fetch(API+path,{method,headers:{Authorization:'Bearer '+(key||cloud.key),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 const remItems=()=>{const now=Date.now();return S.tasks.filter(t=>!t.done&&t.rem).map(t=>({tid:t.id,at:new Date(t.rem).getTime(),title:t.t,
-  body:t.d?t.d.split('\n')[0]:(t.due?'Hạn: '+dueLabel(t.due):'Đến giờ làm việc này')})).filter(x=>x.at>now-60e3)};
+  body:t.d?t.d.split('\n')[0]:(t.due?'Hạn: '+dueLabel(t.due):'Đến giờ làm việc này')})).filter(x=>x.at>now-60e3).concat(evRemItems())};
 let cT=0,cBusy=false,pendingRemote=null,lastPull=0;
 function cloudSchedule(){if(!cloud.key)return;clearTimeout(cT);cT=setTimeout(cloudPush,2000)}
 async function cloudPush(){if(!cloud.key)return;if(cBusy){cloudSchedule();return}cBusy=true;
@@ -643,10 +644,10 @@ async function enablePush(){
     const reg=await navigator.serviceWorker.ready;const{key}=await(await fetch(API+'/vapid')).json();
     let sub=await reg.pushManager.getSubscription();if(sub&&cloud.vapid&&cloud.vapid!==key){await sub.unsubscribe();sub=null}
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64d(key)});
-    await api('/push','PUT',{sub:sub.toJSON()});cloud.push=true;cloud.vapid=key;saveCloud();await cloudPush();toast('Đã bật thông báo','bell');return true}
+    await api('/push','PUT',{sub:sub.toJSON()});cloud.push=true;cloud.vapid=key;saveCloud();await cloudPush();evLocal();toast('Đã bật thông báo','bell');return true}
   catch(e){toast('Không bật được thông báo: '+(e.message||e));return false}}
 async function disablePush(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
-  if(sub){await api('/push','DELETE',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){}cloud.push=false;saveCloud()}
+  if(sub){await api('/push','DELETE',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){}cloud.push=false;saveCloud();evLocal()}
 function drawCloud(box,pn){
   if(!cloud.key){box.innerHTML=`<button class="si" id="cOn" type="button">${ui('bell')}<div>Bật thông báo &amp; đồng bộ<small>Nhắc đúng giờ kể cả khi app đóng. Dữ liệu được sao lưu tự động lên máy chủ riêng của bạn.</small></div></button>
     <button class="si" id="cJoin" type="button">${ui('paste')}<div>Dùng mã đồng bộ có sẵn<small>Lấy dữ liệu từ máy khác của bạn</small></div></button>
@@ -680,7 +681,8 @@ function drawCloud(box,pn){
 function openSettings(){openSheet(pn=>{
   pn.innerHTML=`<h2>Cài đặt</h2><p class="m">${cloud.key?'Dữ liệu lưu trên máy và được đồng bộ lên máy chủ riêng của bạn.':'Dữ liệu chỉ lưu trên máy này. Hãy bật đồng bộ hoặc sao lưu định kỳ.'}</p>
   <div class="sh2">Thông báo &amp; đồng bộ</div><div class="sl" id="cloudBox"></div>
-  <div class="sh2">Lịch</div><div class="sl"><button class="si" id="sCal" type="button">${ui('cal')}<div>Lịch đã kết nối<small>${S.cals.length?S.cals.map(c=>c.n).join(', '):'Xem lịch Google, iPhone/Mac ngay trong app'}</small></div></button></div>
+  <div class="sh2">Lịch</div><div class="sl"><button class="si" id="sCal" type="button">${ui('cal')}<div>Lịch đã kết nối<small>${S.cals.length?S.cals.map(c=>c.n).join(', '):'Xem lịch Google, iPhone/Mac ngay trong app'}</small></div></button>
+    <button class="si" id="sCalN" type="button">${ui('bell')}<div>Nhắc sự kiện sắp đến<small>${S.calN.on?'Trước '+leadTxt(S.calN.lead):'Đang tắt'}</small></div></button></div>
   <div class="sh2">Dữ liệu</div>
   <div class="sl">
     <button class="si" id="sBak" type="button">${ui('down')}<div>Sao lưu dữ liệu<small>Tạo file .json, lưu vào Tệp hoặc gửi đi</small></div></button>
@@ -694,7 +696,7 @@ function openSettings(){openSheet(pn=>{
   drawCloud($('#cloudBox',pn),pn);
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
-  $('#sBak',pn).onclick=backup;$('#sCal',pn).onclick=()=>openCals(!S.cals.length);
+  $('#sBak',pn).onclick=backup;$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
   $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};
   $('#sPaste',pn).onclick=()=>{$('#sPB',pn).hidden=false;$('#sPT',pn).focus()};
   $('#sPT',pn).oninput=e=>{const v=e.target.value.trim();if(!v)return;try{ask(JSON.parse(v))}catch(err){}};
@@ -853,7 +855,7 @@ function refreshCals(force){if(calBusy)return calBusy;const now=Date.now();
   calBusy=Promise.all(due.map(async c=>{try{const r=await fetchICS(c.u);CC[c.id]={at:Date.now(),ev:r.ev,name:r.name}}
     catch(e){CC[c.id]={...(CC[c.id]||{}),err:String(e.message||e),et:Date.now()};if(!CC[c.id].at)CC[c.id].at=0}}))
     .then(()=>{for(const id of Object.keys(CC))if(!S.cals.some(c=>c.id===id))delete CC[id];saveCC()})
-    .finally(()=>{calBusy=null;if(view==='cal'&&!sheetOpen())renderCal();else drawCalState(false)});
+    .finally(()=>{calBusy=null;if(view==='cal'&&!sheetOpen())renderCal();else drawCalState(false);evLocal();remSync()});
   return calBusy}
 /* ---- tab Lịch ---- */
 const ccard=$('#ccard');let selC=TODAY;
@@ -872,24 +874,46 @@ function drawCalState(loading){const b=$('#cRf',ccard);if(b)b.classList.toggle('
   const at=Math.max(0,...S.cals.map(c=>CC[c.id]?.at||0));
   st.textContent=errs.length?`Lỗi ${errs.map(c=>c.n).join(', ')}: ${CC[errs[0].id].err}`:at?'Cập nhật '+fmtWhen(at).toLowerCase():'';
   st.classList.toggle('bad',!!errs.length)}
-function renderCal(slide){const mon=monOf(selC),curW=key(mon)===key(monOf(TODAY));
-  const lo=key(addDays(monOf(TODAY),-7*CMAX)),hi=key(addDays(monOf(TODAY),7*CMAX+6));if(selC<lo||selC>hi)setSelC(TODAY);
-  const wkFrom=mon.getTime(),wkTo=addDays(mon,7).getTime(),week=calItems(wkFrom,wkTo);
-  const dayFrom=dayMs(selC),dayTo=nextMs(selC),items=week.filter(x=>x.s<dayTo&&(x.e>dayFrom||(x.s>=dayFrom&&x.e===x.s)));
+/* chế độ xem: 'w' tuần (dải 7 ngày) hoặc 'm' tháng (lưới lịch); nhớ trên máy */
+let calV='w';try{if(localStorage.getItem('moingay-calv')==='m')calV='m'}catch(e){}
+const setCalV=v=>{calV=v;try{localStorage.setItem('moingay-calv',v)}catch(e){}};
+const onDay=(x,f,t)=>x.s<t&&(x.e>f||(x.s>=f&&x.e===x.s));
+function dayCols(list,d){const f=d.getTime(),t=addDays(d,1).getTime(),k=key(d);
+  const cols=[...new Set(list.filter(x=>onDay(x,f,t)).map(x=>x.cal.c))];
+  if(taskItems(k).some(x=>!x.task.done))cols.push('var(--gtext)');return cols}
+const calLo=()=>key(addDays(monOf(TODAY),-7*CMAX)),calHi=()=>key(addDays(monOf(TODAY),7*CMAX+6));
+function monthGrid(k){const d=fromKey(k),m0=new Date(d.getFullYear(),d.getMonth(),1),off=(m0.getDay()+6)%7,
+    dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return{m0,g0:addDays(m0,-off),rows:Math.ceil((off+dim)/7)}}
+function monthLabel(m0){const t=fromKey(TODAY),n=(m0.getFullYear()-t.getFullYear())*12+m0.getMonth()-t.getMonth();
+  return n===0?'Tháng này':n===-1?'Tháng trước':n===1?'Tháng sau':`Tháng ${m0.getMonth()+1}`+(m0.getFullYear()!==t.getFullYear()?`, ${m0.getFullYear()}`:'')}
+function renderCal(slide){if(selC<calLo()||selC>calHi())setSelC(TODAY);
+  const M=calV==='m',mon=monOf(selC),curW=key(mon)===key(monOf(TODAY)),G=monthGrid(selC);
+  const rFrom=M?G.g0:mon,rTo=addDays(rFrom,M?G.rows*7:7),range=calItems(rFrom.getTime(),rTo.getTime());
+  const dayFrom=dayMs(selC),dayTo=nextMs(selC),items=range.filter(x=>onDay(x,dayFrom,dayTo));
   const tasks=taskItems(selC),cnt=items.length+tasks.length;
+  const sameM=M&&selC.slice(0,7)===TODAY.slice(0,7);
+  const nav=M?`<div class="wn"><span class="wt" aria-live="polite">${monthLabel(G.m0)}</span><button type="button" class="wtd" data-m="0"${selC===TODAY?' hidden':''}><span>Hôm nay</span></button>
+      <button type="button" class="wb" data-m="-1" aria-label="Tháng trước"${key(addDays(G.m0,-1))<calLo()?' disabled':''}>${ui('chev')}</button><button type="button" class="wb" data-m="1" aria-label="Tháng sau"${key(new Date(G.m0.getFullYear(),G.m0.getMonth()+1,1))>calHi()?' disabled':''}>${ui('chevR')}</button></div>
+    <div class="cmg" id="cmg"><div class="dow">${[1,2,3,4,5,6,0].map(i=>`<span>${WD[i]}</span>`).join('')}</div><div class="cmd"></div></div>`
+    :`<div class="wn"><span class="wt" aria-live="polite">${weekLabel(mon)}</span><button type="button" class="wtd" data-w="0"${curW&&selC===TODAY?' hidden':''}><span>Hôm nay</span></button>
+      <button type="button" class="wb" data-w="-1" aria-label="Tuần trước">${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="Tuần sau">${ui('chevR')}</button></div>
+    <div class="wk cwk" id="cwk"></div>`;
   ccard.innerHTML=`<div class="hd"><div><div class="ttl">${calTitle()}</div><div class="sub">${fmtLong(selC)} · ${cnt?[items.length&&items.length+' sự kiện',tasks.length&&tasks.length+' việc'].filter(Boolean).join(', '):'Trống lịch'}</div></div>
-    <button class="rf" id="cRf" type="button" aria-label="Cập nhật lịch"${S.cals.length?'':' hidden'}>${ui('sync')}</button></div>
-    <div class="wn"><span class="wt" aria-live="polite">${weekLabel(mon)}</span><button type="button" class="wtd" data-w="0"${curW&&selC===TODAY?' hidden':''}><span>Hôm nay</span></button>
-    <button type="button" class="wb" data-w="-1" aria-label="Tuần trước">${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="Tuần sau">${ui('chevR')}</button></div>
-    <div class="wk cwk" id="cwk"></div><div id="cList"></div>`;
-  if(key(mon)>key(monOf(TODAY))){const n=Math.round((mon-monOf(TODAY))/6048e5);$('.wt',ccard).textContent=n===1?'Tuần sau':weekLabel(mon)}
-  const wk=$('#cwk');
-  for(let i=0;i<7;i++){const d=addDays(mon,i),k=key(d),f=d.getTime(),t=addDays(d,1).getTime();
-    const cols=[...new Set(week.filter(x=>x.s<t&&(x.e>f||(x.s>=f&&x.e===x.s))).map(x=>x.cal.c))];
-    if(taskItems(k).some(x=>!x.task.done))cols.push('var(--gtext)');
-    const c=mk('div','c');
-    c.innerHTML=`<div class="l${k===TODAY?' td':''}">${WD[d.getDay()]}</div><button type="button" class="cd${k===TODAY?' td':''}${k===selC?' sel':''}${k<TODAY?' past':''}" data-key="${k}" aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}${cols.length?', có lịch':''}">${d.getDate()}</button><div class="cdots">${cols.slice(0,3).map(x=>`<i style="background:${x}"></i>`).join('')}</div>`;
-    wk.appendChild(c)}
+    <div class="hdb"><button class="rf${S.calN.on?' on':''}" id="cBell" type="button" aria-label="Nhắc sự kiện: ${S.calN.on?'trước '+leadTxt(S.calN.lead):'đang tắt'}"${S.cals.length?'':' hidden'}>${ui('bell')}</button>
+    <button class="rf" id="cRf" type="button" aria-label="Cập nhật lịch"${S.cals.length?'':' hidden'}>${ui('sync')}</button></div></div>
+    <div class="seg cseg" role="group" aria-label="Chế độ xem"><button type="button" data-cv="w" class="${M?'':'on'}" aria-pressed="${!M}">Tuần</button><button type="button" data-cv="m" class="${M?'on':''}" aria-pressed="${M}">Tháng</button></div>
+    ${nav}<div id="cList"></div>`;
+  let strip;
+  if(M){strip=$('#cmg');const box=$('.cmd',strip);let h='';
+    for(let i=0;i<G.rows*7;i++){const d=addDays(G.g0,i),k=key(d),out=d.getMonth()!==G.m0.getMonth(),cols=dayCols(range,d);
+      h+=`<div class="c"><button type="button" class="cd${out?' out':''}${k===TODAY?' td':''}${k===selC?' sel':''}${k<TODAY?' past':''}" data-key="${k}" aria-pressed="${k===selC}" aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}${cols.length?', có lịch':''}">${d.getDate()}</button><div class="cdots">${cols.slice(0,3).map(x=>`<i style="background:${x}"></i>`).join('')}</div></div>`}
+    box.innerHTML=h}
+  else{if(key(mon)>key(monOf(TODAY))){const n=Math.round((mon-monOf(TODAY))/6048e5);$('.wt',ccard).textContent=n===1?'Tuần sau':weekLabel(mon)}
+    strip=$('#cwk');
+    for(let i=0;i<7;i++){const d=addDays(mon,i),k=key(d),cols=dayCols(range,d);
+      const c=mk('div','c');
+      c.innerHTML=`<div class="l${k===TODAY?' td':''}">${WD[d.getDay()]}</div><button type="button" class="cd${k===TODAY?' td':''}${k===selC?' sel':''}${k<TODAY?' past':''}" data-key="${k}" aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}${cols.length?', có lịch':''}">${d.getDate()}</button><div class="cdots">${cols.slice(0,3).map(x=>`<i style="background:${x}"></i>`).join('')}</div>`;
+      strip.appendChild(c)}}
   const L=$('#cList'),now=Date.now();
   if(!S.cals.length){const e=mk('div','cempty');e.innerHTML=`<div class="ci">${ui('cal')}</div><b>Chưa kết nối lịch nào</b><span>Thêm lịch Google hoặc lịch iPhone/Mac để xem lịch trình ngay trong app.</span><button class="btn ok" type="button" id="cAdd">Kết nối lịch</button>`;L.append(e)}
   const all=[...items.map(x=>({...x,ad:x.ev.ad||(x.s<=dayFrom&&x.e>=dayTo)})),...tasks];
@@ -913,21 +937,76 @@ function renderCal(slide){const mon=monOf(selC),curW=key(mon)===key(monOf(TODAY)
     L.append(b)}
   if(!nowMarked&&tm.length)L.append(mk('div','nowl','<i></i><span>Bây giờ '+hm(new Date(now))+'</span>'));
   ccard._all=all;drawCalState(!!calBusy);
-  if(slide&&!RM){const o={duration:420,easing:E};wk.animate([{transform:`translateX(${slide*36}px)`,opacity:0},{transform:'none',opacity:1}],o);
+  if(slide&&!RM){const o={duration:420,easing:E};strip.animate([{transform:`translateX(${slide*36}px)`,opacity:0},{transform:'none',opacity:1}],o);
     $('.wt',ccard).animate([{transform:`translateX(${slide*12}px)`,opacity:0},{transform:'none',opacity:1}],o);L.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'})}}
 function goCal(k,slide){if(k===selC)return;const s=slide??Math.sign(monOf(k)-monOf(selC));setSelC(k);renderCal(s)}
+/* sang tháng khác: giữ ngày trong tháng (VD 31 → 30), về đúng hôm nay nếu là tháng hiện tại */
+function goMonth(n){if(!n){goCal(TODAY,Math.sign(TODAY.localeCompare(selC)));return}
+  const d=fromKey(selC),y=d.getFullYear(),m=d.getMonth()+n,t=new Date(y,m,Math.min(d.getDate(),new Date(y,m+1,0).getDate()));
+  let k=key(t);if(k.slice(0,7)===TODAY.slice(0,7))k=TODAY;if(k<calLo()||k>calHi())return;goCal(k,n)}
 ccard.addEventListener('click',e=>{const t=e.target;
+  const cv=t.closest('[data-cv]');if(cv){if(cv.dataset.cv!==calV){setCalV(cv.dataset.cv);renderCal(0);if(!RM)($('#cmg')||$('#cwk')).animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:320,easing:E})}return}
   const w=t.closest('[data-w]');if(w){const d=+w.dataset.w;goCal(d?key(addDays(fromKey(selC),7*d)):TODAY,d||Math.sign(monOf(TODAY)-monOf(selC))||(TODAY>selC?1:-1));return}
-  const cd=t.closest('.cd');if(cd){if(cd.dataset.key!==selC){setSelC(cd.dataset.key);renderCal(0)}return}
+  const mm=t.closest('[data-m]');if(mm){if(!mm.disabled)goMonth(+mm.dataset.m);return}
+  const cd=t.closest('.cd');if(cd){const k=cd.dataset.key;if(k!==selC){const s=calV==='m'&&k.slice(0,7)!==selC.slice(0,7)?(k>selC?1:-1):0;setSelC(k);renderCal(s);if(!s)pop($(`.cd[data-key="${k}"]`,ccard),1.1)}return}
+  if(t.closest('#cBell')){openCalN();return}
   if(t.closest('#cRf')){refreshCals(true);return}
   if(t.closest('#cAdd')){openCals(true);return}
   const tk=t.closest('[data-task]');if(tk){openTask(tk.dataset.task);return}
   const ev=t.closest('[data-ev]');if(ev){const x=ccard._all?.[+ev.dataset.ev];if(x)openEvent(x)}});
-/* vuốt ngang trên dải tuần để chuyển tuần */
-{let sx=null,sy=0;ccard.addEventListener('pointerdown',e=>{if(e.target.closest('#cwk')){sx=e.clientX;sy=e.clientY}});
+/* vuốt ngang trên dải tuần / lưới tháng để chuyển tuần / tháng */
+{let sx=null,sy=0;ccard.addEventListener('pointerdown',e=>{if(e.target.closest('#cwk,#cmg')){sx=e.clientX;sy=e.clientY}});
   ccard.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;
-    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){const d=dx<0?1:-1;goCal(key(addDays(fromKey(selC),7*d)),d)}});
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){const d=dx<0?1:-1;if(calV==='m')goMonth(d);else goCal(key(addDays(fromKey(selC),7*d)),d)}});
   ccard.addEventListener('pointercancel',()=>sx=null)}
+/* ---- nhắc sự kiện sắp đến ----
+   S.calN={on,lead} (phút) được đồng bộ, để mọi máy gửi cùng một danh sách nhắc lên máy chủ.
+   Đã bật thông báo (Web Push): nhắc của 14 ngày tới được gửi lên Worker cùng nhắc việc, nên đến giờ vẫn báo kể cả khi app đóng.
+   Chưa bật: chỉ báo khi app đang mở (setTimeout → thông báo hệ thống nếu được phép, không thì hiện toast). */
+const LEADS=[5,10,15,30,60];
+function leadTxt(m){m=+m||0;return m>=60?m/60+' giờ':m+' phút'}
+const hsh=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
+function evRemItems(within=14*864e5){const n=S.calN;if(!n||!n.on||!S.cals.length)return[];
+  const now=Date.now(),lead=(+n.lead||0)*60e3,out=[];
+  for(const x of calItems(now,now+within+lead)){if(x.ev.ad)continue;const at=x.s-lead;if(at<now-60e3||at>now+within)continue;
+    const s=new Date(x.s),e=new Date(x.e);
+    out.push({tid:'ev-'+hsh(x.cal.id+'|'+(x.ev.u||x.ev.t)+'|'+x.s),at,title:x.ev.t||'Sự kiện',
+      body:[(x.s-now>90e3?'Sau '+leadTxt(Math.round((x.s-Math.max(now,at))/60e3)):'Bắt đầu ngay')+' · '+hm(s)+(x.e>x.s?'–'+hm(e):''),x.ev.l].filter(Boolean).join(' · ')})}
+  return out.sort((a,b)=>a.at-b.at).slice(0,150)}
+/* gửi lại danh sách nhắc lên máy chủ (chỉ khi đã bật Web Push); gap: bỏ qua nếu vừa gửi trong khoảng đó */
+let rsT=0;function remSync(gap=0){if(!cloud.key||!cloud.push)return;if(gap&&Date.now()-(cloud.remAt||0)<gap)return;
+  clearTimeout(rsT);rsT=setTimeout(async()=>{try{await api('/rems','PUT',{items:remItems()});cloud.remAt=Date.now();saveCloud()}catch(e){}},1500)}
+let evTm=[],evDone={};try{evDone=JSON.parse(localStorage.getItem('moingay-evn')||'{}')||{}}catch(e){}
+function evFire(it){if(evDone[it.tid])return;evDone[it.tid]=Date.now();
+  const cut=Date.now()-2*864e5;for(const k in evDone)if(evDone[k]<cut)delete evDone[k];try{localStorage.setItem('moingay-evn',JSON.stringify(evDone))}catch(e){}
+  const body=evRemItems(3*864e5).find(x=>x.tid===it.tid)?.body||it.body;
+  if('Notification'in window&&Notification.permission==='granted'&&'serviceWorker'in navigator&&navigator.serviceWorker.controller)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(it.title,{body,tag:it.tid,icon:'icon-192.png',badge:'icon-192.png',data:{url:'./#cal'}})).catch(()=>toast(it.title+' · '+body,'bell'));
+  else if('Notification'in window&&Notification.permission==='granted')try{new Notification(it.title,{body,tag:it.tid,icon:'icon-192.png'})}catch(e){toast(it.title+' · '+body,'bell')}
+  if(!document.hidden)toast(it.title+' · '+body,'bell')}
+/* hẹn giờ trong app cho 24 giờ tới; máy chủ đã lo khi Web Push bật */
+function evLocal(){evTm.forEach(clearTimeout);evTm=[];if(cloud.push)return;const now=Date.now();
+  for(const it of evRemItems(864e5)){if(evDone[it.tid])continue;evTm.push(setTimeout(()=>evFire(it),Math.max(0,it.at-now)))}}
+function openCalN(){openSheet(pn=>{
+  const draw=()=>{const n=S.calN,canN='Notification'in window,perm=canN?Notification.permission:'denied',iosTab=isIOS&&!standalone();
+    const how=cloud.push?'Thông báo được gửi đến máy kể cả khi app đóng.'
+      :iosTab?'Trên iPhone, cần cài app lên màn hình chính để nhận thông báo. Hiện chỉ nhắc khi app đang mở.'
+      :perm==='denied'?'Thông báo đang bị chặn. Bật lại trong Cài đặt của máy cho Daily Routine. Hiện chỉ nhắc khi app đang mở.'
+      :'Hiện chỉ nhắc khi app đang mở. Bật thông báo để nhận cả khi app đóng.';
+    pn.innerHTML=`<h2>Nhắc sự kiện</h2><p class="m">Báo trước khi sự kiện trong các lịch đã kết nối bắt đầu. Sự kiện cả ngày không được nhắc.</p>
+      <div class="sl"><button class="si${n.on?' on':''}" id="nOn" type="button" role="switch" aria-checked="${n.on}">${ui('bell')}<div>Nhắc sự kiện sắp đến<small>${n.on?'Trước '+leadTxt(n.lead):'Đang tắt'}</small></div><span class="sw2"></span></button></div>
+      <div class="nld"${n.on?'':' hidden'}><div class="sh2">Nhắc trước</div><div class="chips" id="nLd">${LEADS.map(m=>`<button type="button" class="chip${+n.lead===m?' on':''}" data-l="${m}" aria-pressed="${+n.lead===m}">${leadTxt(m)}</button>`).join('')}</div>
+      <p class="m nhw">${how}</p>
+      ${!cloud.push&&pushSupported()&&!iosTab&&perm!=='denied'?`<div class="sl"><button class="si" id="nPush" type="button">${ui('bell')}<div>Bật thông báo khi app đóng<small>Bật cùng đồng bộ dữ liệu lên máy chủ riêng của bạn</small></div></button></div>`:''}
+      ${evRemItems(864e5).some(x=>x.at>Date.now())?`<div class="sh2">Sắp nhắc</div><div class="sl" id="nNext"></div>`:''}</div>`;
+    const nx=$('#nNext',pn);if(nx)for(const it of evRemItems(864e5).filter(x=>!evDone[x.tid]&&x.at>Date.now()).slice(0,3)){const r=mk('div','si');r.innerHTML=ui('clock')+'<div><span></span><small></small></div>';
+      $('span',r).textContent=it.title;$('small',r).textContent=(key(new Date(it.at))===TODAY?'Hôm nay ':'Ngày mai ')+hm(new Date(it.at))+' · '+it.body;nx.append(r)}
+    $('#nOn',pn).onclick=async()=>{S.calN.on=!S.calN.on;
+      if(S.calN.on&&'Notification'in window&&Notification.permission==='default'&&!(isIOS&&!standalone()))try{await Notification.requestPermission()}catch(e){}
+      save();evLocal();renderCal();draw();toast(S.calN.on?'Đã bật nhắc sự kiện':'Đã tắt nhắc sự kiện','bell')};
+    $$('[data-l]',pn).forEach(b=>b.onclick=()=>{S.calN.lead=+b.dataset.l;save();evLocal();renderCal();draw()});
+    const p=$('#nPush',pn);if(p)p.onclick=async()=>{await enablePush();draw()}};
+  draw()},null,'Nhắc sự kiện')}
 function evWhen(x){const s=new Date(x.s),e=new Date(x.e);
   if(x.ev.ad){const last=addDays(new Date(x.e),-1);return key(s)===key(last)?fmtLong(key(s))+' · Cả ngày':`${fmtShort(key(s))} – ${fmtShort(key(last))} · Cả ngày`}
   if(key(s)===key(e)||x.e===x.s)return`${fmtLong(key(s))} · ${hm(s)}${x.e>x.s?' – '+hm(e):''}`;
@@ -1081,13 +1160,13 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 function tick(){checkRem();if(busy||tbusy||sheetOpen())return;if(pendingRemote)applyRemote(pendingRemote);if(cloud.key&&Date.now()-lastPull>60e3)cloudPull();const t=key(new Date());
   if(t!==TODAY){const wasT=sel===TODAY,wasC=selC===TODAY;TODAY=t;if(wasT)setSel(TODAY);if(wasC)setSelC(TODAY);renderAll()}
   else if(view==='cal'&&selC===TODAY)renderCal()}
-setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();if(view==='cal')refreshCals()}});
+setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();evLocal();remSync(30*60e3);if(view==='cal'||S.calN.on)refreshCals()}});
 addEventListener('online',()=>{if(cloud.key){cloudPush();cloudPull()}});
 addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S=JSON.parse(e.newValue);normalize();renderAll()}catch(err){}}});
 
 renderAll();
 let start='habit';try{start=location.hash.slice(1)||localStorage.getItem('moingay-tab')||'habit'}catch(e){}
-show(start);checkRem();if(cloud.key)cloudPull();
+show(start);checkRem();if(cloud.key)cloudPull();evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
 
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   navigator.serviceWorker.register('sw.js').then(reg=>{reg.onupdatefound=()=>{const w=reg.installing;if(!w)return;
