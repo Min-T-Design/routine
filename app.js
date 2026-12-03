@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.7.0';
+const VER='1.7.1';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -942,10 +942,61 @@ function openEvent(x){openSheet(pn=>{pn.classList.add('evd');
   if(x.ev.d){const r=row('lines','');$('div',r).classList.add('evn');$('div',r).textContent=x.ev.d}
   if(x.ev.url&&/^https:\/\//.test(x.ev.url))row('share','Mở liên kết',x.ev.url)},null,'Chi tiết sự kiện')}
 /* ---- quản lý lịch ---- */
+/* hướng dẫn lấy link lịch: từng bước kèm hình minh hoạ vẽ bằng SVG (sơ đồ, không phải ảnh chụp thật) */
+const gT=(x,y,s,c='')=>`<text x="${x}" y="${y}" class="${c}">${s}</text>`;
+const gTap=(x,y)=>`<circle class="tp" cx="${x}" cy="${y}" r="13"/>`;
+const gFig=body=>`<svg viewBox="0 0 280 124" class="gf" aria-hidden="true"><rect class="fr" x="1" y="1" width="278" height="122" rx="14"/>${body}</svg>`;
+const gBar=(x,y,w)=>`<rect class="ln" x="${x}" y="${y}" width="${w}" height="7" rx="3.5"/>`;
+const gBrowser=`<path class="tb" d="M1 15a14 14 0 0 1 14-14h250a14 14 0 0 1 14 14v12H1z"/><circle class="dt" cx="14" cy="14" r="3"/><circle class="dt" cx="24" cy="14" r="3"/><rect class="url" x="40" y="7" width="200" height="14" rx="7"/>`;
+const gStep=(n,html,fig)=>`<li><span class="gn">${n}</span><div class="gx">${html}</div>${fig||''}</li>`;
 const GUIDE={
-  google:`<ol><li>Trên máy tính, mở <b>calendar.google.com</b> → bấm <b>⋮</b> cạnh tên lịch → <b>Cài đặt và chia sẻ</b>.</li><li>Kéo xuống <b>Tích hợp lịch</b>, chép <b>Địa chỉ bí mật ở định dạng iCal</b>.</li><li>Dán link vào ô bên dưới.</li></ol><p>Lịch Google cập nhật link iCal chậm, có khi vài giờ mới thấy sự kiện mới.</p>`,
-  apple:`<ol><li>Trên iPhone: mở app <b>Lịch</b> → <b>Lịch</b> (ở dưới) → bấm <b>ⓘ</b> cạnh lịch iCloud.</li><li>Bật <b>Lịch công khai</b> → <b>Chia sẻ liên kết</b> → <b>Sao chép</b>.</li><li>Trên Mac: app Lịch → chuột phải vào lịch → <b>Chia sẻ lịch</b> → chọn <b>Công khai</b>.</li><li>Dán link (bắt đầu bằng webcal://) vào ô bên dưới.</li></ol><p>Chỉ lịch iCloud mới chia sẻ công khai được. Ai có link đều xem được lịch này.</p>`,
-  other:`<p>Dán bất kỳ link lịch dạng <b>.ics</b> hoặc <b>webcal://</b>, ví dụ từ Outlook (Cài đặt → Lịch → Lịch được chia sẻ → Xuất bản lịch), thời khoá biểu trường học hay lịch thi đấu.</p>`};
+  google:()=>`<p class="gi">Google chỉ cho lấy link này trên <b>bản web cho máy tính</b>. Trên iPhone: mở link bên dưới bằng Safari, bấm <b>ᴀA</b> trên thanh địa chỉ → <b>Yêu cầu trang web cho máy tính</b>.</p>
+  <a class="mb gl" href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noopener">${ui('share')}Mở cài đặt Google Calendar</a>
+  <ol class="gs">
+  ${gStep(1,'Mở <b>calendar.google.com</b>, bấm biểu tượng <b>bánh răng</b> ở góc trên bên phải → <b>Cài đặt</b>.',gFig(gBrowser+gT(48,18,'calendar.google.com','m')+gT(16,52,'Lịch','b')+gBar(16,64,90)+gBar(16,78,70)+gBar(16,92,110)
+    +`<circle class="hl" cx="252" cy="46" r="11"/><circle class="ic2" cx="252" cy="46" r="4"/><path class="ic2" d="M252 37v3M252 52v3M243 46h3M258 46h3"/>`+`<rect class="hb" x="168" y="66" width="100" height="28" rx="8"/>`+gT(182,84,'Cài đặt','b')+gTap(240,80)))}
+  ${gStep(2,'Ở cột bên trái, mục <b>Cài đặt cho lịch của tôi</b>, bấm vào <b>tên lịch</b> bạn muốn đưa vào app.',gFig(gT(16,24,'Cài đặt cho lịch của tôi','m s')
+    +`<rect class="hb" x="10" y="34" width="168" height="26" rx="8"/><circle cx="24" cy="47" r="5" fill="#4f8ef7"/>`+gT(36,51,'Tên của bạn','b')
+    +`<circle cx="24" cy="75" r="5" fill="#2fb67c"/>`+gT(36,79,'Gia đình')+`<circle cx="24" cy="101" r="5" fill="#f0743a"/>`+gT(36,105,'Công việc')
+    +gBar(196,40,66)+gBar(196,56,50)+gBar(196,72,60)+gTap(150,47)))}
+  ${gStep(3,'Trong các mục con hiện ra dưới tên lịch, chọn <b>Tích hợp lịch</b>.',gFig(gT(16,22,'Tên của bạn','b')
+    +gT(28,44,'Cài đặt lịch','m')+gT(28,64,'Quyền truy cập sự kiện','m')+gT(28,84,'Chia sẻ với người cụ thể','m')
+    +`<rect class="hb" x="18" y="92" width="150" height="24" rx="8"/>`+gT(28,108,'Tích hợp lịch','b')+gTap(140,104)))}
+  ${gStep(4,'Kéo xuống ô <b>Địa chỉ bí mật ở định dạng iCal</b> (thường ở cuối), bấm nút <b>sao chép</b> bên phải ô đó. Đừng chép nhầm “Địa chỉ công khai”.',gFig(gT(16,26,'Địa chỉ công khai ở định dạng iCal','m s')
+    +`<rect class="ln" x="16" y="34" width="248" height="16" rx="5"/>`+gT(16,72,'Địa chỉ bí mật ở định dạng iCal','b')
+    +`<rect class="hb" x="14" y="80" width="252" height="28" rx="8"/>`+gT(24,98,'https://calendar.google.com/…/basic.ics','m s')
+    +`<rect class="ic3" x="240" y="87" width="10" height="12" rx="2"/><rect class="ic3" x="244" y="84" width="10" height="12" rx="2"/>`+gTap(247,94)))}
+  ${gStep(5,'Quay lại app, dán link vào ô <b>Link lịch</b> bên dưới rồi bấm <b>Thêm lịch</b>.')}
+  </ol><p>Lịch Google cập nhật link iCal chậm, có khi vài giờ mới thấy sự kiện mới. Tài khoản công ty/trường học có thể bị quản trị viên tắt mục này. Lỡ để lộ link, bấm <b>Đặt lại</b> ở bước 4 để tạo link mới.</p>`,
+  apple:()=>`<p class="gi">Làm được với lịch <b>iCloud</b>. Lịch Google đã thêm vào iPhone thì chọn tab <b>Google</b> ở trên.</p>
+  ${isIOS?`<a class="mb gl" href="calshow://">${ui('cal')}Mở app Lịch</a>`:''}
+  <ol class="gs">
+  ${gStep(1,'Trên iPhone, mở app <b>Lịch</b>, bấm <b>Lịch</b> ở giữa thanh dưới cùng.',gFig(gT(16,24,'Tháng 12','b')
+    +[0,1,2,3,4,5,6].map(i=>`<circle class="ln" cx="${28+i*37}" cy="46" r="7"/><circle class="ln" cx="${28+i*37}" cy="68" r="7"/>`).join('')
+    +`<path class="sep" d="M1 86h278"/>`+gT(18,110,'Hôm nay','a')+`<rect class="hb" x="112" y="93" width="56" height="26" rx="8"/>`+gT(126,111,'Lịch','a b')+gT(214,110,'Hộp thư','a')+gTap(182,106)))}
+  ${gStep(2,'Trong danh sách, tìm lịch dưới mục <b>ICLOUD</b> rồi bấm nút <b>ⓘ</b> bên phải tên lịch.',gFig(gT(16,24,'ICLOUD','m s')
+    +gT(16,50,'✓','a b')+`<circle cx="38" cy="46" r="5" fill="#4f8ef7"/>`+gT(50,50,'Cá nhân')+`<circle class="hl" cx="252" cy="46" r="10"/>`+gT(249,50,'i','a b')
+    +`<path class="sep" d="M16 64h248"/>`+gT(16,86,'✓','a b')+`<circle cx="38" cy="82" r="5" fill="#f0743a"/>`+gT(50,86,'Công việc')+`<circle class="io" cx="252" cy="82" r="10"/>`+gT(249,86,'i','a')+gTap(252,46)))}
+  ${gStep(3,'Kéo xuống dưới, bật <b>Lịch công khai</b>. Ngay dưới sẽ hiện <b>Chia sẻ liên kết…</b>, bấm vào đó.',gFig(`<rect class="hb" x="10" y="16" width="260" height="34" rx="9"/>`+gT(22,38,'Lịch công khai','b')
+    +`<rect x="214" y="22" width="42" height="22" rx="11" fill="#34c759"/><circle cx="245" cy="33" r="9" fill="#fff"/>`
+    +gT(22,80,'Chia sẻ liên kết…','g b')+`<path class="sep" d="M10 96h260"/>`+gT(22,114,'Ai có liên kết đều xem được lịch này.','m s')+gTap(235,33)))}
+  ${gStep(4,'Chọn <b>Sao chép</b> trong bảng chia sẻ, quay lại app và dán vào ô <b>Link lịch</b> bên dưới. Link sẽ bắt đầu bằng <b>webcal://</b>.',gFig(
+    [0,1,2,3].map(i=>`<rect class="ln" x="${22+i*62}" y="16" width="44" height="44" rx="11"/>`).join('')
+    +`<rect class="hb" x="10" y="74" width="260" height="34" rx="9"/>`+gT(22,96,'Sao chép','b')+`<rect class="ic3" x="240" y="84" width="11" height="13" rx="2"/><rect class="ic3" x="244" y="81" width="11" height="13" rx="2"/>`+gTap(200,91)))}
+  </ol>
+  <div class="gh">Trên máy Mac</div>
+  <ol class="gs">
+  ${gStep(1,'Mở app <b>Lịch</b>, ở cột bên trái bấm chuột phải (hoặc Control + bấm) vào lịch iCloud → <b>Chia sẻ lịch…</b>',gFig(gT(16,24,'ICLOUD','m s')
+    +`<rect class="ln" x="10" y="34" width="118" height="22" rx="6"/><circle cx="24" cy="45" r="5" fill="#4f8ef7"/>`+gT(36,49,'Cá nhân','b')+`<circle cx="24" cy="73" r="5" fill="#f0743a"/>`+gT(36,77,'Công việc')
+    +`<rect class="mn" x="112" y="40" width="156" height="76" rx="9"/>`+gT(124,60,'Lấy thông tin','m')+`<rect class="hb" x="118" y="68" width="144" height="22" rx="6"/>`+gT(124,84,'Chia sẻ lịch…','b')+gT(124,108,'Xuất…','m')+gTap(246,80)))}
+  ${gStep(2,'Đánh dấu <b>Lịch công khai</b>, rồi chép link <b>webcal://…</b> hiện ngay bên dưới (nút chia sẻ cạnh link → Sao chép).',gFig(gT(16,26,'Chia sẻ với:','m s')+gBar(16,36,180)
+    +`<rect class="hb" x="10" y="54" width="260" height="56" rx="9"/><rect x="20" y="64" width="16" height="16" rx="4" fill="#4f8ef7"/><path d="M24 72l3 3 6-6" fill="none" stroke="#fff" stroke-width="2"/>`
+    +gT(44,77,'Lịch công khai','b')+gT(20,100,'webcal://p…-caldav.icloud.com/published/…','m s')+gTap(28,72)))}
+  </ol><p>Không dùng được app Lịch? Trên máy tính bất kỳ, vào <b>icloud.com/calendar</b>, bấm nút <b>ⓘ</b> cạnh lịch → bật <b>Lịch công khai</b> → <b>Sao chép</b>.</p>`,
+  other:()=>`<p class="gi">Dán bất kỳ link lịch dạng <b>.ics</b> hoặc <b>webcal://</b>.</p><ol class="gs">
+  ${gStep(1,'<b>Outlook</b>: outlook.com → <b>Cài đặt</b> → <b>Lịch</b> → <b>Lịch được chia sẻ</b> → mục <b>Phát hành lịch</b>, chọn lịch và “Có thể xem tất cả chi tiết” → <b>Phát hành</b> → chép link <b>ICS</b>.')}
+  ${gStep(2,'<b>Trường học, CLB, lịch thi đấu</b>: tìm nút “Thêm vào lịch”, “Đăng ký” hoặc “iCal” trên trang đó, bấm giữ để chép link.')}
+  </ol>`};
 function openCals(adding,editId){openSheet(pn=>{pn.classList.add('cm');
   const draw=(mode,id)=>{
     if(!mode){pn.innerHTML=`<div class="evh"><div><h2>Lịch đã kết nối</h2><p class="m">Chỉ đọc. Sự kiện được tải lại mỗi 15 phút khi mở tab Lịch.</p></div><button class="xb" type="button" aria-label="Đóng">${ui('x')}</button></div><div class="sl" id="cmL"></div>
@@ -970,7 +1021,7 @@ function openCals(adding,editId){openSheet(pn=>{pn.classList.add('cm');
     $('.bk2',pn).onclick=()=>draw();
     const U2=$('#cmU',pn),N=$('#cmN',pn),Er=$('#cmE',pn),err=m=>{Er.textContent=m;Er.hidden=!m};
     if(ex){U2.value=ex.u;N.value=ex.n}
-    const segs=()=>{$$('.seg button',pn).forEach(b=>b.classList.toggle('on',b.dataset.s===src));$('#cmG',pn).innerHTML=GUIDE[src];
+    const segs=()=>{$$('.seg button',pn).forEach(b=>b.classList.toggle('on',b.dataset.s===src));$('#cmG',pn).innerHTML=GUIDE[src]();
       U2.placeholder=src==='google'?'https://calendar.google.com/calendar/ical/…/basic.ics':src==='apple'?'webcal://p…-caldav.icloud.com/published/…':'https://… hoặc webcal://…'};
     if(!ex){segs();$$('.seg button',pn).forEach(b=>b.onclick=()=>{src=b.dataset.s;segs()});
       const pb=$('#cmP',pn);if(!navigator.clipboard?.readText)pb.hidden=true;
