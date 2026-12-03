@@ -650,10 +650,27 @@ p.m.bad{color:var(--red);margin:12px 0 0}
 @media(prefers-reduced-motion:reduce){.km,.km-h,.km-b,.km-d i{transition:none!important}.km-h::after,.km-b.nudge{animation:none}}
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.fl.lit .fc,.fl.lit .fo,.rf.spin svg{animation:none}.tab,.tabs .lens{scale:none!important}}
+
+/* pull to refresh: a small card-colored disc slides out from under the header, its neon arc fills as you pull, spins while loading */
+.ptr{position:fixed;left:50%;top:0;z-index:19;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:0 2px 10px rgba(0,0,0,.14);opacity:0;transform:translate(-50%,-40px);pointer-events:none}
+.ptr svg{width:24px;height:24px;fill:none;stroke-width:2.6;stroke-linecap:round}
+.ptr .tr{stroke:var(--faint)}
+.ptr .ar{stroke:var(--gtext);stroke-dasharray:69.115;stroke-dashoffset:69.115;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke .2s}
+.ptr.go .ar{stroke:var(--green)}
+.ptr.run svg{animation:spin .8s linear infinite}
+.ptr.back,.view.back{transition:transform .34s var(--E),opacity .3s}
+@media(prefers-reduced-motion:reduce){.ptr.run svg{animation:ptrp 1.2s ease-in-out infinite}}
+@keyframes ptrp{50%{opacity:.45}}
+/* haptics: a transparent label over tappable things holds a hidden system switch; a real tap toggles it and iOS ticks */
+.hpt{position:absolute;inset:0;z-index:3;margin:0;border-radius:inherit;-webkit-tap-highlight-color:transparent;cursor:inherit}
+.hpt input{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.hpt.hg{position:fixed;inset:auto;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+.nohap .hpt:not(.hg){display:none}
 </style>
 </head>
 <body>
 <header class="top"><h1 id="pageT">Thói quen</h1><button class="ib" id="gear" type="button" aria-label="Cài đặt"></button></header>
+<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 28 28"><circle class="tr" cx="14" cy="14" r="11"/><circle class="ar" cx="14" cy="14" r="11"/></svg></div>
 
 <main class="view" id="v-habit">
   <div class="hint" id="installHint" hidden></div>
