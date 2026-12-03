@@ -56,26 +56,27 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .sub span{display:inline-block}
 .st{text-align:right;flex:none}
 .st .n{position:relative;font-size:18px;font-weight:650;display:flex;align-items:center;gap:5px;justify-content:flex-end;letter-spacing:-.01em}
-.st .n b{font-weight:650;display:inline-flex;font-variant-numeric:tabular-nums}
+.st .n .sv{display:inline-flex;align-items:center;gap:.28em;height:22px;line-height:22px}
+.st .n b{font-weight:650;display:flex;height:22px;font-variant-numeric:tabular-nums}
 /* streak flame: grey outline until today is done, then a lit gradient flame that gently flickers */
 .fl{width:19px;height:19px;overflow:visible;flex:none}
-.fl .ol{fill:none;stroke:var(--mute);stroke-width:1.8;stroke-linejoin:round;transition:opacity .35s}
-.fl .fi{opacity:0;transition:opacity .35s}
+.fl .ol{fill:none;stroke:var(--mute);stroke-width:1.8;stroke-linejoin:round;transition:opacity .6s}
+.fl .fi{opacity:0;transition:opacity .6s}
 .fl .fo,.fl .fc{transform-box:fill-box;transform-origin:50% 100%}
-.fl .fc{transform:scale(.3);transition:transform .45s var(--E)}
+.fl .fc{transform:scale(.3);transition:transform .8s var(--E)}
 .fl.lit .ol{opacity:0}.fl.lit .fi{opacity:1}
-.fl.lit .fc{transform:none;animation:flick 1.7s ease-in-out infinite}
-.fl.lit .fo{animation:sway 2.6s ease-in-out infinite}
+.fl.lit .fc{transform:none;animation:flick 2.4s ease-in-out infinite}
+.fl.lit .fo{animation:sway 3.6s ease-in-out infinite}
 @keyframes flick{0%,100%{transform:none}25%{transform:scale(.92,1.08) skewX(-3deg)}50%{transform:scale(1.04,.95)}75%{transform:scale(.95,1.06) skewX(3deg)}}
 @keyframes sway{0%,100%{transform:none}30%{transform:scale(.98,1.03) skewX(-1.5deg)}65%{transform:scale(1.02,.98) skewX(1.5deg)}}
 .st .fx{position:absolute;width:0;height:0;pointer-events:none;z-index:2}
 .st .fx i{position:absolute;left:0;top:0;border-radius:50%;will-change:transform,opacity}
 .st .fx .hl{width:40px;height:40px;margin:-20px 0 0 -20px;background:radial-gradient(circle,rgba(255,170,60,.55),rgba(255,110,40,.18) 45%,transparent 70%)}
-/* odometer digits */
-.dg{position:relative;display:inline-block;overflow:hidden;padding:.2em 0;margin:-.2em 0}
-.dg i{display:block;font-style:normal}
-.dg .o{position:absolute;left:0;right:0;top:.2em}
-.odo.rl .dg{-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+/* odometer digits: fixed 22px rows so the rolling strip and the static digit land on the same pixel; soft mask hides the edges */
+.dg{display:inline-block;height:22px;overflow:hidden;vertical-align:top;-webkit-mask-image:linear-gradient(transparent,#000 3px,#000 19px,transparent);mask-image:linear-gradient(transparent,#000 3px,#000 19px,transparent)}
+.dg i,.dg .strip{display:block;font-style:normal}
+.dg i{height:22px;line-height:22px;text-align:center}
+.dg .strip{will-change:transform}
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .wk .c{display:flex;flex-direction:column;align-items:center;gap:7px}
 .wk .l{font-size:11.5px;color:var(--mute)}
