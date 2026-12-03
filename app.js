@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.5.0';
+const VER='1.6.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -175,7 +175,10 @@ const miniRing=t=>{const n=t.subs.length,d=t.subs.filter(s=>s.done).length;retur
 /* ================= HABITS ================= */
 const hcard=$('#hcard');
 let sel=TODAY,busy=false;
-try{const v=sessionStorage.getItem('habit-sel');const mon=addDays(fromKey(TODAY),-((fromKey(TODAY).getDay()+6)%7));if(v&&v<=TODAY&&v>=key(mon))sel=v}catch(e){}
+const WMAX=104;/* how many weeks back the day strip can go */
+const monOf=k=>{const d=fromKey(k);return addDays(d,-((d.getDay()+6)%7))};
+const minDay=()=>key(addDays(monOf(TODAY),-7*WMAX));
+try{const v=sessionStorage.getItem('habit-sel');if(v&&/^\d{4}-\d\d-\d\d$/.test(v)&&v<=TODAY&&v>=minDay())sel=v}catch(e){}
 const setSel=k=>{sel=k;try{sessionStorage.setItem('habit-sel',k)}catch(e){}};
 const hab=id=>S.habits.find(h=>h.id===id);
 function dayInfo(k){const L=S.log[k];if(!L)return{done:[],total:S.habits.length};
@@ -206,11 +209,15 @@ function rowEl(h,done){const w=mk('div','rw');w.dataset.id=h.id;
   w.firstChild.setAttribute('aria-label',(done?'Bỏ đánh dấu: ':'Đánh dấu xong: ')+h.t);return w}
 function insertSorted(list,w){const idx=S.habits.findIndex(h=>h.id===w.dataset.id);
   const nx=[...list.children].find(c=>S.habits.findIndex(h=>h.id===c.dataset.id)>idx);list.insertBefore(w,nx||null)}
-function renderHabits(){const mon=addDays(fromKey(TODAY),-((fromKey(TODAY).getDay()+6)%7));
-  if(sel>TODAY||sel<key(mon))setSel(TODAY);
+function weekLabel(mon){const n=Math.round((monOf(TODAY)-mon)/6048e5);if(n===0)return'Tuần này';if(n===1)return'Tuần trước';
+  const e=addDays(mon,6);return mon.getMonth()===e.getMonth()?`${mon.getDate()} – ${e.getDate()} thg ${e.getMonth()+1}`:`${mon.getDate()} thg ${mon.getMonth()+1} – ${e.getDate()} thg ${e.getMonth()+1}`}
+function renderHabits(slide){if(sel>TODAY||sel<minDay())setSel(TODAY);
+  const mon=monOf(sel),cur=key(mon)===key(monOf(TODAY)),first=key(mon)<=minDay();
   const info=dayInfo(sel);
   hcard.innerHTML=`<div class="hd"><div><div class="ttl" id="ttl"></div><div class="sub">${fmtLong(sel)} · <span id="cnt"></span></div></div>
   <div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl${isDone(TODAY)?' lit':''}" id="fl" aria-hidden="true">${FLAME}</svg><span class="sv"><b id="sk" class="odo" data-t="${streak()}">${digits(streak())}</b> ngày</span></div><div class="sub">Chuỗi</div></div></div>
+  <div class="wn"><span class="wt" aria-live="polite">${weekLabel(mon)}</span><button type="button" class="wtd" data-w="0"${cur&&sel===TODAY?' hidden':''}>Hôm nay</button>
+  <button type="button" class="wb" data-w="-1" aria-label="Tuần trước"${first?' disabled':''}>${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="Tuần sau"${cur?' disabled':''}>${ui('chevR')}</button></div>
   <div class="wk" id="wk"></div><div class="sec" id="todo"></div><div class="mid" id="mid"></div>
   <div class="lab" id="dlab"><span>Đã xong (<span id="dc"></span>)</span></div><div class="sec" id="done"></div>`;
   setT($('#ttl'),titleOf());setT($('#cnt'),`${info.done.length}/${info.total} hoàn thành`);setT($('#dc'),String(info.done.length));
@@ -220,14 +227,23 @@ function renderHabits(){const mon=addDays(fromKey(TODAY),-((fromKey(TODAY).getDa
     wk.appendChild(c);const de=$('.day',c);if(!fut)paintDay(de)}
   if(!S.habits.length)$('#todo').innerHTML='<div class="empty">Chưa có thói quen nào. Bấm “Sửa danh sách” để thêm.</div>';
   for(const h of S.habits)(info.done.includes(h.id)?$('#done'):$('#todo')).appendChild(rowEl(h,info.done.includes(h.id)));
-  hSections(false)}
+  hSections(false);
+  if(slide&&!RM){const o={duration:420,easing:E};
+    wk.animate([{transform:`translateX(${slide*36}px)`,opacity:0},{transform:'none',opacity:1}],o);
+    $('.wt',hcard).animate([{transform:`translateX(${slide*12}px)`,opacity:0},{transform:'none',opacity:1}],o);
+    for(const id of['todo','done','mid','dlab'])$('#'+id).animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'})}}
+/* week navigation: keep the same weekday when moving a week, never past today */
+function goWeek(dir){if(busy||q.length)return;
+  let k=dir?key(addDays(fromKey(sel),7*dir)):TODAY;if(k>TODAY)k=TODAY;if(k<minDay())k=minDay();if(k===sel)return;
+  const s=Math.sign(monOf(k)-monOf(sel));setSel(k);renderHabits(s||(k>sel?1:-1))}
 function hSections(anim){const t=$('#todo').querySelectorAll('.rw:not(.gone)').length,d=$('#done').querySelectorAll('.rw:not(.gone)').length;
   showSec($('#mid'),t>0&&d>0,anim);showSec($('#dlab'),d>0,anim)}
 function updateHead(){const i=dayInfo(sel);swap($('#ttl'),titleOf());swap($('#cnt'),`${i.done.length}/${i.total} hoàn thành`);swap($('#dc'),String(i.done.length));
-  const fl=$('#fl'),sk=$('#sk'),lit=isDone(TODAY),ch=fl.classList.contains('lit')!==lit;
-  if(!ch){roll(sk,streak());return}
+  /* react to the streak itself, not to which day was ticked: finishing a past day that grows the streak
+     celebrates exactly like finishing today, and breaking it fizzles the same way */
+  const fl=$('#fl'),sk=$('#sk'),lit=isDone(TODAY),s1=streak(),s0=+(sk.dataset.t??sk.textContent)||0,ch=fl.classList.contains('lit')!==lit;
   fl.classList.toggle('lit',lit);
-  if(!lit){fizzle(fl);roll(sk,streak());return}
+  if(!(s1>s0||(ch&&lit))){if(s1<s0||ch)fizzle(fl);roll(sk,s1);return}
   ignite(fl);setTimeout(()=>{roll(sk,streak());if(RM)return;const c=getComputedStyle(sk).color;
     sk.animate([{color:c},{color:'#ff7a22',offset:.25},{color:'#ff7a22',offset:.65},{color:c}],{duration:2000,easing:'ease-in-out'})},RM?0:450)}
 function setLog(k,done){const t=k===TODAY?S.habits.length:(S.log[k]?.total||S.habits.length);S.log[k]={done,total:t};if(!done.length)delete S.log[k]}
@@ -264,7 +280,14 @@ async function hUncheck(id){busy=true;const w=$(`#done .rw[data-id="${id}"]`),ro
 const q=[];
 function hNext(){while(q.length&&!busy){const id=q.shift(),w=$(`#hcard .rw[data-id="${id}"]:not(.gone)`);if(!w)continue;
   (w.parentElement.id==='todo'?hCheck:hUncheck)(id);return}}
+let sw=null,swiped=0;
+hcard.addEventListener('pointerdown',e=>{sw=e.target.closest('#wk')?{x:e.clientX,y:e.clientY}:null});
+hcard.addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;
+  if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5){swiped=Date.now();goWeek(dx<0?1:-1)}});
+hcard.addEventListener('pointercancel',()=>{sw=null});
 hcard.addEventListener('click',e=>{
+  if(Date.now()-swiped<400)return;
+  const wb=e.target.closest('.wn button');if(wb){goWeek(+wb.dataset.w);return}
   const d=e.target.closest('.day.can');if(d){if(busy||q.length)return;if(d.dataset.key!==sel){setSel(d.dataset.key);renderHabits()}return}
   const w=e.target.closest('.rw');if(!w||w.classList.contains('gone'))return;
   if(busy){if(!q.includes(w.dataset.id)&&q.length<20)q.push(w.dataset.id);return}
