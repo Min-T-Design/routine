@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.9.0';
+const VER='1.10.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,6 +50,7 @@ const U={
  paste:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ help:'<circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.3-2.4 3.9M12 17.2h.01"/>',
  grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'};
 const ui=n=>`<svg viewBox="0 0 24 24" class="u" aria-hidden="true">${U[n]}</svg>`;
 const CHK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -691,12 +692,13 @@ function openSettings(){openSheet(pn=>{
     <div id="sPB" hidden><textarea class="paste" id="sPT" placeholder="Dán dữ liệu vào đây" aria-label="Dữ liệu"></textarea></div>
     <div id="sConfirm" hidden><p class="m" id="sCM" style="margin:10px 0 0"></p><div class="act"><button class="btn no" id="sCN" type="button">Huỷ</button><button class="btn ok" id="sCY" type="button">Thay thế dữ liệu</button></div></div>
     <div class="si">${ui('share')}<div>Cài lên màn hình chính<small>${standalone()?'Đang chạy như ứng dụng':'Mở bằng Safari → Chia sẻ → Thêm vào MH chính'}</small></div></div>
+    <button class="si" id="sIntro" type="button">${ui('help')}<div>Xem lại giới thiệu<small>Các tính năng chính của Daily Routine</small></div></button>
     <button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button>
   </div><p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
   drawCloud($('#cloudBox',pn),pn);
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
-  $('#sBak',pn).onclick=backup;$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
+  $('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
   $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};
   $('#sPaste',pn).onclick=()=>{$('#sPB',pn).hidden=false;$('#sPT',pn).focus()};
   $('#sPT',pn).oninput=e=>{const v=e.target.value.trim();if(!v)return;try{ask(JSON.parse(v))}catch(err){}};
@@ -711,6 +713,58 @@ function drawHint(){const h=$('#installHint');let off=false;try{off=localStorage
   if(!isIOS||standalone()||off){h.hidden=true;return}
   h.hidden=false;h.innerHTML=`<div>Cài lên iPhone: bấm ${ui('share')} <b>Chia sẻ</b> rồi chọn <b>Thêm vào MH chính</b>.</div><button class="x" type="button" aria-label="Ẩn">${ui('x')}</button>`;
   $('.x',h).onclick=()=>{h.hidden=true;try{localStorage.setItem('moingay-hint','off')}catch(e){}}}
+
+/* ================= ONBOARDING: giới thiệu app, chỉ hiện lần đầu mở (cờ `moingay-intro` trong localStorage) ================= */
+const OBK='moingay-intro';
+const introSeen=()=>{try{return localStorage.getItem(OBK)==='1'}catch(e){return true}};
+const LOGO='<svg viewBox="0 0 64 64" aria-hidden="true"><circle class="b" cx="32" cy="32" r="32"/><circle class="f" cx="32" cy="32" r="21.12"/><circle class="b" cx="32" cy="32" r="18.16"/><path class="f" d="M32 32V16.06A15.94 15.94 0 1 1 16.06 32Z"/><path class="w" d="M32 32H16.06A15.94 15.94 0 0 1 32 16.06Z"/></svg>';
+function openIntro(){if($('#ob'))return;
+  const hrow=(i,t,s)=>`<div class="row live"><div class="ic">${svg(i)}</div><div class="tx"><div class="t">${t}</div><div class="s">${s}</div></div><div class="cb">${CHK}</div></div>`;
+  const ev=(h,e,c,t,s)=>`<div class="ev" style="--c:${c}"><div class="tm2"><b>${h}</b><small>${e}</small></div><div class="bar"></div><div class="tx"><div class="t">${t}</div><div class="s">${s}</div></div></div>`;
+  const ln=n=>Array.from({length:n},()=>'<div class="obln"><i></i><b></b></div>').join('');
+  const d0=fromKey(TODAY),wk=Array.from({length:7},(_,k)=>addDays(d0,k-6));
+  const P5=[
+   {v:`<div class="obl">${LOGO}</div><div class="obtg"><span>${ui('habit')}Thói quen</span><span>${ui('task')}Công việc</span><span>${ui('cal')}Lịch</span><span>${ui('note')}Ghi chú</span></div>`,
+    h:'Chào mừng đến<br>Daily Routine',p:'Một nơi gọn gàng cho thói quen, việc cần làm, lịch và ghi chú của bạn mỗi ngày.'},
+   {v:`<div class="obc" id="obH">${hrow('drop','Uống 2 lít nước','8 ly')}${hrow('book','Đọc sách 20 phút','Lúc nào cũng được')}${hrow('steps','Đi bộ 8.000 bước','Theo đồng hồ')}</div>`,
+    h:'Theo dõi thói quen',p:'Chạm để đánh dấu mỗi thói quen đã xong. Tự tạo danh sách riêng, đổi biểu tượng và kéo để sắp xếp.'},
+   {v:`<div class="obc"><div class="obsk"><span class="ttl">Tuần này</span><span class="n"><svg viewBox="0 0 24 24" class="fl" id="obFl" aria-hidden="true">${FLAME}</svg><b id="obN">5</b> ngày</span></div>
+     <div class="obwk">${wk.map((d,k)=>`<div><span>${WD[d.getDay()]}</span><i class="${k===6?'td':''}">${CHK}</i></div>`).join('')}</div></div>`,
+    h:'Giữ chuỗi ngày',p:'Hoàn thành đủ thói quen trong ngày để thắp lửa. Càng nhiều ngày liên tiếp, chuỗi càng dài.'},
+   {v:`<div class="obc"><div class="obch"><span class="ttl">Hôm nay</span><small>${fmtLong(TODAY)}</small></div>
+     ${ev('09:00','10:00','#0a84ff','Họp nhóm','Lịch công ty')}${ev('12:30','13:30','#ff9f0a','Ăn trưa với Linh','iCloud')}${ev('18:00','19:00','#34c759','Tập gym','Google')}
+     <div class="obrm">${ui('bell')}Nhắc trước 15 phút</div></div>`,
+    h:'Xem lịch ngay trong app',p:'Kết nối lịch Google, iPhone hay Outlook để thấy sự kiện cạnh công việc, kèm nhắc trước khi bắt đầu.'},
+   {v:`<div class="obsy"><div class="obph" id="obA">${ln(5)}</div><div class="obw"><i></i><i></i></div><div class="obhub">${ui('sync')}</div><div class="obtb" id="obB">${ln(4)}</div></div>`,
+    h:'Đồng bộ nhiều thiết bị',p:'Bật đồng bộ trong Cài đặt để dùng chung dữ liệu trên iPhone, iPad và máy tính, kèm thông báo nhắc việc.'}];
+  const N=P5.length,ob=mk('div','ob in');ob.id='ob';ob.setAttribute('role','dialog');ob.setAttribute('aria-modal','true');ob.setAttribute('aria-label','Giới thiệu Daily Routine');
+  ob.innerHTML=`<div class="obt"><button class="obs" type="button">Bỏ qua</button></div>
+   <div class="obr">${P5.map((s,k)=>`<section class="obp" aria-roledescription="trang" aria-label="${k+1} / ${N}"><div class="obv">${s.v}</div><div class="obx"><h2>${s.h}</h2><p>${s.p}</p></div></section>`).join('')}</div>
+   <div class="obf"><div class="obd">${P5.map((_,k)=>`<button type="button" aria-label="Trang ${k+1}"></button>`).join('')}</div><button class="obn" type="button">Tiếp tục</button></div>`;
+  document.body.appendChild(ob);document.documentElement.style.overflow='hidden';
+  const tr=$('.obr',ob),pages=$$('.obp',ob),dots=$$('.obd button',ob),nx=$('.obn',ob),sk=$('.obs',ob);
+  let cur=-1,tms=[];const later=(f,ms)=>tms.push(setTimeout(f,RM?0:ms));
+  /* mỗi trang tự chạy lại minh hoạ khi được lướt tới */
+  const play=[
+   ()=>{},
+   ()=>{const r=$$('#obH .row',ob);r.forEach(x=>x.classList.remove('on'));r.forEach((x,k)=>later(()=>x.classList.add('on'),700+k*650))},
+   ()=>{const ds=$$('.obwk i',ob),fl=$('#obFl',ob),n=$('#obN',ob);fl.classList.remove('lit');n.textContent='5';ds.forEach((x,k)=>x.classList.toggle('on',k<6));
+     later(()=>{ds[6].classList.add('on','pop');later(()=>ds[6].classList.remove('pop'),450)},900);
+     later(()=>{fl.classList.add('lit');n.classList.add('up');later(()=>{n.textContent='6';n.classList.remove('up')},260)},1300)},
+   ()=>{},
+   ()=>{const a=$$('#obA .obln',ob),b=$$('#obB .obln',ob);[...a,...b].forEach(x=>x.classList.remove('on'));
+     for(let k=0;k<3;k++){later(()=>a[k].classList.add('on'),900+k*1600);later(()=>b[k].classList.add('on'),2200+k*1600)}}];
+  function go(i){i=Math.max(0,Math.min(N-1,i));if(i===cur)return;cur=i;tms.forEach(clearTimeout);tms=[];
+    pages.forEach((p,k)=>{p.classList.toggle('act',k===i);p.inert=k!==i});dots.forEach((d,k)=>{d.classList.toggle('on',k===i);if(k===i)d.setAttribute('aria-current','step');else d.removeAttribute('aria-current')});
+    const last=i===N-1;nx.textContent=last?'Bắt đầu':'Tiếp tục';sk.classList.toggle('hide',last);play[i]()}
+  const to=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:RM?'auto':'smooth'});
+  let st=0;tr.addEventListener('scroll',()=>{cancelAnimationFrame(st);st=requestAnimationFrame(()=>go(Math.round(tr.scrollLeft/tr.clientWidth)))},{passive:true});
+  const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
+    removeEventListener('keydown',kd);setTimeout(()=>ob.remove(),RM?0:450)};
+  const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);
+  nx.onclick=()=>cur===N-1?done():to(cur+1);sk.onclick=done;dots.forEach((d,k)=>d.onclick=()=>to(k));
+  addEventListener('resize',()=>{if(ob.isConnected)tr.scrollLeft=cur*tr.clientWidth});
+  go(0);requestAnimationFrame(()=>requestAnimationFrame(()=>ob.classList.remove('in')));ob.tabIndex=-1;ob.focus({preventScroll:true})}
 
 /* ================= CALENDAR: đăng ký lịch iCal (Google, iCloud, Outlook…) =================
    Mỗi lịch là một link .ics. Worker tải hộ (vì CORS), app tự đọc file, mở rộng sự kiện lặp lại và lưu bản sao để xem offline.
@@ -1166,7 +1220,7 @@ addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S
 
 renderAll();
 let start='habit';try{start=location.hash.slice(1)||localStorage.getItem('moingay-tab')||'habit'}catch(e){}
-show(start);checkRem();if(cloud.key)cloudPull();evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
+show(start);if(!introSeen())openIntro();checkRem();if(cloud.key)cloudPull();evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
 
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   navigator.serviceWorker.register('sw.js').then(reg=>{reg.onupdatefound=()=>{const w=reg.installing;if(!w)return;
