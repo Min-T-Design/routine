@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.4.0';
+const VER='1.5.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -687,10 +687,29 @@ function drawHint(){const h=$('#installHint');let off=false;try{off=localStorage
 /* ================= shell ================= */
 const VIEWS={habit:'Thói quen',task:'Công việc',note:'Ghi chú'};let view='habit';
 $$('.tab').forEach(b=>{b.innerHTML=ui(b.dataset.v)+`<span>${VIEWS[b.dataset.v]}</span>`;b.onclick=()=>show(b.dataset.v)});
+/* glass lens: slides to the active tab; press and drag along the bar to scrub between tabs (like iOS) */
+const tabsEl=$('#tabs'),lens=$('.lens',tabsEl);
+function placeLens(b,x){if(!b)return;const w=b.offsetWidth;lens.style.width=w+'px';
+  const max=tabsEl.clientWidth-5-w,px=x==null?b.offsetLeft:Math.max(5,Math.min(max,x-w/2));lens.style.translate=`${px}px 0`}
+function nearTab(x){let best=null,d=1e9;$$('.tab',tabsEl).forEach(b=>{const c=b.offsetLeft+b.offsetWidth/2,dd=Math.abs(c-x);if(dd<d){d=dd;best=b}});return best}
+let drag=null,eatClick=false;
+tabsEl.addEventListener('pointerdown',e=>{if(e.button)return;const r=tabsEl.getBoundingClientRect();drag={id:e.pointerId,x0:e.clientX,r,moved:false}});
+tabsEl.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x0;
+  if(!drag.moved&&Math.abs(dx)<8)return;if(!drag.moved){drag.moved=true;tabsEl.classList.add('drag');try{tabsEl.setPointerCapture(e.pointerId)}catch(err){}}
+  const x=e.clientX-drag.r.left;const b=nearTab(x);placeLens(b,x);$$('.tab',tabsEl).forEach(t=>t.classList.toggle('on',t===b))});
+function endDrag(e,cancel){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;tabsEl.classList.remove('drag');
+  /* taps are handled here too (not via click), so a tap right after a drag never gets lost; the click that follows is swallowed */
+  if(!d.moved){const t=!cancel&&e.target.closest('.tab');if(t){eatClick=true;setTimeout(()=>eatClick=false,500);show(t.dataset.v)}return}
+  eatClick=true;setTimeout(()=>eatClick=false,500);const b=cancel?$('.tab[data-v="'+view+'"]',tabsEl):nearTab(e.clientX-d.r.left);
+  if(navigator.vibrate)try{navigator.vibrate(8)}catch(err){}show(b.dataset.v)}
+tabsEl.addEventListener('pointerup',e=>endDrag(e,false));tabsEl.addEventListener('pointercancel',e=>endDrag(e,true));
+tabsEl.addEventListener('click',e=>{if(eatClick){e.stopPropagation();e.preventDefault()}},true);
+addEventListener('resize',()=>placeLens($('.tab.on',tabsEl)));
 $('#fab').innerHTML=ui('plus');$('#fab').onclick=()=>view==='task'?openTask(null):openNote(null);
 $('#srchIc').innerHTML=ui('search');
 function show(v){if(!VIEWS[v])v='habit';view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
   $$('.tab').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  placeLens($('.tab.on',tabsEl));if(!tabsEl.classList.contains('ready'))requestAnimationFrame(()=>tabsEl.classList.add('ready'));
   $('#pageT').textContent=VIEWS[v];$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='task'?'Thêm công việc':'Thêm ghi chú');
   try{localStorage.setItem('moingay-tab',v)}catch(e){}if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
   if(v==='task')renderTasks();if(v==='note')renderNotes();window.scrollTo(0,0)}
