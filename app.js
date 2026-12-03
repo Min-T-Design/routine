@@ -901,7 +901,7 @@ function renderCal(slide){if(selC<calLo()||selC>calHi())setSelC(TODAY);
   ccard.innerHTML=`<div class="hd"><div><div class="ttl">${calTitle()}</div><div class="sub">${fmtLong(selC)} · ${cnt?[items.length&&items.length+' sự kiện',tasks.length&&tasks.length+' việc'].filter(Boolean).join(', '):'Trống lịch'}</div></div>
     <div class="hdb"><button class="rf${S.calN.on?' on':''}" id="cBell" type="button" aria-label="Nhắc sự kiện: ${S.calN.on?'trước '+leadTxt(S.calN.lead):'đang tắt'}"${S.cals.length?'':' hidden'}>${ui('bell')}</button>
     <button class="rf" id="cRf" type="button" aria-label="Cập nhật lịch"${S.cals.length?'':' hidden'}>${ui('sync')}</button></div></div>
-    <div class="seg cseg" role="group" aria-label="Chế độ xem"><button type="button" data-cv="w" class="${M?'':'on'}" aria-pressed="${!M}">Tuần</button><button type="button" data-cv="m" class="${M?'on':''}" aria-pressed="${M}">Tháng</button></div>
+    <div class="seg cseg" role="group" aria-label="Chế độ xem"><button type="button" data-cv="w" class="${M?'':'on'}" aria-pressed="${!M}"><span>Tuần</span></button><button type="button" data-cv="m" class="${M?'on':''}" aria-pressed="${M}"><span>Tháng</span></button></div>
     ${nav}<div id="cList"></div>`;
   let strip;
   if(M){strip=$('#cmg');const box=$('.cmd',strip);let h='';
