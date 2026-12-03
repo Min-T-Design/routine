@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.14.0';
+const VER='1.15.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -157,10 +157,10 @@ function fly(p0,target,s0,s1,iconHtml,rev){return new Promise(res=>{if(RM)return
 /* sheet host */
 const sh=$('#sheet');let shClose=null,lastFocus=null,shGuard=null;
 const sheetOpen=()=>sh.classList.contains('open');
-function openSheet(build,onClose,label){lastFocus=document.activeElement;sh.innerHTML='';const pn=mk('div','pn');sh.appendChild(pn);shGuard=null;
+function openSheet(build,onClose,label){if(KM)coachEnd(false);lastFocus=document.activeElement;sh.innerHTML='';const pn=mk('div','pn');sh.appendChild(pn);shGuard=null;
   sh.setAttribute('aria-label',label||'');shClose=onClose||null;sh.classList.add('open');document.documentElement.style.overflow='hidden';build(pn);fitVV()}
 function closeSheet(skip){if(!sheetOpen())return;const cb=shClose;shClose=null;shGuard=null;sh.classList.remove('open');document.documentElement.style.overflow='';
-  setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';fitVV();if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}}
+  setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';fitVV();if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}coachKick()}
 /* tap on backdrop: if the sheet has unsaved edits (shGuard returns true), nudge instead of discarding */
 sh.addEventListener('click',e=>{if(e.target!==sh)return;if(shGuard&&shGuard()){const pn=sh.firstElementChild;if(pn){pn.classList.remove('nudge');void pn.offsetWidth;pn.classList.add('nudge')}return}closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOpen())closeSheet()});
@@ -717,12 +717,13 @@ function openSettings(){openSheet(pn=>{
     <div id="sConfirm" hidden><p class="m" id="sCM" style="margin:10px 0 0"></p><div class="act"><button class="btn no" id="sCN" type="button">Huỷ</button><button class="btn ok" id="sCY" type="button">Thay thế dữ liệu</button></div></div>
     <div class="si">${ui('share')}<div>Cài lên màn hình chính<small>${standalone()?'Đang chạy như ứng dụng':'Mở bằng Safari → Chia sẻ → Thêm vào MH chính'}</small></div></div>
     <button class="si" id="sIntro" type="button">${ui('help')}<div>Xem lại giới thiệu<small>Các tính năng chính của Daily Routine</small></div></button>
+    <button class="si" id="sCoach" type="button">${ui('check')}<div>Xem lại hướng dẫn từng mục<small>Chỉ dẫn từng bước cho mục đang mở, các mục khác tự hiện lại khi bạn mở</small></div></button>
     <button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button>
   </div><p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
   drawCloud($('#cloudBox',pn),pn);
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
-  $('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
+  $('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=()=>{coachReplay();closeSheet(true)};$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
   $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};
   $('#sPaste',pn).onclick=()=>{$('#sPB',pn).hidden=false;$('#sPT',pn).focus()};
   $('#sPT',pn).oninput=e=>{const v=e.target.value.trim();if(!v)return;try{ask(JSON.parse(v))}catch(err){}};
@@ -795,7 +796,7 @@ function openIntro(){if($('#ob'))return;
    kn.addEventListener('pointercancel',()=>{if(!g)return;kn.style.transition='transform .4s var(--E)';g=null;setX(0)});
    kn.addEventListener('click',e=>{if(e.detail===0){g={max:trk.clientWidth-kn.offsetWidth-14};fin()}})}
   const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
-    removeEventListener('keydown',kd);setTimeout(()=>ob.remove(),RM?0:450)};
+    removeEventListener('keydown',kd);setTimeout(()=>{ob.remove();coachKick()},RM?0:450)};
   const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);
   nx.onclick=()=>cur===N-1?done():to(cur+1);sk.onclick=done;dots.forEach((d,k)=>d.onclick=()=>to(k));
   addEventListener('resize',()=>{if(ob.isConnected)tr.scrollLeft=cur*tr.clientWidth});
@@ -1242,14 +1243,129 @@ function show(v){if(!VIEWS[v])v='habit';view=v;for(const k in VIEWS)$('#v-'+k).h
   placeLens($('.tab.on',tabsEl));if(!tabsEl.classList.contains('ready'))requestAnimationFrame(()=>tabsEl.classList.add('ready'));
   $('#pageT').textContent=VIEWS[v];$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='note'?'Thêm ghi chú':'Thêm công việc');
   try{localStorage.setItem('moingay-tab',v)}catch(e){}if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
-  if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0)}
+  if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0);coachMaybe(v)}
 function renderAll(){renderHabits();renderTasks();renderCal();renderNotes();drawHint()}
+
+/* ================= COACH MARKS: hướng dẫn từng bước cho mỗi tab =================
+   Mỗi tab có một tour riêng, tự hiện lần đầu mở tab (sau onboarding, khi không có sheet hay bàn phím đang mở).
+   Đã xem theo từng tab: localStorage `moingay-coach` = {habit:1,task:1,...}. Xem lại: Cài đặt → Xem lại hướng dẫn từng mục. */
+const KMK='moingay-coach';
+let kmSeen={};try{kmSeen=JSON.parse(localStorage.getItem(KMK)||'{}')||{}}catch(e){}
+const kmSave=()=>{try{localStorage.setItem(KMK,JSON.stringify(kmSeen))}catch(e){}};
+const shown=el=>{if(!el)return null;const r=el.getBoundingClientRect();return r.width>0&&r.height>0?el:null};
+const firstOf=(...s)=>{for(const x of s){const e=shown($(x));if(e)return e}return null};
+const TOURS={
+ habit:[
+  {el:()=>$('#hcard .hd > div'),t:'Tiến độ trong ngày',p:'Ngày đang xem và số thói quen bạn đã hoàn thành.'},
+  {el:()=>$('#hcard .st'),t:'Chuỗi ngày',p:'Làm xong hết thói quen trong ngày để thắp lửa. Càng nhiều ngày liền nhau, chuỗi càng dài.'},
+  {el:()=>$('#hcard .wn'),t:'Chuyển tuần',p:'Dùng ‹ › để xem lại các tuần trước. Nút “Hôm nay” đưa bạn về ngày hiện tại.'},
+  {el:()=>$('#wk'),t:'Dải ngày trong tuần',p:'Mỗi vòng tròn tô dần theo số thói quen đã xong. Chạm một ngày cũ để xem hoặc đánh dấu bù, vuốt ngang để đổi tuần.'},
+  {el:()=>firstOf('#todo .row','#done .row'),t:'Đánh dấu thói quen',p:'Chạm vào một thói quen để đánh dấu đã xong. Chạm lại trong mục “Đã xong” để bỏ đánh dấu.'},
+  {el:()=>$('#editBtn'),t:'Sửa danh sách',p:'Thêm thói quen, đổi tên, chọn biểu tượng, hoặc giữ và kéo để sắp xếp lại.'},
+  {el:()=>$('#tabs'),t:'Chuyển mục',p:'Chạm để mở Công việc, Lịch hay Ghi chú. Bạn cũng có thể giữ và kéo ngang trên thanh để lướt qua các mục.'},
+  {el:()=>$('#gear'),t:'Cài đặt',p:'Bật đồng bộ và thông báo, sao lưu dữ liệu, hoặc xem lại các hướng dẫn này bất cứ lúc nào.'}],
+ task:[
+  {el:()=>$('#tcard .hd'),t:'Việc hôm nay',p:'Vòng tròn đầy dần khi bạn hoàn thành các việc có hạn hôm nay.'},
+  {el:()=>firstOf('#tList .grp .lab','#tList .empty'),t:'Nhóm theo hạn',p:'Công việc tự xếp vào các nhóm Quá hạn, Hôm nay, Ngày mai, Sắp tới và Chưa đặt hạn.'},
+  {el:()=>firstOf('#tList .row .cb'),t:'Hoàn thành công việc',p:'Chạm vào vòng tròn để đánh dấu xong. Chạm vào tên việc để mở chi tiết và sửa.'},
+  {el:()=>firstOf('#tList .row .meta'),t:'Thông tin nhanh',p:'Hạn, số việc con, tập tin đính kèm và giờ nhắc hiện ngay dưới tên việc.'},
+  {el:()=>shown($('#fab')),t:'Thêm công việc',p:'Đặt hạn, chọn giờ nhắc sau khi có ngày, chia nhỏ thành việc con và đính kèm tập tin.'},
+  {el:()=>firstOf('#tDlab'),t:'Việc đã xong',p:'Việc đã hoàn thành gom lại ở đây. Bấm “Xem tất cả” để mở toàn bộ danh sách.'}],
+ cal:[
+  {el:()=>$('#ccard .cseg'),t:'Tuần hoặc tháng',p:'Chuyển giữa dải tuần gọn gàng và lưới cả tháng.'},
+  {el:()=>$('#ccard .wn'),t:'Chuyển tuần, tháng',p:'Dùng ‹ › để đi tới hoặc lùi lại. Nút “Hôm nay” đưa bạn về ngày hiện tại.'},
+  {el:()=>firstOf('#cwk','#cmg'),t:'Chọn ngày',p:'Chạm một ngày để xem lịch trình. Chấm màu bên dưới cho biết ngày đó có sự kiện.'},
+  {el:()=>firstOf('#cList .cempty','#cList .adc','#cList .ev','#cList .empty'),
+   t:el=>el.matches('.cempty')?'Kết nối lịch':'Lịch trình trong ngày',
+   p:el=>el.matches('.cempty')?'Thêm lịch Google, iPhone hay Outlook bằng link iCal, có hướng dẫn từng bước. Sự kiện sẽ hiện ngay tại đây.':'Sự kiện từ các lịch đã kết nối và công việc có giờ nhắc nằm chung một dòng thời gian. Chạm để xem chi tiết.'},
+  {el:()=>firstOf('#cBell'),t:'Nhắc sự kiện',p:'Nhận thông báo trước khi sự kiện bắt đầu, từ 5 phút đến 1 giờ.'},
+  {el:()=>firstOf('#cRf'),t:'Cập nhật lịch',p:'Lịch tự làm mới định kỳ. Chạm để tải lại ngay.'},
+  {el:()=>$('#calBtn'),t:'Quản lý lịch',p:'Thêm lịch mới, đổi màu, tạm ẩn hoặc gỡ các lịch đã kết nối.'},
+  {el:()=>shown($('#fab')),t:'Thêm việc vào ngày này',p:'Tạo công việc có hạn đúng ngày đang chọn trên lịch.'}],
+ note:[
+  {el:()=>$('#v-note .srch'),t:'Tìm ghi chú',p:'Gõ vài chữ để lọc theo tiêu đề và nội dung.'},
+  {el:()=>firstOf('#notes .nc'),t:'Ghi chú của bạn',p:'Chạm để mở và sửa, mọi thay đổi đều tự lưu. Ghi chú đã ghim luôn nằm trên cùng.'},
+  {el:()=>shown($('#fab')),t:'Viết ghi chú mới',p:'Chạm để bắt đầu viết. Dùng nút ghim trong ghi chú để giữ nó ở đầu danh sách.'}]};
+
+var KM=null,kmWant=null,kmT=0;
+/* không chen ngang: chờ onboarding xong, sheet đóng và bàn phím ẩn rồi mới hiện */
+const kmBlocked=()=>!introSeen()||!!$('#ob')||sheetOpen()||!!document.activeElement?.matches?.('input,textarea,select,[contenteditable]');
+function coachMaybe(v,delay=650){clearTimeout(kmT);kmWant=v;if(KM||kmSeen[v]||!TOURS[v])return;
+  kmT=setTimeout(()=>{if(kmWant===view&&!KM&&!kmSeen[view]&&!kmBlocked())startCoach(view)},delay)}
+function coachKick(){if(kmWant&&kmWant===view)coachMaybe(view,700)}
+function coachReplay(){kmSeen={};kmSave();kmWant=view;coachMaybe(view,500)}
+
+function startCoach(v){const steps=TOURS[v].filter(s=>shown(s.el()));if(!steps.length){kmSeen[v]=1;kmSave();return}
+  const ae=document.activeElement;if(ae&&ae!==document.body)try{ae.blur()}catch(e){}
+  const N=steps.length,root=mk('div','km in');root.id='coach';
+  root.innerHTML=`<div class="km-h nt" aria-hidden="true"></div>
+   <div class="km-b" role="dialog" aria-modal="true" aria-labelledby="kmT" aria-describedby="kmP">
+    <svg class="km-a" viewBox="0 0 22 10" aria-hidden="true"><path d="M0 0h22l-8.2 8.6a3.8 3.8 0 0 1-5.6 0z"/></svg>
+    <div class="km-top"><span class="km-n" id="kmN"></span><span class="km-d" aria-hidden="true">${steps.map(()=>'<i></i>').join('')}</span><button class="km-s" type="button">Bỏ qua</button></div>
+    <h3 id="kmT"></h3><p id="kmP" aria-live="polite"></p>
+    <div class="km-f"><button class="km-bk" type="button">${ui('chev')}Quay lại</button><button class="km-nx" type="button"><span>Tiếp</span>${ui('chevR')}</button></div></div>`;
+  document.body.append(root);
+  const bg=[...document.body.children].filter(e=>e!==root&&e.id!=='toast'&&e.tagName!=='SCRIPT'&&!e.inert);bg.forEach(e=>e.inert=true);
+  const H=$('.km-h',root),B=$('.km-b',root),A=$('.km-a',root),dots=$$('.km-d i',root),bk=$('.km-bk',root),nx=$('.km-nx',root);
+  KM={v,steps,i:-1,root,last:null,bg,place:null};
+  let raf=0;const req=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(place)};
+  function bounds(){const cs=getComputedStyle(root),st=parseFloat(cs.paddingTop)||0,sb=parseFloat(cs.paddingBottom)||0;
+    const t=VV?VV.offsetTop:0,h=VV?VV.height:innerHeight,w=VV?VV.width:innerWidth;return{t:t+Math.max(st,8),b:t+h-Math.max(sb,8),w}}
+  /* đưa phần tử vào giữa vùng nhìn thấy (giữa header dính và thanh tab), chừa chỗ cho bong bóng */
+  function reveal(el){if(el.closest('.top,.tabs,.fab'))return;const r=el.getBoundingClientRect(),z=bounds();
+    const top=$('.top').getBoundingClientRect().bottom+10,bot=Math.min(z.b,$('#tabs').getBoundingClientRect().top)-10,bh=B.offsetHeight+28;
+    const inBand=r.top>=top&&r.bottom<=bot,fits=r.top-top>=bh||bot-r.bottom>=bh;if(inBand&&fits)return;
+    const want=r.height+bh+16<=bot-top?top+8:top+(bot-top-r.height)/2;window.scrollTo({top:Math.max(0,scrollY+r.top-want),behavior:RM?'auto':'smooth'})}
+  function place(){if(KM?.root!==root)return;const s=steps[KM.i];if(!s)return;const el=shown(s.el())||KM.last;if(!el)return;KM.last=el;
+    const z=bounds(),r=el.getBoundingClientRect(),pad=el.matches('#gear,#fab,.cb')?5:el.matches('#tabs')?4:8;
+    let x0=Math.max(6,r.left-pad),y0=Math.max(z.t-4,r.top-pad),x1=Math.min(z.w-6,r.right+pad),y1=Math.min(z.b+4,r.bottom+pad);if(y1<y0+24)y1=y0+24;
+    const w=x1-x0,h=y1-y0,br=getComputedStyle(el).borderTopLeftRadius,rad=br.includes('%')||parseFloat(br)>=Math.min(r.width,r.height)/2?Math.min(w,h)/2:Math.min(h/2,(parseFloat(br)||10)+pad);
+    Object.assign(H.style,{transform:`translate(${x0}px,${y0}px)`,width:w+'px',height:h+'px',borderRadius:rad+'px'});
+    const bw=Math.min(z.w-32,340);B.style.width=bw+'px';const bh=B.offsetHeight,gap=16;
+    const below=z.b-y1-gap,above=y0-z.t-gap,down=below>=bh||(below>=above&&above<bh);
+    let top=down?y1+gap:y0-gap-bh;top=Math.max(z.t,Math.min(z.b-bh,top));
+    const cx=(x0+x1)/2,left=Math.max(16,Math.min(z.w-16-bw,cx-bw/2));
+    B.style.transform=`translate(${left}px,${top}px)`;B.classList.toggle('up',down);
+    const ax=Math.max(26,Math.min(bw-26,cx-left)),cover=down?top<y1:top+bh>y0;A.style.left=ax-11+'px';A.style.visibility=cover?'hidden':''}
+  KM.place=req;
+  function fill(){const s=steps[KM.i],el=shown(s.el())||KM.last;
+    $('#kmN',root).textContent=`${KM.i+1}/${N}`;$('#kmT',root).textContent=typeof s.t==='function'?s.t(el):s.t;$('#kmP',root).textContent=typeof s.p==='function'?s.p(el):s.p;
+    dots.forEach((d,k)=>{d.classList.toggle('on',k===KM.i);d.classList.toggle('pa',k<KM.i)});
+    bk.classList.toggle('off',KM.i===0);bk.tabIndex=KM.i===0?-1:0;$('span',nx).textContent=KM.i===N-1?'Xong':'Tiếp';nx.classList.toggle('last',KM.i===N-1)}
+  let swT=0;
+  function go(i){if(KM?.root!==root||i<0)return;if(i>=N){coachEnd(true);return}const first=KM.i<0;if(i===KM.i)return;KM.i=i;clearTimeout(swT);
+    const el=shown(steps[i].el());if(el)KM.last=el;
+    if(first||RM){fill();if(el)reveal(el);place();if(first)requestAnimationFrame(()=>H.classList.remove('nt'));return}
+    B.classList.add('sw');if(el)reveal(el);place();
+    swT=setTimeout(()=>{if(KM?.root!==root)return;fill();place();B.classList.remove('sw');try{nx.focus({preventScroll:true})}catch(e){}},260)}
+  KM.go=go;
+  nx.onclick=()=>go(KM.i+1);bk.onclick=()=>go(KM.i-1);$('.km-s',root).onclick=()=>coachEnd(true);
+  /* chạm ra ngoài: rung nhẹ bong bóng để gợi ý nút; vuốt ngang để chuyển bước */
+  let sx=null;
+  root.addEventListener('pointerdown',e=>{sx=B.contains(e.target)&&e.target.closest('button')?null:{x:e.clientX,y:e.clientY}});
+  root.addEventListener('pointerup',e=>{if(!sx)return;const dx=e.clientX-sx.x,dy=e.clientY-sx.y;sx=null;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4){go(KM.i+(dx<0?1:-1));return}
+    if(!B.contains(e.target)&&Math.abs(dx)<10&&Math.abs(dy)<10&&!RM){B.classList.remove('nudge');void B.offsetWidth;B.classList.add('nudge')}});
+  root.addEventListener('pointercancel',()=>{sx=null});
+  root.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});root.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
+  KM.kd=e=>{if(e.key==='Escape'){e.preventDefault();coachEnd(true)}else if(e.key==='ArrowRight')go(KM.i+1);else if(e.key==='ArrowLeft')go(KM.i-1)};
+  document.addEventListener('keydown',KM.kd,true);addEventListener('resize',req);addEventListener('scroll',req,{passive:true});
+  if(VV){VV.addEventListener('resize',req);VV.addEventListener('scroll',req)}
+  go(0);requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('in')));try{nx.focus({preventScroll:true})}catch(e){}}
+
+/* done=true: người dùng xem xong hoặc bỏ qua, đánh dấu đã xem. false: tạm dừng (một sheet vừa mở), sẽ hiện lại sau */
+function coachEnd(done){if(!KM)return;const k=KM;KM=null;if(done){kmSeen[k.v]=1;kmSave()}
+  document.removeEventListener('keydown',k.kd,true);removeEventListener('resize',k.place);removeEventListener('scroll',k.place);
+  if(VV){VV.removeEventListener('resize',k.place);VV.removeEventListener('scroll',k.place)}
+  k.bg.forEach(e=>e.inert=false);k.root.classList.add('out');setTimeout(()=>k.root.remove(),RM?0:420);
+  if(!done)kmWant=k.v}
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.row,.day.can,label[role=button]')){e.preventDefault();e.target.click()}});
 
 function tick(){checkRem();if(busy||tbusy||sheetOpen())return;if(pendingRemote)applyRemote(pendingRemote);if(cloud.key&&Date.now()-lastPull>60e3)cloudPull();const t=key(new Date());
   if(t!==TODAY){const wasT=sel===TODAY,wasC=selC===TODAY;TODAY=t;if(wasT)setSel(TODAY);if(wasC)setSelC(TODAY);renderAll()}
   else if(view==='cal'&&selC===TODAY)renderCal()}
 setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();evLocal();remSync(30*60e3);if(view==='cal'||S.calN.on)refreshCals()}});
+document.addEventListener('focusout',()=>setTimeout(coachKick,60));
 addEventListener('online',()=>{if(cloud.key){cloudPush();cloudPull()}});
 addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S=JSON.parse(e.newValue);normalize();renderAll()}catch(err){}}});
 
