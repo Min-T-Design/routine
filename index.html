@@ -24,7 +24,7 @@
   --red:light-dark(#d93b2b,#ff6b5b);--flame:#f07a2a;--ring:light-dark(#151515,#f2f2f2);--E:cubic-bezier(.22,.8,.24,1);
   --col:min(100%,420px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink)}
+html,body{margin:0;background:var(--bg);color:var(--ink);overscroll-behavior-y:none}
 body{font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;min-height:100dvh;overflow-x:clip;touch-action:manipulation}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 input,textarea{font:inherit;color:inherit}
@@ -655,7 +655,9 @@ p.m.bad{color:var(--red);margin:12px 0 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.fl.lit .fc,.fl.lit .fo,.rf.spin svg{animation:none}.tab,.tabs .lens{scale:none!important}}
 
 /* pull to refresh: a small card-colored disc slides out from under the header, its neon arc fills as you pull, spins while loading */
-.ptr{position:fixed;left:50%;top:0;z-index:19;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:0 2px 10px rgba(0,0,0,.14);opacity:0;transform:translate(-50%,-40px);pointer-events:none}
+/* the disc lives in a clip box hanging right under the sticky header, so it can only ever appear in that one spot */
+.ptrw{position:absolute;left:0;right:0;top:100%;height:110px;overflow:hidden;pointer-events:none}
+.ptr{position:absolute;left:50%;top:0;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:0 2px 10px rgba(0,0,0,.14);opacity:0;transform:translate(-50%,-40px);pointer-events:none}
 .ptr svg{width:24px;height:24px;fill:none;stroke-width:2.6;stroke-linecap:round}
 .ptr .tr{stroke:var(--faint)}
 .ptr .ar{stroke:var(--gtext);stroke-dasharray:69.115;stroke-dashoffset:69.115;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke .2s}
@@ -672,8 +674,7 @@ p.m.bad{color:var(--red);margin:12px 0 0}
 </style>
 </head>
 <body>
-<header class="top"><h1 id="pageT">Thói quen</h1><button class="ib" id="gear" type="button" aria-label="Cài đặt"></button></header>
-<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 28 28"><circle class="tr" cx="14" cy="14" r="11"/><circle class="ar" cx="14" cy="14" r="11"/></svg></div>
+<header class="top"><h1 id="pageT">Thói quen</h1><button class="ib" id="gear" type="button" aria-label="Cài đặt"></button><div class="ptrw" id="ptrw" aria-hidden="true"><div class="ptr" id="ptr"><svg viewBox="0 0 28 28"><circle class="tr" cx="14" cy="14" r="11"/><circle class="ar" cx="14" cy="14" r="11"/></svg></div></div></header>
 
 <main class="view" id="v-habit">
   <div class="hint" id="installHint" hidden></div>

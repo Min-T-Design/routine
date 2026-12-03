@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.16.1';
+const VER='1.16.2';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -108,7 +108,7 @@ const HAPK='moingay-hap';
 let hapOn=true;try{hapOn=localStorage.getItem(HAPK)!=='0'}catch(e){}
 const HVB=typeof navigator.vibrate==='function';          // Android, Chrome… (Safari không có)
 const HSW=!HVB&&'switch'in HTMLInputElement.prototype;    // Safari có công tắc hệ thống (iOS 17.4+)
-const HPAT={tick:8,ok:[10,70,16],warn:[18,80,18,80,18]};
+const HPAT={step:4,tick:8,edge:16,ok:[10,70,16],warn:[18,80,18,80,18]};
 let hNative=0,hLbl=null;
 function hSwitch(){const l=document.createElement('label');l.className='hpt';l.setAttribute('aria-hidden','true');
   const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;
@@ -118,7 +118,7 @@ function hap(kind='tick'){if(!hapOn)return;
   if(HVB){try{navigator.vibrate(HPAT[kind]||8)}catch(e){}return}
   if(!HSW||performance.now()-hNative<450)return;          // ngón tay vừa chạm vào lớp phủ: iOS đã rung rồi
   if(!hLbl){hLbl=hSwitch();hLbl.classList.add('hg');document.body.append(hLbl)}
-  const n=kind==='warn'?3:kind==='ok'?2:1;for(let j=0;j<n;j++)setTimeout(()=>{try{hLbl.click()}catch(e){}},j*90)}
+  const n=kind==='warn'?3:kind==='ok'?2:1;try{hLbl.click()}catch(e){}for(let j=1;j<n;j++)setTimeout(()=>{try{hLbl.click()}catch(e){}},j*90)}
 /* những chỗ được chạm thường xuyên sẽ có lớp phủ rung (chỉ trên WebKit có công tắc) */
 const HSEL=['#hcard .rw>.row','#hcard .wn button','#hcard .day.can','#tcard .rw .cb','.tab','#fab','.hs','.btn.ok','#fDel','#nDel','#nPin','#cmS','#cmD','.pn .cb','.pn .rm','[role=switch]','.seg button','.cseg button','.wipe','.dz'].join(',');
 function hScan(root=document){if(!HSW||!hapOn)return;
@@ -1406,29 +1406,38 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 /* ================= PULL TO REFRESH: kéo xuống ở đầu trang để làm mới tab đang mở =================
    Thói quen / Công việc / Ghi chú: đẩy rồi kéo dữ liệu đồng bộ. Lịch: tải lại các link iCal (và danh sách lịch đồng bộ).
    Chỉ bắt đầu khi trang đang ở trên cùng, không có sheet, hướng dẫn hay màn giới thiệu đang mở; khoá theo hướng dọc
-   nên không đụng vuốt ngang chuyển tuần/tháng. Giảm chuyển động: nội dung đứng yên, chỉ vòng chỉ báo hiện dần. */
-{const ptr=$('#ptr'),arc=$('.ar',ptr),TH=56,HOLD=52,MAXP=130,LEN=2*Math.PI*11;let g=null,busyR=false;
+   nên không đụng vuốt ngang chuyển tuần/tháng. Giảm chuyển động: nội dung đứng yên, chỉ vòng chỉ báo hiện dần.
+   Chỉ báo nằm trong một khung gắn ngay dưới tiêu đề (#ptrw, con của .top) nên luôn ở đúng một chỗ; Safari không được
+   tự nảy trang (overscroll-behavior-y:none + chặn touchmove ngay từ pixel đầu tiên), app tự vẽ độ kéo.
+   Rung theo đường kéo: một nhịp nhẹ mỗi STEP px, nhịp rõ hơn khi qua ngưỡng (Android; iPhone chỉ iOS 17.4–26.4). */
+{const ptr=$('#ptr'),arc=$('.ar',ptr),TH=56,HOLD=52,MAXP=130,STEP=14,LEN=2*Math.PI*11;let g=null,busyR=false;
   const damp=dy=>MAXP*(1-Math.exp(-dy/200));
   const curView=()=>$('#v-'+view);
+  const top0=()=>(document.scrollingElement||document.documentElement).scrollTop<=0;
   const blocked=t=>sheetOpen()||KM||$('#ob')||$('.lb')||busyR||!t.closest||t.closest('#tabs,#sheet,.km,input,textarea,select,[contenteditable],[data-noptr]');
   const scrolledUp=t=>{for(let el=t;el&&el!==document.body;el=el.parentElement)if(el.scrollTop>0&&el.scrollHeight>el.clientHeight)return true;return false};
-  function paint(p,fill){const top=$('.top').getBoundingClientRect().bottom;ptr.style.top=top+'px';
-    const k=Math.min(1,p/TH);arc.style.strokeDashoffset=String(LEN*(1-(fill??k)*.82));
+  function paint(p,fill){const k=Math.min(1,p/TH);arc.style.strokeDashoffset=String(LEN*(1-(fill??k)*.82));
     ptr.style.opacity=String(Math.min(1,p/24));ptr.classList.toggle('go',p>=TH);
     if(RM){ptr.style.transform='translate(-50%,10px)';return}
-    ptr.style.transform=`translate(-50%,${p-40}px) rotate(${k*270}deg)`;curView().style.transform=p?`translateY(${p}px)`:''}
-  function reset(){ptr.classList.add('back');curView().classList.add('back');paint(0,0);ptr.classList.remove('run','go');
-    setTimeout(()=>{ptr.classList.remove('back');for(const v of $$('.view')){v.classList.remove('back');v.style.transform=''}},360)}
+    ptr.style.transform=`translate(-50%,${Math.round(p-40)}px) rotate(${Math.round(k*270)}deg)`;const v=curView();if(v)v.style.transform=p?`translateY(${Math.round(p)}px)`:''}
+  const anim=on=>{ptr.classList.toggle('back',on);for(const v of $$('.view'))v.classList.toggle('back',on)};
+  function reset(){anim(true);paint(0,0);ptr.classList.remove('run','go');
+    setTimeout(()=>{if(g?.on)return;anim(false);for(const v of $$('.view'))v.style.transform=''},360)}
   document.addEventListener('touchstart',e=>{g=null;if(e.touches.length>1)return;const t=e.target;
-    if((document.scrollingElement||document.documentElement).scrollTop>0||blocked(t)||scrolledUp(t))return;
-    g={x:e.touches[0].clientX,y:e.touches[0].clientY,on:false,p:0,armed:false}},{passive:true});
+    if(!top0()||blocked(t)||scrolledUp(t))return;
+    g={x:e.touches[0].clientX,y:e.touches[0].clientY,on:false,p:0,armed:false,step:0}},{passive:true});
   document.addEventListener('touchmove',e=>{if(!g)return;const x=e.touches[0].clientX,y=e.touches[0].clientY,dx=x-g.x,dy=y-g.y;
-    if(!g.on){if(Math.abs(dy)<8&&Math.abs(dx)<8)return;
-      if(dy<=0||Math.abs(dx)*1.2>dy||(document.scrollingElement||document.documentElement).scrollTop>0||sheetOpen()){g=null;return}
-      g.on=true;g.y=y;ptr.classList.remove('back');curView().classList.remove('back');return}
+    if(!g.on){
+      /* đang ở đỉnh trang và ngón tay đi xuống: chặn ngay để Safari không nảy cả trang (làm tiêu đề và chỉ báo nhảy) */
+      if(dy>0&&dy>=Math.abs(dx))e.preventDefault();
+      if(Math.abs(dy)<8&&Math.abs(dx)<8)return;
+      if(dy<=0||Math.abs(dx)*1.2>dy||!top0()||sheetOpen()){g=null;return}
+      g.on=true;g.y=y;anim(false);return}
     e.preventDefault();g.p=damp(Math.max(0,y-g.y));paint(g.p);
-    const over=g.p>=TH;if(over!==g.armed){g.armed=over;if(over)hap('tick')}},{passive:false});
-  async function run(v){busyR=true;ptr.classList.add('run');paint(HOLD,.82);const t0=Date.now();let msg='',bad=false,info=false;
+    const over=g.p>=TH;
+    if(over!==g.armed){g.armed=over;if(over)hap('edge');g.step=Math.floor(g.p/STEP)}
+    else if(!over){const st=Math.floor(g.p/STEP);if(st>g.step)hap('step');g.step=st}},{passive:false});
+  async function run(v){busyR=true;ptr.classList.add('run');anim(true);paint(HOLD,.82);const t0=Date.now();let msg='',bad=false,info=false;
     try{if(v==='cal'){if(cloud.key)await cloudPull();
         const on=S.cals.filter(c=>!c.off);
         if(!on.length){msg='Chưa kết nối lịch nào';info=true}
