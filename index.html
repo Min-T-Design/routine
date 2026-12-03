@@ -35,10 +35,30 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .top h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .ib{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .view{padding:4px 14px calc(env(safe-area-inset-bottom) + 120px);display:flex;flex-direction:column;align-items:center;gap:14px}
-.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:2px;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--card) 84%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.10);z-index:30}
-.tab{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:86px;padding:7px 10px 6px;border-radius:999px;color:var(--mute);font-size:11px;font-weight:600;transition:background .2s,color .2s}
+/* bottom nav: floating frosted-glass pill (iOS "glass" material) + a sliding glass lens on the active tab */
+.tabs{--gl-bg:light-dark(rgba(255,255,255,.52),rgba(36,36,40,.50));--gl-edge:light-dark(rgba(255,255,255,.75),rgba(255,255,255,.14));--gl-rim:light-dark(rgba(0,0,0,.06),rgba(0,0,0,.4));
+  --gl-lens:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.10));
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:2px;padding:5px;border-radius:999px;isolation:isolate;
+  background:var(--gl-bg);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+  border:.5px solid var(--gl-edge);
+  box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.10)),inset 0 -1px 0 var(--gl-rim),0 1px 2px rgba(0,0,0,.06),0 12px 32px light-dark(rgba(0,0,0,.12),rgba(0,0,0,.45));
+  z-index:30;touch-action:none;user-select:none;-webkit-user-select:none}
+.tabs .lens{position:absolute;top:5px;left:0;bottom:5px;border-radius:999px;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,light-dark(rgba(255,255,255,.75),rgba(255,255,255,.14)),var(--gl-lens)),color-mix(in srgb,var(--gsoft) 45%,transparent);
+  -webkit-backdrop-filter:blur(6px) saturate(160%) brightness(1.05);backdrop-filter:blur(6px) saturate(160%) brightness(1.05);
+  border:.5px solid light-dark(rgba(255,255,255,.9),rgba(255,255,255,.18));
+  box-shadow:inset 0 1px 1px light-dark(#fff,rgba(255,255,255,.22)),inset 0 -1px 2px light-dark(rgba(0,0,0,.05),rgba(0,0,0,.3)),0 2px 8px light-dark(rgba(0,0,0,.08),rgba(0,0,0,.35));
+  transition:translate .42s var(--E),width .42s var(--E),scale .25s var(--E)}
+.tabs.drag .lens{transition:width .42s var(--E),scale .25s var(--E);scale:1.1}
+.tabs:not(.ready) .lens{opacity:0}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:86px;padding:7px 10px 6px;border-radius:999px;color:light-dark(#6f6f6c,#9a9aa0);font-size:11px;font-weight:600;transition:color .25s,scale .2s var(--E)}
 .tab svg.u{width:22px;height:22px}
-.tab.on{color:var(--gtext);background:var(--gsoft)}
+.tab.on{color:var(--gtext)}
+.tab:active{scale:.94}
+.tabs:not(.ready) .tab.on{background:var(--gsoft)}
+/* no backdrop-filter (old browsers) or the user asked for less transparency: solid bar */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tabs{--gl-bg:color-mix(in srgb,var(--card) 96%,transparent)}.tabs .lens{background:var(--gsoft)}}
+@media(prefers-reduced-transparency:reduce){.tabs{--gl-bg:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}.tabs .lens{background:var(--gsoft);-webkit-backdrop-filter:none;backdrop-filter:none}}
 .fab{position:fixed;right:max(18px,calc(50% - 202px));bottom:calc(env(safe-area-inset-bottom) + 82px);width:56px;height:56px;border-radius:50%;background:var(--green);color:var(--on-g);box-shadow:0 8px 22px rgba(150,190,0,.4);display:grid;place-items:center;z-index:31;transition:transform .2s var(--E)}
 .fab:active{transform:scale(.92)}
 .fab svg.u{width:26px;height:26px;stroke-width:2.2}
@@ -335,7 +355,7 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pks.hn{color:var(--mute);font-weight:500}
 .pkf{display:flex;gap:8px;align-items:center;margin-top:12px}
 .pkf .btn.ok{min-width:110px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}.fl.lit .fc,.fl.lit .fo{animation:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.fl.lit .fc,.fl.lit .fo{animation:none}.tab,.tabs .lens{scale:none!important}}
 </style>
 </head>
 <body>
@@ -358,6 +378,7 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 <button class="fab" id="fab" type="button" aria-label="Thêm" hidden></button>
 <nav class="tabs" id="tabs" aria-label="Chuyển mục">
+  <i class="lens" aria-hidden="true"></i>
   <button class="tab on" data-v="habit" type="button"></button>
   <button class="tab" data-v="task" type="button"></button>
   <button class="tab" data-v="note" type="button"></button>
