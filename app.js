@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.12.0';
+const VER='1.13.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -741,15 +741,17 @@ function drawHint(){const h=$('#installHint');let off=false;try{off=localStorage
 /* ================= ONBOARDING: giới thiệu app, chỉ hiện lần đầu mở (cờ `moingay-intro` trong localStorage) ================= */
 const OBK='moingay-intro';
 const introSeen=()=>{try{return localStorage.getItem(OBK)==='1'}catch(e){return true}};
-const LOGO='<svg viewBox="0 0 64 64" aria-hidden="true"><circle class="b" cx="32" cy="32" r="32"/><circle class="f" cx="32" cy="32" r="21.12"/><circle class="b" cx="32" cy="32" r="18.16"/><path class="f" d="M32 32V16.06A15.94 15.94 0 1 1 16.06 32Z"/><path class="w" d="M32 32H16.06A15.94 15.94 0 0 1 32 16.06Z"/></svg>';
 function openIntro(){if($('#ob'))return;
   const hrow=(i,t,s)=>`<div class="row live"><div class="ic">${svg(i)}</div><div class="tx"><div class="t">${t}</div><div class="s">${s}</div></div><div class="cb">${CHK}</div></div>`;
   const ev=(h,e,c,t,s)=>`<div class="ev" style="--c:${c}"><div class="tm2"><b>${h}</b><small>${e}</small></div><div class="bar"></div><div class="tx"><div class="t">${t}</div><div class="s">${s}</div></div></div>`;
   const ln=n=>Array.from({length:n},()=>'<div class="obln"><i></i><b></b></div>').join('');
   const d0=fromKey(TODAY),wk=Array.from({length:7},(_,k)=>addDays(d0,k-6));
   const P5=[
-   {v:`<div class="obl">${LOGO}</div><div class="obtg"><span>${ui('habit')}Thói quen</span><span>${ui('task')}Công việc</span><span>${ui('cal')}Lịch</span><span>${ui('note')}Ghi chú</span></div>`,
-    h:'Chào mừng đến<br>Daily Routine',p:'Một nơi gọn gàng cho thói quen, việc cần làm, lịch và ghi chú của bạn mỗi ngày.'},
+   {hero:`<div class="obhb"></div><svg class="obhr" viewBox="0 0 120 120" aria-hidden="true"><circle class="t" cx="60" cy="60" r="50"/><circle class="a" cx="60" cy="60" r="50"/><path d="M40 62l14 14 27-30"/></svg>
+     <div class="obhc c1"><i>${ui('check')}</i>Uống 2 lít nước</div><div class="obhc c2"><i>${ui('check')}</i>Đọc sách 20 phút</div><div class="obhc c3"><i><svg viewBox="0 0 24 24" class="u" aria-hidden="true"><path d="${FP}" fill="currentColor" stroke="none"/></svg></i>Chuỗi 6 ngày</div>
+     <div class="obhf"><h2>Xây thói quen tốt,<br><i>giữ nhịp</i> mỗi ngày</h2><p>Thói quen, việc cần làm, lịch và ghi chú gọn gàng trong một nơi.</p>
+       <div class="obtr"><button class="go" type="button">Khám phá</button><div class="ch" aria-hidden="true">${ui('chevR')}${ui('chevR')}${ui('chevR')}</div><div class="ok" aria-hidden="true">${ui('check')}</div></div><div class="obsw">Vuốt để tiếp tục</div></div>`,
+    h:'Chào mừng đến Daily Routine'},
    {v:`<div class="obc" id="obH">${hrow('drop','Uống 2 lít nước','8 ly')}${hrow('book','Đọc sách 20 phút','Lúc nào cũng được')}${hrow('steps','Đi bộ 8.000 bước','Theo đồng hồ')}</div>`,
     h:'Theo dõi thói quen',p:'Chạm để đánh dấu mỗi thói quen đã xong. Tự tạo danh sách riêng, đổi biểu tượng và kéo để sắp xếp.'},
    {v:`<div class="obc"><div class="obsk"><span class="ttl">Tuần này</span><span class="n"><svg viewBox="0 0 24 24" class="fl" id="obFl" aria-hidden="true">${FLAME}</svg><b id="obN">5</b> ngày</span></div>
@@ -763,7 +765,7 @@ function openIntro(){if($('#ob'))return;
     h:'Đồng bộ nhiều thiết bị',p:'Bật đồng bộ trong Cài đặt để dùng chung dữ liệu trên iPhone, iPad và máy tính, kèm thông báo nhắc việc.'}];
   const N=P5.length,ob=mk('div','ob in');ob.id='ob';ob.setAttribute('role','dialog');ob.setAttribute('aria-modal','true');ob.setAttribute('aria-label','Giới thiệu Daily Routine');
   ob.innerHTML=`<div class="obt"><button class="obs" type="button">Bỏ qua</button></div>
-   <div class="obr">${P5.map((s,k)=>`<section class="obp" aria-roledescription="trang" aria-label="${k+1} / ${N}"><div class="obv">${s.v}</div><div class="obx"><h2>${s.h}</h2><p>${s.p}</p></div></section>`).join('')}</div>
+   <div class="obr">${P5.map((s,k)=>s.hero?`<section class="obp hero" aria-roledescription="trang" aria-label="${s.h}">${s.hero}</section>`:`<section class="obp" aria-roledescription="trang" aria-label="${k+1} / ${N}"><div class="obv">${s.v}</div><div class="obx"><h2>${s.h}</h2><p>${s.p}</p></div></section>`).join('')}</div>
    <div class="obf"><div class="obd">${P5.map((_,k)=>`<button type="button" aria-label="Trang ${k+1}"></button>`).join('')}</div><button class="obn" type="button">Tiếp tục</button></div>`;
   document.body.appendChild(ob);document.documentElement.style.overflow='hidden';
   const tr=$('.obr',ob),pages=$$('.obp',ob),dots=$$('.obd button',ob),nx=$('.obn',ob),sk=$('.obs',ob);
@@ -780,9 +782,10 @@ function openIntro(){if($('#ob'))return;
      for(let k=0;k<3;k++){later(()=>a[k].classList.add('on'),900+k*1600);later(()=>b[k].classList.add('on'),2200+k*1600)}}];
   function go(i){i=Math.max(0,Math.min(N-1,i));if(i===cur)return;cur=i;tms.forEach(clearTimeout);tms=[];
     pages.forEach((p,k)=>{p.classList.toggle('act',k===i);p.inert=k!==i});dots.forEach((d,k)=>{d.classList.toggle('on',k===i);if(k===i)d.setAttribute('aria-current','step');else d.removeAttribute('aria-current')});
-    const last=i===N-1;nx.textContent=last?'Bắt đầu':'Tiếp tục';sk.classList.toggle('hide',last);play[i]()}
+    ob.classList.toggle('h',i===0);const last=i===N-1;nx.textContent=last?'Bắt đầu':'Tiếp tục';sk.classList.toggle('hide',last);play[i]()}
   const to=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:RM?'auto':'smooth'});
-  let st=0;tr.addEventListener('scroll',()=>{cancelAnimationFrame(st);st=requestAnimationFrame(()=>go(Math.round(tr.scrollLeft/tr.clientWidth)))},{passive:true});
+  let st=0;tr.addEventListener('scroll',()=>{cancelAnimationFrame(st);st=requestAnimationFrame(()=>{ob.style.setProperty('--p',Math.min(1,tr.scrollLeft/tr.clientWidth).toFixed(3));go(Math.round(tr.scrollLeft/tr.clientWidth))})},{passive:true});
+  $('.go',ob).onclick=()=>to(1);
   const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
     removeEventListener('keydown',kd);setTimeout(()=>ob.remove(),RM?0:450)};
   const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);
