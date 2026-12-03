@@ -1,4 +1,4 @@
-# Mỗi ngày
+# Daily Routine
 
 Ứng dụng web (PWA) gồm thói quen, việc cần làm và ghi chú. Cài được lên màn hình chính iPhone và dùng được khi không có mạng.
 

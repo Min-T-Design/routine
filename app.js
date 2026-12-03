@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.7.1';
+const VER='1.8.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -561,7 +561,7 @@ async function openFile(f){let b;try{b=await fget(f.id)}catch(e){}if(!b){toast('
 function addToCalendar(t){if(!t.rem)return;
   const e=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/([,;])/g,'\\$1');
   const st=t.rem.replace(/[-:]/g,'').slice(0,13)+'00',now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
-  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Moi Ngay//VI','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${t.id}-${st}@moingay`,`DTSTAMP:${now}`,`DTSTART:${st}`,'DURATION:PT15M',`SUMMARY:${e(t.t||'Công việc')}`,t.d?`DESCRIPTION:${e(t.d)}`:'','BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${e(t.t||'Công việc')}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Daily Routine//VI','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${t.id}-${st}@moingay`,`DTSTAMP:${now}`,`DTSTART:${st}`,'DURATION:PT15M',`SUMMARY:${e(t.t||'Công việc')}`,t.d?`DESCRIPTION:${e(t.d)}`:'','BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${e(t.t||'Công việc')}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
   const a=mk('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='nhac-viec.ics';document.body.append(a);a.click();a.remove()}
 function checkRem(){const now=Date.now();let ch=false;
   for(const t of S.tasks){if(t.done||!t.rem||t.remN)continue;if(new Date(t.rem).getTime()<=now){t.remN=true;ch=true;if(!cloud.push)toast('Nhắc: '+t.t,'bell')}}
@@ -690,7 +690,7 @@ function openSettings(){openSheet(pn=>{
     <div id="sConfirm" hidden><p class="m" id="sCM" style="margin:10px 0 0"></p><div class="act"><button class="btn no" id="sCN" type="button">Huỷ</button><button class="btn ok" id="sCY" type="button">Thay thế dữ liệu</button></div></div>
     <div class="si">${ui('share')}<div>Cài lên màn hình chính<small>${standalone()?'Đang chạy như ứng dụng':'Mở bằng Safari → Chia sẻ → Thêm vào MH chính'}</small></div></div>
     <button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button>
-  </div><p class="m" style="margin:14px 0 0">Mỗi ngày · phiên bản ${VER}</p>`;
+  </div><p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
   drawCloud($('#cloudBox',pn),pn);
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};

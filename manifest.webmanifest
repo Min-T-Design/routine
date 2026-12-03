@@ -1,6 +1,6 @@
 {
-  "name": "Mỗi ngày",
-  "short_name": "Mỗi ngày",
+  "name": "Daily Routine",
+  "short_name": "Daily Routine",
   "description": "Thói quen, việc cần làm và ghi chú mỗi ngày",
   "lang": "vi",
   "start_url": "./",
@@ -10,6 +10,7 @@
   "theme_color": "#ecebe7",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }
