@@ -79,6 +79,28 @@ async function sendDue(env) {
   await env.DB.prepare('DELETE FROM rems WHERE sent=1 AND at<?').bind(now - 7 * 864e5).run();
 }
 
+/* ---------- lịch: tải hộ file iCal (ICS) ----------
+   Trình duyệt không tự tải được link iCal của Google/iCloud vì các trang đó không gửi header CORS.
+   Worker chỉ chuyển tiếp: không lưu link, không lưu nội dung lịch. Chỉ trả về nội dung bắt đầu bằng
+   BEGIN:VCALENDAR nên không dùng được làm proxy cho trang web bất kỳ. */
+async function ics(raw, cors) {
+  const bad = (e, s = 400) => new Response(JSON.stringify({ error: e }), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
+  let url;
+  try { url = new URL(String(raw || '').trim().replace(/^webcals?:\/\//i, 'https://')); } catch (e) { return bad('bad_url'); }
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password) return bad('bad_url');
+  let up;
+  try {
+    up = await fetch(url.href, { redirect: 'follow', signal: AbortSignal.timeout(20000),
+      headers: { 'User-Agent': 'routine-api/1 (calendar subscription)', Accept: 'text/calendar, text/plain;q=0.8, */*;q=0.5' } });
+  } catch (e) { return bad('fetch_failed', 502); }
+  if (!up.ok) return bad('upstream_' + up.status, 502);
+  if (Number(up.headers.get('content-length') || 0) > 10e6) return bad('too_large', 413);
+  const t = await up.text();
+  if (t.length > 10e6) return bad('too_large', 413);
+  if (!/^\s*BEGIN:VCALENDAR/i.test(t.slice(0, 300).replace(/^\uFEFF/, ''))) return bad('not_ics', 422);
+  return new Response(t, { headers: { ...cors, 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
 /* ---------- HTTP API ---------- */
 export default {
   async fetch(req, env) {
@@ -91,6 +113,7 @@ export default {
     try {
       if (pathname === '/' ) return json({ ok: true, app: 'routine-api' });
       if (pathname === '/vapid' && req.method === 'GET') return json({ key: (await vapid(env)).pub });
+      if (pathname === '/ics' && req.method === 'GET') return await ics(new URL(req.url).searchParams.get('u'), cors);
       const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
       if (tok.length < 32 || tok.length > 128) return json({ error: 'unauthorized' }, 401);
       const uid = hex(await crypto.subtle.digest('SHA-256', te.encode(tok)));
