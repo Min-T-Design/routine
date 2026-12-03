@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.1.0';
+const VER='1.2.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,7 +48,8 @@ const U={
  up:'<path d="M12 21V9M7 14l5-5 5 5M5 3h14"/>',
  paste:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
- clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'};
 const ui=n=>`<svg viewBox="0 0 24 24" class="u" aria-hidden="true">${U[n]}</svg>`;
 const CHK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const FLAME='<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>';
@@ -121,14 +122,19 @@ function fly(p0,target,s0,s1,iconHtml,rev){return new Promise(res=>{if(RM)return
     if(t<1)requestAnimationFrame(f);else{d.remove();res()}})(t0)})}
 
 /* sheet host */
-const sh=$('#sheet');let shClose=null,lastFocus=null;
+const sh=$('#sheet');let shClose=null,lastFocus=null,shGuard=null;
 const sheetOpen=()=>sh.classList.contains('open');
-function openSheet(build,onClose,label){lastFocus=document.activeElement;sh.innerHTML='';const pn=mk('div','pn');sh.appendChild(pn);
-  sh.setAttribute('aria-label',label||'');shClose=onClose||null;sh.classList.add('open');document.documentElement.style.overflow='hidden';build(pn)}
-function closeSheet(skip){if(!sheetOpen())return;const cb=shClose;shClose=null;sh.classList.remove('open');document.documentElement.style.overflow='';
-  setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}}
-sh.addEventListener('click',e=>{if(e.target===sh)closeSheet()});
+function openSheet(build,onClose,label){lastFocus=document.activeElement;sh.innerHTML='';const pn=mk('div','pn');sh.appendChild(pn);shGuard=null;
+  sh.setAttribute('aria-label',label||'');shClose=onClose||null;sh.classList.add('open');document.documentElement.style.overflow='hidden';build(pn);fitVV()}
+function closeSheet(skip){if(!sheetOpen())return;const cb=shClose;shClose=null;shGuard=null;sh.classList.remove('open');document.documentElement.style.overflow='';
+  setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';fitVV();if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}}
+/* tap on backdrop: if the sheet has unsaved edits (shGuard returns true), nudge instead of discarding */
+sh.addEventListener('click',e=>{if(e.target!==sh)return;if(shGuard&&shGuard()){const pn=sh.firstElementChild;if(pn){pn.classList.remove('nudge');void pn.offsetWidth;pn.classList.add('nudge')}return}closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOpen())closeSheet()});
+/* keep sheets above the iOS on-screen keyboard: shrink the sheet host to the visual viewport */
+const VV=window.visualViewport;
+function fitVV(){const kb=!!VV&&sheetOpen()&&innerHeight-VV.height>80;sh.style.top=kb?VV.offsetTop+'px':'';sh.style.height=kb?VV.height+'px':'';sh.classList.toggle('kb',kb)}
+VV?.addEventListener('resize',fitVV);VV?.addEventListener('scroll',fitVV);
 
 /* rings */
 const C2=2*Math.PI*15.75,C1=2*Math.PI*8.4;
@@ -230,29 +236,74 @@ hcard.addEventListener('click',e=>{
   if(busy){if(!q.includes(w.dataset.id)&&q.length<20)q.push(w.dataset.id);return}
   (w.parentElement.id==='todo'?hCheck:hUncheck)(w.dataset.id)});
 
-function openHabitEditor(){let draft=S.habits.map(h=>({...h}));
-  openSheet(pn=>{const draw=()=>{pn.innerHTML=`<h2>Thói quen của bạn</h2><p class="m">Bấm vào icon để đổi. Thay đổi áp dụng từ hôm nay.</p><div id="el"></div>
-    <button class="add" id="addH" type="button">+ Thêm thói quen</button>
-    <div class="act"><button class="btn no" id="cxl" type="button">Huỷ</button><button class="btn ok" id="okS" type="button">Lưu</button></div>
-    <button class="lnk" id="wipe" type="button">Xoá toàn bộ lịch sử đánh dấu</button>`;
-    const el=$('#el',pn);
-    draft.forEach((h,i)=>{const r=mk('div');
-      r.innerHTML=`<div class="er"><button class="ic" type="button" aria-label="Đổi icon">${svg(h.i)}</button><div class="f"><input class="t1" maxlength="60" placeholder="Tên thói quen" aria-label="Tên thói quen"><input class="s2" maxlength="60" placeholder="Ghi chú (tuỳ chọn)" aria-label="Ghi chú"></div>
-      <div class="b"><button type="button" data-a="up" aria-label="Lên">↑</button><button type="button" data-a="dn" aria-label="Xuống">↓</button></div><div class="b"><button type="button" data-a="rm" aria-label="Xoá">✕</button></div></div>
+function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON.stringify(draft);
+  const dirty=()=>JSON.stringify(draft)!==orig;
+  openSheet(pn=>{pn.classList.add('he');shGuard=dirty;
+    pn.innerHTML=`<div class="hh"><button class="hx" id="cxl" type="button">Huỷ</button><h2>Thói quen của bạn</h2><button class="hs" id="okS" type="button">Lưu</button></div>
+    <div class="hb"><p class="m">Giữ ${ui('grip')} và kéo để sắp xếp, bấm icon để đổi. Thay đổi áp dụng từ hôm nay.</p><div id="el" role="list"></div>
+    <button class="add" id="addH" type="button">${ui('plus')}Thêm thói quen</button>
+    <button class="wipe" id="wipe" type="button">${ui('trash')}<span>Xoá toàn bộ lịch sử đánh dấu</span></button></div>`;
+    const el=$('#el',pn),body=$('.hb',pn);
+    const idx=id=>draft.findIndex(h=>h.id===id);
+    const disarm=except=>$$('.rm.arm',el).forEach(b=>{if(b!==except)b.classList.remove('arm')});
+    const row=h=>{const r=mk('div','er');r.dataset.id=h.id;r.setAttribute('role','listitem');
+      r.innerHTML=`<div class="erw"><button class="gr" type="button" aria-label="Kéo để sắp xếp, hoặc dùng phím mũi tên lên xuống">${ui('grip')}</button><button class="ic" type="button" aria-label="Đổi icon" aria-expanded="false">${svg(h.i)}</button><div class="f"><input class="t1" maxlength="60" placeholder="Tên thói quen" aria-label="Tên thói quen" enterkeyhint="next" autocomplete="off"><input class="s2" maxlength="60" placeholder="Ghi chú (tuỳ chọn)" aria-label="Ghi chú" enterkeyhint="done" autocomplete="off"></div><button class="rm" type="button" aria-label="Xoá thói quen">${ui('trash')}<span>Xoá</span></button></div>
       <div class="ip">${ICONS.map(k=>`<button type="button" data-ic="${k}" class="${k===h.i?'cur':''}" aria-label="${k}">${svg(k)}</button>`).join('')}</div>`;
-      $('.t1',r).value=h.t;$('.s2',r).value=h.s||'';
-      $('.t1',r).oninput=e=>h.t=e.target.value;$('.s2',r).oninput=e=>h.s=e.target.value;
-      $('.er .ic',r).onclick=()=>$('.ip',r).classList.toggle('open');
-      $('.ip',r).onclick=e=>{const b=e.target.closest('[data-ic]');if(b){h.i=b.dataset.ic;draw()}};
-      $$('[data-a]',r).forEach(b=>b.onclick=()=>{const a=b.dataset.a;
-        if(a==='rm')draft.splice(i,1);else{const j=a==='up'?i-1:i+1;if(j<0||j>=draft.length)return;[draft[i],draft[j]]=[draft[j],draft[i]]}draw()});
-      el.appendChild(r)});
-    $('#addH',pn).onclick=()=>{draft.push({id:'h'+uid(),t:'',s:'',i:ICONS[draft.length%ICONS.length]});draw();const ins=$$('.t1',pn);ins[ins.length-1].focus()};
+      const t1=$('.t1',r),s2=$('.s2',r),ic=$('.erw .ic',r),ip=$('.ip',r),rm=$('.rm',r);
+      t1.value=h.t;s2.value=h.s||'';
+      t1.oninput=()=>h.t=t1.value;s2.oninput=()=>h.s=s2.value;
+      t1.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();s2.focus()}};
+      s2.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();s2.blur()}};
+      ic.onclick=()=>{const open=!ip.classList.contains('open');$$('.ip.open',el).forEach(x=>{x.classList.remove('open');x.closest('.er').querySelector('.erw .ic').setAttribute('aria-expanded','false')});
+        ip.classList.toggle('open',open);ic.setAttribute('aria-expanded',String(open))};
+      ip.onclick=e=>{const b=e.target.closest('[data-ic]');if(!b)return;h.i=b.dataset.ic;ic.innerHTML=svg(h.i);
+        $$('[data-ic]',ip).forEach(x=>x.classList.toggle('cur',x===b));ip.classList.remove('open');ic.setAttribute('aria-expanded','false')};
+      /* delete needs two taps: first reveals a red "Xoá" button */
+      let tm=0;rm.onclick=()=>{if(!rm.classList.contains('arm')){disarm(rm);rm.classList.add('arm');clearTimeout(tm);tm=setTimeout(()=>rm.classList.remove('arm'),3500);return}
+        clearTimeout(tm);const i=idx(h.id);if(i>=0)draft.splice(i,1);
+        r.style.height=r.offsetHeight+'px';r.classList.add('gone');requestAnimationFrame(()=>requestAnimationFrame(()=>r.style.height='0px'));setTimeout(()=>r.remove(),RM?0:240)};
+      return r};
+    draft.forEach(h=>el.appendChild(row(h)));
+    pn.addEventListener('pointerdown',e=>{if(!e.target.closest('.rm'))disarm()});
+
+    /* ---- drag to reorder (handle only, so the list still scrolls normally) ---- */
+    let dg=null;
+    const dgMove=()=>{const{r,rows,rects,from}=dg;const dy=dg.y-dg.y0+body.scrollTop-dg.st0,h=rects[from].height,c=rects[from].top+h/2+dy;
+      let to=from;for(let k=from+1;k<rows.length;k++)if(c>rects[k].top+rects[k].height/2)to=k;
+      for(let k=from-1;k>=0;k--)if(c<rects[k].top+rects[k].height/2)to=k;
+      dg.to=to;r.style.transform=`translateY(${dy}px) scale(1.02)`;
+      rows.forEach((x,k)=>{if(k===from)return;const s=from<k&&k<=to?-h:to<=k&&k<from?h:0;x.style.transform=s?`translateY(${s}px)`:''})};
+    const dgLoop=()=>{if(!dg)return;const b=body.getBoundingClientRect(),z=64;let v=0;
+      if(dg.y<b.top+z)v=-Math.ceil((b.top+z-dg.y)/5);else if(dg.y>b.bottom-z)v=Math.ceil((dg.y-b.bottom+z)/5);
+      if(v){body.scrollTop+=v;dgMove()}dg.raf=requestAnimationFrame(dgLoop)};
+    el.addEventListener('pointerdown',e=>{const g=e.target.closest('.gr');if(!g||dg||(e.pointerType==='mouse'&&e.button!==0))return;
+      e.preventDefault();disarm();try{g.setPointerCapture(e.pointerId)}catch(_){}
+      if(document.activeElement&&pn.contains(document.activeElement)&&document.activeElement!==g)document.activeElement.blur();
+      $$('.ip.open',el).forEach(x=>x.classList.remove('open'));
+      const r=g.closest('.er'),rows=$$('.er',el);
+      dg={r,g,pid:e.pointerId,rows,rects:rows.map(x=>x.getBoundingClientRect()),from:rows.indexOf(r),to:rows.indexOf(r),y0:e.clientY,y:e.clientY,st0:body.scrollTop,raf:0};
+      r.classList.add('drag');el.classList.add('dragging');navigator.vibrate?.(8);dg.raf=requestAnimationFrame(dgLoop)});
+    el.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.pid)return;e.preventDefault();dg.y=e.clientY;dgMove()});
+    const dgEnd=e=>{if(!dg||e.pointerId!==dg.pid)return;const d=dg;dg=null;cancelAnimationFrame(d.raf);
+      const{r,rows,rects,from,to}=d,off=to>from?rects[to].bottom-rects[from].bottom:to<from?rects[to].top-rects[from].top:0;
+      r.classList.add('settle');r.style.transform=`translateY(${off+body.scrollTop-d.st0}px)`;
+      setTimeout(()=>{rows.forEach(x=>x.style.transform='');r.classList.remove('drag','settle');el.classList.remove('dragging');
+        if(to!==from){const [m]=draft.splice(from,1);draft.splice(to,0,m);el.insertBefore(r,to>from?rows[to].nextSibling:rows[to])}},RM?0:180)};
+    el.addEventListener('pointerup',dgEnd);el.addEventListener('pointercancel',dgEnd);
+    el.addEventListener('contextmenu',e=>{if(e.target.closest('.gr'))e.preventDefault()});
+    /* keyboard: arrow keys on the handle move the habit */
+    el.addEventListener('keydown',e=>{const g=e.target.closest('.gr');if(!g||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+      const r=g.closest('.er'),i=idx(r.dataset.id),j=e.key==='ArrowUp'?i-1:i+1;if(j<0||j>=draft.length)return;
+      [draft[i],draft[j]]=[draft[j],draft[i]];const rows=$$('.er',el);el.insertBefore(r,j>i?rows[j].nextSibling:rows[j]);g.focus()});
+
+    /* keep the focused field visible once the keyboard has opened */
+    body.addEventListener('focusin',e=>{if(e.target.matches('input'))setTimeout(()=>e.target.scrollIntoView({block:'nearest',behavior:RM?'auto':'smooth'}),300)});
+    $('#addH',pn).onclick=()=>{const h={id:'h'+uid(),t:'',s:'',i:ICONS[draft.length%ICONS.length]};draft.push(h);const r=row(h);el.appendChild(r);
+      $('.t1',r).focus();r.scrollIntoView({block:'nearest',behavior:RM?'auto':'smooth'})};
     $('#cxl',pn).onclick=()=>closeSheet();
-    let armed=false;$('#wipe',pn).onclick=e=>{if(!armed){armed=true;e.target.textContent='Bấm lần nữa để xác nhận xoá lịch sử';return}S.log={};save();closeSheet(true);renderHabits()};
+    let armed=false;$('#wipe',pn).onclick=e=>{const b=e.currentTarget;if(!armed){armed=true;b.classList.add('arm');$('span',b).textContent='Bấm lần nữa để xác nhận xoá lịch sử';return}S.log={};save();closeSheet(true);renderHabits()};
     $('#okS',pn).onclick=()=>{S.habits=draft.filter(h=>h.t.trim()).map(h=>({id:h.id,t:h.t.trim(),s:(h.s||'').trim(),i:h.i}));
-      const L=S.log[TODAY];if(L)setLog(TODAY,L.done.filter(hab));save();closeSheet(true);renderHabits()}};
-    draw()},null,'Sửa thói quen')}
+      const L=S.log[TODAY];if(L)setLog(TODAY,L.done.filter(hab));save();closeSheet(true);renderHabits()}},null,'Sửa thói quen')}
 $('#editBtn').onclick=()=>{if(!busy&&!q.length)openHabitEditor()};
 
 /* ================= TASKS ================= */
