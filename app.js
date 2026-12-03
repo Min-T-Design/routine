@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.15.1';
+const VER='1.16.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,6 +50,7 @@ const U={
  paste:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ vib:'<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2M3.5 9v6M20.5 9v6"/>',
  help:'<circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.3-2.4 3.9M12 17.2h.01"/>',
  grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'};
 const ui=n=>`<svg viewBox="0 0 24 24" class="u" aria-hidden="true">${U[n]}</svg>`;
@@ -97,8 +98,40 @@ const fclear=()=>tx('readwrite',s=>s.clear());
 const toDataURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 const size=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 
+/* ================= HAPTICS: rung phản hồi =================
+   Android/Chrome: navigator.vibrate. iPhone (Safari/PWA) không có vibrate; iOS 17.4+ có <input type=checkbox switch>
+   rung "tích" khi bật/tắt. Từ iOS 26.5 chỉ một cú chạm THẬT lên công tắc mới rung (gọi .click() bằng script không còn rung),
+   nên mỗi nút quan trọng được phủ một <label> trong suốt chứa công tắc ẩn: ngón tay chạm vào label → iOS rung, click vẫn
+   nổi bọt lên nút như cũ. Với iOS 17.4–26.4, hap() còn thử bấm công tắc ẩn bằng script cho các cử chỉ không phải chạm (kéo, vuốt).
+   Tắt trong Cài đặt: localStorage `moingay-hap`='0'. */
+const HAPK='moingay-hap';
+let hapOn=true;try{hapOn=localStorage.getItem(HAPK)!=='0'}catch(e){}
+const HVB=typeof navigator.vibrate==='function';          // Android, Chrome… (Safari không có)
+const HSW=!HVB&&'switch'in HTMLInputElement.prototype;    // Safari có công tắc hệ thống (iOS 17.4+)
+const HPAT={tick:8,ok:[10,70,16],warn:[18,80,18,80,18]};
+let hNative=0,hLbl=null;
+function hSwitch(){const l=document.createElement('label');l.className='hpt';l.setAttribute('aria-hidden','true');
+  const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;
+  i.addEventListener('click',e=>e.stopPropagation());l.append(i);return l}
+/* kind: tick (chạm nhẹ), ok (thành công), warn (xoá, lỗi) */
+function hap(kind='tick'){if(!hapOn)return;
+  if(HVB){try{navigator.vibrate(HPAT[kind]||8)}catch(e){}return}
+  if(!HSW||performance.now()-hNative<450)return;          // ngón tay vừa chạm vào lớp phủ: iOS đã rung rồi
+  if(!hLbl){hLbl=hSwitch();hLbl.classList.add('hg');document.body.append(hLbl)}
+  const n=kind==='warn'?3:kind==='ok'?2:1;for(let j=0;j<n;j++)setTimeout(()=>{try{hLbl.click()}catch(e){}},j*90)}
+/* những chỗ được chạm thường xuyên sẽ có lớp phủ rung (chỉ trên WebKit có công tắc) */
+const HSEL=['#hcard .rw>.row','#hcard .wn button','#hcard .day.can','#tcard .rw .cb','.tab','#fab','.hs','.btn.ok','#fDel','#nDel','#nPin','#cmS','#cmD','.pn .cb','.pn .rm','[role=switch]','.seg button','.cseg button','.wipe','.dz'].join(',');
+function hScan(root=document){if(!HSW||!hapOn)return;
+  for(const el of root.querySelectorAll(HSEL)){if(el.querySelector(':scope>.hpt')||el.type==='submit')continue;
+    if(getComputedStyle(el).position==='static')el.style.position='relative';el.append(hSwitch())}}
+if(HSW){let hq=0;new MutationObserver(()=>{if(!hq)hq=requestAnimationFrame(()=>{hq=0;hScan()})}).observe(document.body,{childList:true,subtree:true});
+  const hn=e=>{if(e.isTrusted&&e.target.classList?.contains('hpt'))hNative=performance.now()};
+  document.addEventListener('pointerdown',hn,true);document.addEventListener('click',hn,true)}
+function setHap(on){hapOn=on;try{localStorage.setItem(HAPK,on?'1':'0')}catch(e){}document.documentElement.classList.toggle('nohap',!on);if(on){hScan();hap('tick')}}
+document.documentElement.classList.toggle('nohap',!hapOn);
+
 /* ================= ui helpers ================= */
-let tT;function toast(msg,icon){const t=$('#toast');t.innerHTML=icon?ui(icon):'';t.append(document.createTextNode(msg));t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2600)}
+let tT;function toast(msg,icon){if(icon==='trash')hap('warn');const t=$('#toast');t.innerHTML=icon?ui(icon):'';t.append(document.createTextNode(msg));t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2600)}
 function swap(el,txt){if(!el)return;if((el.dataset.t??el.textContent)===txt)return;el.dataset.t=txt;if(RM){el.textContent=txt;return}
   el.animate([{opacity:1,filter:'blur(0)',transform:'translateY(0)'},{opacity:0,filter:'blur(3px)',transform:'translateY(-4px)'}],{duration:140,easing:'ease-in'}).finished.then(()=>{el.textContent=el.dataset.t;
   el.animate([{opacity:0,filter:'blur(3px)',transform:'translateY(4px)'},{opacity:1,filter:'blur(0)',transform:'translateY(0)'}],{duration:220,easing:E})}).catch(()=>{el.textContent=el.dataset.t})}
@@ -183,7 +216,7 @@ VV?.addEventListener('resize',fitVV);VV?.addEventListener('scroll',fitVV);
     g.pn.style.transform=`translateY(${d}px)`},{passive:false});
   const end=()=>{if(!g)return;const{pn,on,dy,v}=g;g=null;if(!on)return;pn.classList.remove('swipe');
     const go=dy>Math.min(140,pn.offsetHeight*.3)||(v>.6&&dy>30);
-    if(go&&!(shGuard&&shGuard())){pn.classList.add('away');pn.style.transform=`translateY(${pn.offsetHeight+40}px)`;document.activeElement?.blur?.();closeSheet();return}
+    if(go&&!(shGuard&&shGuard())){hap();pn.classList.add('away');pn.style.transform=`translateY(${pn.offsetHeight+40}px)`;document.activeElement?.blur?.();closeSheet();return}
     pn.classList.add('snap');pn.style.transform='';if(go){setTimeout(()=>{pn.classList.remove('nudge');void pn.offsetWidth;pn.classList.add('nudge')},280)}
     setTimeout(()=>pn.classList.remove('snap'),300)};
   sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end)}
@@ -266,7 +299,7 @@ function updateHead(){const i=dayInfo(sel);swap($('#ttl'),titleOf());swap($('#cn
   const fl=$('#fl'),sk=$('#sk'),lit=isDone(TODAY),s1=streak(),s0=+(sk.dataset.t??sk.textContent)||0,ch=fl.classList.contains('lit')!==lit;
   fl.classList.toggle('lit',lit);
   if(!(s1>s0||(ch&&lit))){if(s1<s0||ch)fizzle(fl);roll(sk,s1);return}
-  ignite(fl);setTimeout(()=>{roll(sk,streak());if(RM)return;const c=getComputedStyle(sk).color;
+  ignite(fl);setTimeout(()=>hap('ok'),RM?0:350);setTimeout(()=>{roll(sk,streak());if(RM)return;const c=getComputedStyle(sk).color;
     sk.animate([{color:c},{color:'#ff7a22',offset:.25},{color:'#ff7a22',offset:.65},{color:c}],{duration:2000,easing:'ease-in-out'})},RM?0:450)}
 function setLog(k,done){const t=k===TODAY?S.habits.length:(S.log[k]?.total||S.habits.length);S.log[k]={done,total:t};if(!done.length)delete S.log[k]}
 async function hCheck(id){busy=true;const w=$(`#todo .rw[data-id="${id}"]`),row=w.firstChild,ic=$('.ic',row),h=hab(id);
@@ -312,6 +345,7 @@ hcard.addEventListener('click',e=>{
   const wb=e.target.closest('.wn button');if(wb){goWeek(+wb.dataset.w);return}
   const d=e.target.closest('.day.can');if(d){if(busy||q.length)return;if(d.dataset.key!==sel){setSel(d.dataset.key);renderHabits()}return}
   const w=e.target.closest('.rw');if(!w||w.classList.contains('gone'))return;
+  hap();
   if(busy){if(!q.includes(w.dataset.id)&&q.length<20)q.push(w.dataset.id);return}
   (w.parentElement.id==='todo'?hCheck:hUncheck)(w.dataset.id)});
 
@@ -361,7 +395,7 @@ function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON
       $$('.ip.open',el).forEach(x=>x.classList.remove('open'));
       const r=g.closest('.er'),rows=$$('.er',el);
       dg={r,g,pid:e.pointerId,rows,rects:rows.map(x=>x.getBoundingClientRect()),from:rows.indexOf(r),to:rows.indexOf(r),y0:e.clientY,y:e.clientY,st0:body.scrollTop,raf:0};
-      r.classList.add('drag');el.classList.add('dragging');navigator.vibrate?.(8);dg.raf=requestAnimationFrame(dgLoop)});
+      r.classList.add('drag');el.classList.add('dragging');hap();dg.raf=requestAnimationFrame(dgLoop)});
     el.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.pid)return;e.preventDefault();dg.y=e.clientY;dgMove()});
     const dgEnd=e=>{if(!dg||e.pointerId!==dg.pid)return;const d=dg;dg=null;cancelAnimationFrame(d.raf);
       const{r,rows,rects,from,to}=d,off=to>from?rects[to].bottom-rects[from].bottom:to<from?rects[to].top-rects[from].top:0;
@@ -380,8 +414,8 @@ function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON
     $('#addH',pn).onclick=()=>{const h={id:'h'+uid(),t:'',s:'',i:ICONS[draft.length%ICONS.length]};draft.push(h);const r=row(h);el.appendChild(r);
       $('.t1',r).focus();r.scrollIntoView({block:'nearest',behavior:RM?'auto':'smooth'})};
     $('#cxl',pn).onclick=()=>closeSheet();
-    let armed=false;$('#wipe',pn).onclick=e=>{const b=e.currentTarget;if(!armed){armed=true;b.classList.add('arm');$('span',b).textContent='Bấm lần nữa để xác nhận xoá lịch sử';return}S.log={};save();closeSheet(true);renderHabits()};
-    $('#okS',pn).onclick=()=>{S.habits=draft.filter(h=>h.t.trim()).map(h=>({id:h.id,t:h.t.trim(),s:(h.s||'').trim(),i:h.i}));
+    let armed=false;$('#wipe',pn).onclick=e=>{const b=e.currentTarget;if(!armed){armed=true;b.classList.add('arm');$('span',b).textContent='Bấm lần nữa để xác nhận xoá lịch sử';return}hap('warn');S.log={};save();closeSheet(true);renderHabits()};
+    $('#okS',pn).onclick=()=>{hap('ok');S.habits=draft.filter(h=>h.t.trim()).map(h=>({id:h.id,t:h.t.trim(),s:(h.s||'').trim(),i:h.i}));
       const L=S.log[TODAY];if(L)setLog(TODAY,L.done.filter(hab));save();closeSheet(true);renderHabits()}},null,'Sửa thói quen')}
 $('#editBtn').onclick=()=>{if(!busy&&!q.length)openHabitEditor()};
 
@@ -424,7 +458,7 @@ function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.inn
   showSec($('#tMid'),open.length>0&&done.length>0,false);showSec($('#tDlab'),done.length>0,false)}
 function onTaskClick(e){if(e.target.closest('#tMore')){showAllDone=!showAllDone;renderTaskList();return}
   const w=e.target.closest('.rw');if(!w||w.classList.contains('gone'))return;
-  if(e.target.closest('.cb'))taskToggle(w.dataset.id);else if(!tbusy)openTask(w.dataset.id)}
+  if(e.target.closest('.cb')){if(!tbusy)hap();taskToggle(w.dataset.id)}else if(!tbusy)openTask(w.dataset.id)}
 async function taskToggle(id){if(tbusy)return;const t=S.tasks.find(x=>x.id===id);if(!t)return;tbusy=true;
   const w=$(`#tcard .rw[data-id="${id}"]`),row=w.firstChild,ic=$('.ic',row),ring=$('#tRing');
   try{if(!t.done){
@@ -531,7 +565,7 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       drawDue();drawRem();drawSubs();drawFiles();
       requestAnimationFrame(()=>{grow(T);grow(D)});
       $('#fX',pn).onclick=()=>closeSheet();$('#fCancel',pn).onclick=()=>closeSheet();
-      ok.onclick=()=>{if(commit()){closeSheet(true);afterSave(d.id)}};
+      ok.onclick=()=>{if(commit()){hap('ok');closeSheet(true);afterSave(d.id)}};
       const more=$('#fMore',pn);if(more)more.onclick=()=>{if(!d.t.trim()){T.focus();toast('Nhập tiêu đề công việc trước');return}
         const name=d.t.trim();if(commit()){toast(`Đã thêm “${name}”`,'check');renderTasks();d=blankTask(d.due);added=[];removed=[];committed=false;draw();$('#fT',pn).focus()}};
       const del=$('#fDel',pn);if(del){let armed=false;del.onclick=()=>{if(!armed){armed=true;del.textContent='Bấm lần nữa để xoá';return}
@@ -708,6 +742,7 @@ function openSettings(){openSheet(pn=>{
   <div class="sh2">Thông báo &amp; đồng bộ</div><div class="sl" id="cloudBox"></div>
   <div class="sh2">Lịch</div><div class="sl"><button class="si" id="sCal" type="button">${ui('cal')}<div>Lịch đã kết nối<small>${S.cals.length?S.cals.map(c=>c.n).join(', '):'Xem lịch Google, iPhone/Mac ngay trong app'}</small></div></button>
     <button class="si" id="sCalN" type="button">${ui('bell')}<div>Nhắc sự kiện sắp đến<small>${S.calN.on?'Trước '+leadTxt(S.calN.lead):'Đang tắt'}</small></div></button></div>
+  <div class="sh2">Trải nghiệm</div><div class="sl"><button class="si${hapOn?' on':''}" id="sHap" type="button" role="switch" aria-checked="${hapOn}">${ui('vib')}<div>Rung khi chạm<small>${HSW?'Rung nhẹ khi đánh dấu, chuyển mục, lưu hoặc xoá. iPhone cần iOS 17.4 trở lên':HVB?'Rung nhẹ khi đánh dấu, chuyển mục, kéo làm mới, lưu hoặc xoá':'Thiết bị này không hỗ trợ rung'}</small></div><span class="sw2"></span></button></div>
   <div class="sh2">Dữ liệu</div>
   <div class="sl">
     <button class="si" id="sBak" type="button">${ui('down')}<div>Sao lưu dữ liệu<small>Tạo file .json, lưu vào Tệp hoặc gửi đi</small></div></button>
@@ -723,7 +758,7 @@ function openSettings(){openSheet(pn=>{
   drawCloud($('#cloudBox',pn),pn);
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
-  $('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=()=>{coachReplay();closeSheet(true)};$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
+  $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=()=>{coachReplay();closeSheet(true)};$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
   $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};
   $('#sPaste',pn).onclick=()=>{$('#sPB',pn).hidden=false;$('#sPT',pn).focus()};
   $('#sPT',pn).oninput=e=>{const v=e.target.value.trim();if(!v)return;try{ask(JSON.parse(v))}catch(err){}};
@@ -1232,13 +1267,14 @@ function endDrag(e,cancel){if(!drag||e.pointerId!==drag.id)return;const d=drag;d
   /* taps are handled here too (not via click), so a tap right after a drag never gets lost; the click that follows is swallowed */
   if(!d.moved){const t=!cancel&&e.target.closest('.tab');if(t){eatClick=true;setTimeout(()=>eatClick=false,500);show(t.dataset.v)}return}
   eatClick=true;setTimeout(()=>eatClick=false,500);const b=cancel?$('.tab[data-v="'+view+'"]',tabsEl):nearTab(e.clientX-d.r.left);
-  if(navigator.vibrate)try{navigator.vibrate(8)}catch(err){}show(b.dataset.v)}
+  show(b.dataset.v)}
 tabsEl.addEventListener('pointerup',e=>endDrag(e,false));tabsEl.addEventListener('pointercancel',e=>endDrag(e,true));
-tabsEl.addEventListener('click',e=>{if(eatClick){e.stopPropagation();e.preventDefault()}},true);
+/* the haptic overlay (.hpt) must keep its default action so the hidden switch still flips and iOS ticks: only stop it from reaching the tab */
+tabsEl.addEventListener('click',e=>{if(!eatClick)return;const h=e.target.closest('.hpt');if(h){if(e.target===h)e.stopPropagation();return}e.stopPropagation();e.preventDefault()},true);
 addEventListener('resize',()=>placeLens($('.tab.on',tabsEl)));
 $('#fab').innerHTML=ui('plus');$('#fab').onclick=()=>view==='task'?openTask(null):view==='cal'?openTask(null,selC):openNote(null);
 $('#srchIc').innerHTML=ui('search');
-function show(v){if(!VIEWS[v])v='habit';view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
+function show(v){if(!VIEWS[v])v='habit';if(view!==v&&tabsEl.classList.contains('ready'))hap();view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
   $$('.tab').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   placeLens($('.tab.on',tabsEl));if(!tabsEl.classList.contains('ready'))requestAnimationFrame(()=>tabsEl.classList.add('ready'));
   $('#pageT').textContent=VIEWS[v];$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='note'?'Thêm ghi chú':'Thêm công việc');
@@ -1366,6 +1402,46 @@ function coachEnd(done){if(!KM)return;const k=KM;KM=null;if(done){kmSeen[k.v]=1;
   k.bg.forEach(e=>e.inert=false);k.root.classList.add('out');setTimeout(()=>k.root.remove(),RM?0:420);
   if(!done)kmWant=k.v}
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.row,.day.can,label[role=button]')){e.preventDefault();e.target.click()}});
+
+/* ================= PULL TO REFRESH: kéo xuống ở đầu trang để làm mới tab đang mở =================
+   Thói quen / Công việc / Ghi chú: đẩy rồi kéo dữ liệu đồng bộ. Lịch: tải lại các link iCal (và danh sách lịch đồng bộ).
+   Chỉ bắt đầu khi trang đang ở trên cùng, không có sheet, hướng dẫn hay màn giới thiệu đang mở; khoá theo hướng dọc
+   nên không đụng vuốt ngang chuyển tuần/tháng. Giảm chuyển động: nội dung đứng yên, chỉ vòng chỉ báo hiện dần. */
+{const ptr=$('#ptr'),arc=$('.ar',ptr),TH=56,HOLD=52,MAXP=130,LEN=2*Math.PI*11;let g=null,busyR=false;
+  const damp=dy=>MAXP*(1-Math.exp(-dy/200));
+  const curView=()=>$('#v-'+view);
+  const blocked=t=>sheetOpen()||KM||$('#ob')||$('.lb')||busyR||!t.closest||t.closest('#tabs,#sheet,.km,input,textarea,select,[contenteditable],[data-noptr]');
+  const scrolledUp=t=>{for(let el=t;el&&el!==document.body;el=el.parentElement)if(el.scrollTop>0&&el.scrollHeight>el.clientHeight)return true;return false};
+  function paint(p,fill){const top=$('.top').getBoundingClientRect().bottom;ptr.style.top=top+'px';
+    const k=Math.min(1,p/TH);arc.style.strokeDashoffset=String(LEN*(1-(fill??k)*.82));
+    ptr.style.opacity=String(Math.min(1,p/24));ptr.classList.toggle('go',p>=TH);
+    if(RM){ptr.style.transform='translate(-50%,10px)';return}
+    ptr.style.transform=`translate(-50%,${p-40}px) rotate(${k*270}deg)`;curView().style.transform=p?`translateY(${p}px)`:''}
+  function reset(){ptr.classList.add('back');curView().classList.add('back');paint(0,0);ptr.classList.remove('run','go');
+    setTimeout(()=>{ptr.classList.remove('back');for(const v of $$('.view')){v.classList.remove('back');v.style.transform=''}},360)}
+  document.addEventListener('touchstart',e=>{g=null;if(e.touches.length>1)return;const t=e.target;
+    if((document.scrollingElement||document.documentElement).scrollTop>0||blocked(t)||scrolledUp(t))return;
+    g={x:e.touches[0].clientX,y:e.touches[0].clientY,on:false,p:0,armed:false}},{passive:true});
+  document.addEventListener('touchmove',e=>{if(!g)return;const x=e.touches[0].clientX,y=e.touches[0].clientY,dx=x-g.x,dy=y-g.y;
+    if(!g.on){if(Math.abs(dy)<8&&Math.abs(dx)<8)return;
+      if(dy<=0||Math.abs(dx)*1.2>dy||(document.scrollingElement||document.documentElement).scrollTop>0||sheetOpen()){g=null;return}
+      g.on=true;g.y=y;ptr.classList.remove('back');curView().classList.remove('back');return}
+    e.preventDefault();g.p=damp(Math.max(0,y-g.y));paint(g.p);
+    const over=g.p>=TH;if(over!==g.armed){g.armed=over;if(over)hap('tick')}},{passive:false});
+  async function run(v){busyR=true;ptr.classList.add('run');paint(HOLD,.82);const t0=Date.now();let msg='',bad=false,info=false;
+    try{if(v==='cal'){if(cloud.key)await cloudPull();
+        const on=S.cals.filter(c=>!c.off);
+        if(!on.length){msg='Chưa kết nối lịch nào';info=true}
+        else{await refreshCals(true);const n=on.filter(c=>CC[c.id]?.err&&(CC[c.id].et||0)>=t0).length;
+          if(n){bad=true;msg=n===on.length?(CC[on[0].id].err||'Không tải được lịch'):`Không tải được ${n}/${on.length} lịch`}else msg='Đã tải lại lịch'}}
+      else if(!cloud.key){msg='Chưa bật đồng bộ: dữ liệu chỉ lưu trên máy này';info=true}
+      else{await cloudPush();await cloudPull();if(cloud.err){bad=true;msg='Không đồng bộ được: '+cloud.err}else msg='Đã cập nhật'}}
+    catch(err){bad=true;msg='Không làm mới được'}
+    const left=650-(Date.now()-t0);if(left>0)await new Promise(r=>setTimeout(r,left));
+    if(!busy&&!tbusy&&!sheetOpen()){if(v==='habit')renderHabits();else if(v==='task')renderTasks();else if(v==='cal')renderCal();else renderNotes()}
+    reset();busyR=false;if(!info)hap(bad?'warn':'ok');toast(msg,bad||info?null:'check')}
+  const end=()=>{if(!g)return;const{on,p}=g;g=null;if(!on)return;if(p>=TH&&!sheetOpen())run(view);else reset()};
+  document.addEventListener('touchend',end);document.addEventListener('touchcancel',()=>{if(g?.on){g=null;reset()}else g=null})}
 
 function tick(){checkRem();if(busy||tbusy||sheetOpen())return;if(pendingRemote)applyRemote(pendingRemote);if(cloud.key&&Date.now()-lastPull>60e3)cloudPull();const t=key(new Date());
   if(t!==TODAY){const wasT=sel===TODAY,wasC=selC===TODAY;TODAY=t;if(wasT)setSel(TODAY);if(wasC)setSelC(TODAY);renderAll()}
