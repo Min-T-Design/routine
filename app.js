@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.10.0';
+const VER='1.11.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -166,8 +166,27 @@ sh.addEventListener('click',e=>{if(e.target!==sh)return;if(shGuard&&shGuard()){c
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOpen())closeSheet()});
 /* keep sheets above the iOS on-screen keyboard: shrink the sheet host to the visual viewport */
 const VV=window.visualViewport;
-function fitVV(){const kb=!!VV&&sheetOpen()&&innerHeight-VV.height>80;sh.style.top=kb?VV.offsetTop+'px':'';sh.style.height=kb?VV.height+'px':'';sh.classList.toggle('kb',kb)}
+function fitVV(){const kb=!!VV&&sheetOpen()&&innerHeight-VV.height>80,was=sh.classList.contains('kb');sh.style.top=kb?VV.offsetTop+'px':'';sh.style.height=kb?VV.height+'px':'';sh.classList.toggle('kb',kb);
+  /* the panel just got shorter: bring the field being typed in back into view */
+  if(kb){const a=document.activeElement;if(a&&sh.contains(a)&&a.matches('input,textarea,[contenteditable]')){if(!was)sh.firstElementChild?.scrollTo?.({top:0});requestAnimationFrame(()=>a.scrollIntoView({block:'nearest'}))}}}
 VV?.addEventListener('resize',fitVV);VV?.addEventListener('scroll',fitVV);
+/* swipe the panel down to dismiss (phones). Starts anywhere on the panel as long as nothing under the finger is scrolled down;
+   a sheet with unsaved edits (shGuard) springs back and nudges instead, like a backdrop tap */
+{const PH=matchMedia('(max-width:619px)');let g=null;
+  const scrolled=(el,pn)=>{for(;el&&el!==sh;el=el.parentElement){if(el.scrollTop>0&&el.scrollHeight>el.clientHeight)return true;if(el===pn)break}return false};
+  sh.addEventListener('touchstart',e=>{g=null;const pn=sh.firstElementChild;if(!PH.matches||!pn||e.touches.length>1||!sheetOpen())return;
+    const t=e.target;if(!pn.contains(t)||t.closest('.gr,input[type=range],.pk,[data-noswipe]')||scrolled(t,pn))return;
+    g={pn,y:e.touches[0].clientY,x:e.touches[0].clientX,dy:0,on:false,t:performance.now(),v:0}},{passive:true});
+  sh.addEventListener('touchmove',e=>{if(!g)return;const y=e.touches[0].clientY,dy=y-g.y,dx=e.touches[0].clientX-g.x;
+    if(!g.on){if(Math.abs(dy)<8&&Math.abs(dx)<8)return;if(dy<=0||Math.abs(dx)>dy){g=null;return}g.on=true;g.y=y;g.pn.classList.remove('snap','nudge');g.pn.classList.add('swipe');return}
+    e.preventDefault();const now=performance.now(),d=Math.max(0,dy);g.v=(d-g.dy)/Math.max(1,now-g.t);g.t=now;g.dy=d;
+    g.pn.style.transform=`translateY(${d}px)`},{passive:false});
+  const end=()=>{if(!g)return;const{pn,on,dy,v}=g;g=null;if(!on)return;pn.classList.remove('swipe');
+    const go=dy>Math.min(140,pn.offsetHeight*.3)||(v>.6&&dy>30);
+    if(go&&!(shGuard&&shGuard())){pn.classList.add('away');pn.style.transform=`translateY(${pn.offsetHeight+40}px)`;document.activeElement?.blur?.();closeSheet();return}
+    pn.classList.add('snap');pn.style.transform='';if(go){setTimeout(()=>{pn.classList.remove('nudge');void pn.offsetWidth;pn.classList.add('nudge')},280)}
+    setTimeout(()=>pn.classList.remove('snap'),300)};
+  sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end)}
 
 /* rings */
 const C2=2*Math.PI*15.75,C1=2*Math.PI*8.4;
@@ -493,6 +512,8 @@ const blankTask=due=>({id:uid(),t:'',d:'',due:due||null,rem:null,subs:[],files:[
 function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex)return;
   let d=ex?JSON.parse(JSON.stringify(ex)):blankTask(due),added=[],removed=[],committed=false;
   openSheet(pn=>{pn.classList.add('tf');
+    /* unsaved input: a swipe-down or backdrop tap nudges instead of discarding (Huỷ / ✕ still close) */
+    shGuard=()=>!committed&&(ex?JSON.stringify(d)!==JSON.stringify(ex):!!(d.t.trim()||(d.d||'').trim()||d.subs.length||d.files.length||$('#fSubIn',pn)?.value.trim()));
     const draw=()=>{pn.innerHTML=`<div class="th"><div class="tw"><textarea id="fT" rows="1" maxlength="200" aria-label="Tiêu đề công việc" enterkeyhint="next"></textarea><div class="ph" id="fTph">Tiêu đề công việc <i>*</i></div></div><button class="xb" id="fX" type="button" aria-label="Đóng">${ui('x')}</button></div>
       <div class="fr"><span class="fi">${ui('lines')}</span><textarea id="fD" rows="1" placeholder="Nội dung mô tả công việc" aria-label="Mô tả công việc"></textarea></div>
       <div class="fr"><span class="fi">${ui('cal')}</span><div class="fc"><div class="chips" id="fDue"></div></div></div>
