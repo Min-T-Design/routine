@@ -216,7 +216,7 @@ function renderHabits(slide){if(sel>TODAY||sel<minDay())setSel(TODAY);
   const info=dayInfo(sel);
   hcard.innerHTML=`<div class="hd"><div><div class="ttl" id="ttl"></div><div class="sub">${fmtLong(sel)} · <span id="cnt"></span></div></div>
   <div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl${isDone(TODAY)?' lit':''}" id="fl" aria-hidden="true">${FLAME}</svg><span class="sv"><b id="sk" class="odo" data-t="${streak()}">${digits(streak())}</b> ngày</span></div><div class="sub">Chuỗi</div></div></div>
-  <div class="wn"><span class="wt" aria-live="polite">${weekLabel(mon)}</span><button type="button" class="wtd" data-w="0"${cur&&sel===TODAY?' hidden':''}>Hôm nay</button>
+  <div class="wn"><span class="wt" aria-live="polite">${weekLabel(mon)}</span><button type="button" class="wtd" data-w="0"${cur&&sel===TODAY?' hidden':''}><span>Hôm nay</span></button>
   <button type="button" class="wb" data-w="-1" aria-label="Tuần trước"${first?' disabled':''}>${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="Tuần sau"${cur?' disabled':''}>${ui('chevR')}</button></div>
   <div class="wk" id="wk"></div><div class="sec" id="todo"></div><div class="mid" id="mid"></div>
   <div class="lab" id="dlab"><span>Đã xong (<span id="dc"></span>)</span></div><div class="sec" id="done"></div>`;
