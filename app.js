@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.14.0';
+const VER='1.14.1';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -750,7 +750,7 @@ function openIntro(){if($('#ob'))return;
    {hero:`<div class="obhb"><div class="obbl"><i class="obb b1"></i><i class="obb b2"></i><i class="obb b3"></i><i class="obb b4"></i></div>
      <div class="obhk" aria-hidden="true"><div class="obk k1"><i></i><i></i><i></i></div><div class="obk k2"><i></i><i></i></div><div class="obk k3"><i></i><i></i><i></i></div></div></div>
      <div class="obhf"><h2><i>Xây dựng</i> thói quen<br>hợp với bạn</h2><p>Nhịp sống tốt bắt đầu từ những thói quen nhỏ mỗi ngày.</p>
-       <div class="obtr"><div class="ch" aria-hidden="true">${ui('chevR')}${ui('chevR')}${ui('chevR')}</div><div class="ok" aria-hidden="true">${ui('check')}</div><button class="go" type="button">Khám phá</button></div><div class="obsw">Vuốt để tiếp tục</div></div>`,
+       <div class="obtr"><button class="go" type="button">Khám phá</button><div class="ch" aria-hidden="true">${ui('chevR')}${ui('chevR')}${ui('chevR')}</div><div class="ok" aria-hidden="true">${ui('check')}</div></div><div class="obsw">Vuốt để tiếp tục</div></div>`,
     h:'Chào mừng đến Daily Routine'},
    {v:`<div class="obc" id="obH">${hrow('drop','Uống 2 lít nước','8 ly')}${hrow('book','Đọc sách 20 phút','Lúc nào cũng được')}${hrow('steps','Đi bộ 8.000 bước','Theo đồng hồ')}</div>`,
     h:'Theo dõi thói quen',p:'Chạm để đánh dấu mỗi thói quen đã xong. Tự tạo danh sách riêng, đổi biểu tượng và kéo để sắp xếp.'},
@@ -786,9 +786,9 @@ function openIntro(){if($('#ob'))return;
   const to=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:RM?'auto':'smooth'});
   let st=0;tr.addEventListener('scroll',()=>{cancelAnimationFrame(st);st=requestAnimationFrame(()=>{ob.style.setProperty('--p',Math.min(1,tr.scrollLeft/tr.clientWidth).toFixed(3));go(Math.round(tr.scrollLeft/tr.clientWidth))})},{passive:true});
   /* "Khám phá" doubles as a slide-to-continue knob: drag it across the track (or just tap it) to go to the next page */
-  {const kn=$('.go',ob),trk=$('.obtr',ob);let g=null;const cl=(v,m)=>Math.max(0,Math.min(m,v));
-   const setX=x=>{kn.style.transform=x?`translateX(${x}px)`:'';trk.style.setProperty('--d',g?(x/g.max).toFixed(3):'0')};
-   const fin=()=>{kn.style.transition='transform .45s var(--E)';setX(g.max);g=null;to(1);setTimeout(()=>{kn.style.transition='transform .5s var(--E)';trk.style.setProperty('--d','0');setX(0)},700)};
+  {const kn=$('.go',ob),trk=$('.obtr',ob),chv=$('.ch',trk);let g=null;const cl=(v,m)=>Math.max(0,Math.min(m,v));
+   const setX=x=>{kn.style.transform=x?`translateX(${x}px)`:'';chv.style.opacity=g&&g.max>0?Math.max(0,1-x/g.max*1.6).toFixed(2):''};
+   const fin=()=>{kn.style.transition='transform .45s var(--E)';setX(g.max);g=null;to(1);setTimeout(()=>{kn.style.transition='transform .5s var(--E)';chv.style.opacity='';setX(0)},700)};
    kn.addEventListener('pointerdown',e=>{if(e.button)return;g={id:e.pointerId,x0:e.clientX,max:trk.clientWidth-kn.offsetWidth-14,dx:0};kn.style.transition='none';try{kn.setPointerCapture(e.pointerId)}catch(err){}});
    kn.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;g.dx=cl(e.clientX-g.x0,g.max);setX(g.dx)});
    kn.addEventListener('pointerup',e=>{if(!g||e.pointerId!==g.id)return;if(g.dx<8||g.dx>g.max*.6)fin();else{kn.style.transition='transform .4s var(--E)';const m=g.max;g=null;setX(0)}});
