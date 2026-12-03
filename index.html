@@ -180,9 +180,15 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 /* sheets */
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.32);display:flex;align-items:flex-end;justify-content:center;z-index:60;opacity:0;pointer-events:none;transition:opacity .22s}
 .sheet.open{opacity:1;pointer-events:auto}
-.pn{background:var(--card);width:min(100%,560px);max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:26px 26px 0 0;padding:22px 22px calc(env(safe-area-inset-bottom) + 18px);box-shadow:0 20px 60px rgba(0,0,0,.2);transform:translateY(40px);transition:transform .3s var(--E)}
+.pn{position:relative;background:var(--card);width:min(100%,560px);max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:26px 26px 0 0;padding:22px 22px calc(env(safe-area-inset-bottom) + 18px);box-shadow:0 20px 60px rgba(0,0,0,.2);transform:translateY(40px);transition:transform .3s var(--E)}
 .sheet.open .pn{transform:none}
-@media(min-width:620px){.sheet{align-items:center;padding:20px}.pn{border-radius:26px;padding-bottom:20px}}
+.sheet.kb .pn{max-height:100%}
+/* grab handle + swipe-down-to-dismiss (phones only) */
+.pn::before{content:'';position:absolute;top:6px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--faint);z-index:3;pointer-events:none}
+.pn.swipe{transition:none}
+.pn.snap{transition:transform .28s var(--E)}
+.pn.away{transition:transform .24s cubic-bezier(.4,0,1,1)}
+@media(min-width:620px){.sheet{align-items:center;padding:20px}.pn{border-radius:26px;padding-bottom:20px}.pn::before{display:none}}
 .pn h2{margin:0 0 4px;font-size:19px;font-weight:650}
 .pn p.m{margin:0 0 14px;font-size:13px;color:var(--mute)}
 .pn p.cr{margin:18px 0 0;text-align:center;font-size:12px;line-height:1.6}.pn p.cr a{color:var(--gtext);text-decoration:none;font-weight:600}.pn p.cr a:active{opacity:.6}
