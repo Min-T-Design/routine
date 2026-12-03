@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.13.0';
+const VER='1.14.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -747,10 +747,10 @@ function openIntro(){if($('#ob'))return;
   const ln=n=>Array.from({length:n},()=>'<div class="obln"><i></i><b></b></div>').join('');
   const d0=fromKey(TODAY),wk=Array.from({length:7},(_,k)=>addDays(d0,k-6));
   const P5=[
-   {hero:`<div class="obhb"></div><svg class="obhr" viewBox="0 0 120 120" aria-hidden="true"><circle class="t" cx="60" cy="60" r="50"/><circle class="a" cx="60" cy="60" r="50"/><path d="M40 62l14 14 27-30"/></svg>
-     <div class="obhc c1"><i>${ui('check')}</i>Uống 2 lít nước</div><div class="obhc c2"><i>${ui('check')}</i>Đọc sách 20 phút</div><div class="obhc c3"><i><svg viewBox="0 0 24 24" class="u" aria-hidden="true"><path d="${FP}" fill="currentColor" stroke="none"/></svg></i>Chuỗi 6 ngày</div>
-     <div class="obhf"><h2>Xây thói quen tốt,<br><i>giữ nhịp</i> mỗi ngày</h2><p>Thói quen, việc cần làm, lịch và ghi chú gọn gàng trong một nơi.</p>
-       <div class="obtr"><button class="go" type="button">Khám phá</button><div class="ch" aria-hidden="true">${ui('chevR')}${ui('chevR')}${ui('chevR')}</div><div class="ok" aria-hidden="true">${ui('check')}</div></div><div class="obsw">Vuốt để tiếp tục</div></div>`,
+   {hero:`<div class="obhb"><div class="obbl"><i class="obb b1"></i><i class="obb b2"></i><i class="obb b3"></i><i class="obb b4"></i></div>
+     <div class="obhk" aria-hidden="true"><div class="obk k1"><i></i><i></i><i></i></div><div class="obk k2"><i></i><i></i></div><div class="obk k3"><i></i><i></i><i></i></div></div></div>
+     <div class="obhf"><h2><i>Xây dựng</i> thói quen<br>hợp với bạn</h2><p>Nhịp sống tốt bắt đầu từ những thói quen nhỏ mỗi ngày.</p>
+       <div class="obtr"><div class="ch" aria-hidden="true">${ui('chevR')}${ui('chevR')}${ui('chevR')}</div><div class="ok" aria-hidden="true">${ui('check')}</div><button class="go" type="button">Khám phá</button></div><div class="obsw">Vuốt để tiếp tục</div></div>`,
     h:'Chào mừng đến Daily Routine'},
    {v:`<div class="obc" id="obH">${hrow('drop','Uống 2 lít nước','8 ly')}${hrow('book','Đọc sách 20 phút','Lúc nào cũng được')}${hrow('steps','Đi bộ 8.000 bước','Theo đồng hồ')}</div>`,
     h:'Theo dõi thói quen',p:'Chạm để đánh dấu mỗi thói quen đã xong. Tự tạo danh sách riêng, đổi biểu tượng và kéo để sắp xếp.'},
@@ -785,7 +785,15 @@ function openIntro(){if($('#ob'))return;
     ob.classList.toggle('h',i===0);const last=i===N-1;nx.textContent=last?'Bắt đầu':'Tiếp tục';sk.classList.toggle('hide',last);play[i]()}
   const to=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:RM?'auto':'smooth'});
   let st=0;tr.addEventListener('scroll',()=>{cancelAnimationFrame(st);st=requestAnimationFrame(()=>{ob.style.setProperty('--p',Math.min(1,tr.scrollLeft/tr.clientWidth).toFixed(3));go(Math.round(tr.scrollLeft/tr.clientWidth))})},{passive:true});
-  $('.go',ob).onclick=()=>to(1);
+  /* "Khám phá" doubles as a slide-to-continue knob: drag it across the track (or just tap it) to go to the next page */
+  {const kn=$('.go',ob),trk=$('.obtr',ob);let g=null;const cl=(v,m)=>Math.max(0,Math.min(m,v));
+   const setX=x=>{kn.style.transform=x?`translateX(${x}px)`:'';trk.style.setProperty('--d',g?(x/g.max).toFixed(3):'0')};
+   const fin=()=>{kn.style.transition='transform .45s var(--E)';setX(g.max);g=null;to(1);setTimeout(()=>{kn.style.transition='transform .5s var(--E)';trk.style.setProperty('--d','0');setX(0)},700)};
+   kn.addEventListener('pointerdown',e=>{if(e.button)return;g={id:e.pointerId,x0:e.clientX,max:trk.clientWidth-kn.offsetWidth-14,dx:0};kn.style.transition='none';try{kn.setPointerCapture(e.pointerId)}catch(err){}});
+   kn.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;g.dx=cl(e.clientX-g.x0,g.max);setX(g.dx)});
+   kn.addEventListener('pointerup',e=>{if(!g||e.pointerId!==g.id)return;if(g.dx<8||g.dx>g.max*.6)fin();else{kn.style.transition='transform .4s var(--E)';const m=g.max;g=null;setX(0)}});
+   kn.addEventListener('pointercancel',()=>{if(!g)return;kn.style.transition='transform .4s var(--E)';g=null;setX(0)});
+   kn.addEventListener('click',e=>{if(e.detail===0){g={max:trk.clientWidth-kn.offsetWidth-14};fin()}})}
   const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
     removeEventListener('keydown',kd);setTimeout(()=>ob.remove(),RM?0:450)};
   const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);
