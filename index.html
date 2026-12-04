@@ -169,6 +169,11 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .apv .pa .done{display:inline-flex;align-items:center;gap:5px;color:var(--gtext);font-weight:600}.apv .pa .done svg.u{width:16px;height:16px;stroke-width:2.4}
 .apv.st-no{opacity:.6}
 .aall{align-self:flex-end;min-height:40px;font-size:15px}
+.aph{align-self:flex-start;font-size:12.5px;font-weight:600;color:var(--mute);letter-spacing:.01em;margin:2px 0 -2px 4px}
+.aqr{align-self:flex-start;display:flex;flex-wrap:wrap;gap:8px;max-width:100%}
+.aqr .chip{font-size:15px;padding:9px 14px;border-radius:999px;background:var(--gsoft);color:var(--gtext);font-weight:600;border:1px solid color-mix(in srgb,var(--gtext) 22%,transparent);transition:transform .15s var(--E)}
+.aqr .chip:active{transform:scale(.96)}
+.aph.nw,.aqr.nw{animation:amin .4s var(--E) both;animation-delay:var(--d,0ms)}
 /* ô nhập: một khung bo tròn chứa chữ + micro, nút gửi neon bên phải */
 .aic{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:8px 10px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--line);flex:none;background:var(--card)}
 .sheet.kb .aic{padding-bottom:8px}
@@ -917,7 +922,7 @@ p.m.bad{color:var(--red);margin:12px 0 0}
 @media(prefers-reduced-transparency:reduce){.km-b{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}.km-a{fill:var(--card)}}
 @media(prefers-reduced-motion:reduce){.km,.km-h,.km-b,.km-d i{transition:none!important}.km-h::after,.km-b.nudge{animation:none}}
 
-@media(prefers-reduced-motion:reduce){.aig,.am,.apv,.nw,.nw>*,.nw .chip,.nw .aiwi,.aall,.avs,.aimic.on,.aisend.vok svg.u{animation:none!important}.aty i{animation:atyo 1.6s ease-in-out infinite}*{transition:none!important}.fl.lit .fc,.fl.lit .fo,.rf.spin svg{animation:none}.tab,.tabs .lens{scale:none!important}}
+@media(prefers-reduced-motion:reduce){.aig,.am,.apv,.nw,.nw>*,.nw .chip,.nw .aiwi,.aall,.aph,.aqr,.avs,.aimic.on,.aisend.vok svg.u{animation:none!important}.aty i{animation:atyo 1.6s ease-in-out infinite}*{transition:none!important}.fl.lit .fc,.fl.lit .fo,.rf.spin svg{animation:none}.tab,.tabs .lens{scale:none!important}}
 
 /* pull to refresh: a small card-colored disc slides out from under the header, its neon arc fills as you pull, spins while loading */
 /* the disc lives in a clip box hanging right under the sticky header, so it can only ever appear in that one spot */
