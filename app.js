@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.17.1';
+const VER='1.18.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -82,6 +82,7 @@ const SEED=()=>({v:2,habits:[{id:'h1',t:'Uống 2 lít nước',s:'8 ly',i:'drop
 let S=null;try{S=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
 function normalize(){if(!S||S.v!==2)S=SEED();for(const k of['habits','tasks','notes','cals'])if(!Array.isArray(S[k]))S[k]=[];if(!S.log||typeof S.log!=='object')S.log={};
   if(!S.calN||typeof S.calN!=='object')S.calN={on:false,lead:15};
+  if(typeof S.name!=='string')S.name='';
   for(const t of S.tasks){t.subs=Array.isArray(t.subs)?t.subs:[];t.files=Array.isArray(t.files)?t.files:[];t.d=t.d||'';t.t=t.t||''}}
 normalize();
 function save(){S.u=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Không lưu được: bộ nhớ đầy')}cloudSchedule()}
@@ -233,6 +234,51 @@ const ringSvg=()=>`<svg viewBox="0 0 38 38" aria-hidden="true"><circle class="bg
 function setRing(r,done,total){if(!r)return;const p=total?Math.min(1,done/total):0;$('.ar',r).style.strokeDashoffset=(C2*(1-p)).toFixed(2);r.classList.toggle('complete',total>0&&done>=total)}
 const miniRing=t=>{const n=t.subs.length,d=t.subs.filter(s=>s.done).length;return`<svg viewBox="0 0 22 22" class="mr" aria-hidden="true"><circle class="tr" cx="11" cy="11" r="8.4"/><circle class="ar" cx="11" cy="11" r="8.4" stroke-dasharray="${C1.toFixed(2)}" stroke-dashoffset="${(C1*(1-(n?d/n:0))).toFixed(2)}"/></svg>`};
 
+/* ================= CÂU ĐỘNG LỰC + ICON BAY =================
+   Dòng "{Tên}, {câu}" trên thẻ Thói quen. Mỗi lần vào tab (mở app, quay lại app, chuyển từ tab khác) đổi một câu ngẫu nhiên,
+   chữ trượt dọc từ dưới lên. Xong hết thói quen của một ngày: icon cảm xúc bay từ dưới lên (kiểu Locket) và đổi câu khác.
+   Tên lưu ở S.name (đồng bộ cùng dữ liệu), sửa trong Cài đặt → Tên của bạn. */
+const MOT=['là nhất','mãi đỉnh','tuyệt vời','xuất sắc','quá chất','đỉnh nóc','kịch trần','bá đạo','vô địch','siêu sao',
+  'chiến thôi','cố lên','bứt phá','tỏa sáng','rực rỡ','đáng nể','ngầu quá','phong độ','bền bỉ','giỏi lắm'];
+const MOTK='moingay-mot';
+let motI=-1;try{motI=+localStorage.getItem(MOTK);if(!(motI>=0&&motI<MOT.length))motI=-1}catch(e){}
+const motEl=$('#mot'),motW=$('#motW');
+function motName(){const n=(S.name||'').trim();$('#motN').textContent=n||'Bạn';motEl.classList.toggle('noname',!n);
+  $('#motN').title=n?'':'Chạm để đặt tên của bạn'}
+function motPick(){let i;do i=Math.floor(Math.random()*MOT.length);while(i===motI&&MOT.length>1);motI=i;try{localStorage.setItem(MOTK,String(i))}catch(e){}return MOT[i]}
+/* đổi câu: chip highlight co giãn theo chữ mới, chữ cũ trượt lên biến mất, chữ mới trượt từ dưới lên */
+function motSet(anim){const txt=motPick(),old=motW.querySelector('b:not(.out)');
+  if(!old||!anim||RM){motW.innerHTML='';motW.appendChild(mk('b','',null)).textContent=txt;motW.style.width='';return}
+  motW.querySelectorAll('b.out').forEach(b=>b.remove());
+  const w0=motW.getBoundingClientRect().width,nb=mk('b','nx');nb.textContent=txt;motW.appendChild(nb);
+  const pad=parseFloat(getComputedStyle(motW).paddingLeft)*2,w1=nb.getBoundingClientRect().width+pad;
+  old.classList.add('out');old.style.position='absolute';old.style.left=pad/2+'px';old.style.top='0';
+  const D=760,ez='cubic-bezier(.3,1.25,.45,1)';
+  old.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-100%)',opacity:0}],{duration:D*.6,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'});
+  nb.animate([{transform:'translateY(100%)',opacity:0},{transform:'translateY(0)',opacity:1}],{duration:D,delay:120,easing:ez,fill:'backwards'});
+  const wa=motW.animate([{width:w0+'px'},{width:w1+'px'}],{duration:D,easing:E});
+  wa.finished.then(()=>{if(!nb.isConnected)return;old.remove();nb.classList.remove('nx')}).catch(()=>{})}
+$('#motN').addEventListener('click',()=>{if((S.name||'').trim())return;openSettings();setTimeout(()=>$('#sName')?.focus(),60)});
+motName();motSet(false);
+/* icon cảm xúc bay từ dưới lên: nhiều đợt, lệch ngẫu nhiên, lắc nhẹ, to nhỏ khác nhau */
+const EMO=['👏','🎉','🔥','💪','❤️','🙌','👍','🥳','⭐','✨','💯','🤩','😍','🏆','💚','🫶'];
+let emoT=0;
+function cheer(){setTimeout(()=>motSet(true),RM?0:500);if(RM)return;
+  const now=Date.now();if(now-emoT<1500)return;emoT=now;
+  const L=mk('div','emo');L.setAttribute('aria-hidden','true');document.body.appendChild(L);
+  const W=innerWidth,H=innerHeight,N=Math.round(Math.min(30,Math.max(20,W/15))),ps=[];
+  for(let k=0;k<N;k++){const e=mk('i'),z=30+Math.random()*30,x=Math.random()*(W-z*.6)-z*.2,dur=2600+Math.random()*1500,dl=Math.random()*1700,
+      sway=(Math.random()<.5?-1:1)*(14+Math.random()*30),rot=(Math.random()-.5)*40,rise=H*(.75+Math.random()*.4)+80;
+    e.textContent=EMO[Math.floor(Math.random()*EMO.length)];e.style.fontSize=z+'px';e.style.left=x+'px';L.appendChild(e);
+    ps.push(e.animate([
+      {transform:`translate(0,0) scale(.4) rotate(${-rot/2}deg)`,opacity:0},
+      {transform:`translate(${sway*.4}px,${-rise*.18}px) scale(1.08) rotate(${rot*.3}deg)`,opacity:1,offset:.14},
+      {transform:`translate(${-sway*.5}px,${-rise*.5}px) scale(1) rotate(${-rot*.4}deg)`,opacity:1,offset:.5},
+      {transform:`translate(${sway}px,${-rise*.82}px) scale(.96) rotate(${rot}deg)`,opacity:.9,offset:.8},
+      {transform:`translate(${sway*.6}px,${-rise}px) scale(.9) rotate(${rot*1.2}deg)`,opacity:0}],
+      {duration:dur,delay:dl,easing:'cubic-bezier(.25,.6,.35,1)',fill:'both'}).finished)}
+  Promise.all(ps).finally(()=>L.remove())}
+
 /* ================= HABITS ================= */
 const hcard=$('#hcard');
 let sel=TODAY,busy=false;
@@ -322,7 +368,7 @@ async function hCheck(id){busy=true;const w=$(`#todo .rw[data-id="${id}"]`),row=
   if($('#dlab').dataset.v==='0')setT($('#dc'),String(i1.done.length));
   const nw=rowEl(h,true);insertSorted($('#done'),nw);expand(nw);hSections(true);
   swap($('#cnt'),`${i1.done.length}/${i1.total} hoàn thành`);swap($('#dc'),String(i1.done.length));
-  if(i1.done.length>=i1.total){await wait(220);paintDay(dayEl);pop(dayEl,1.14)}
+  if(i1.done.length>=i1.total){await wait(220);paintDay(dayEl);pop(dayEl,1.14);cheer()}
   updateHead();await wait(120);busy=false;hNext()}
 async function hUncheck(id){busy=true;const w=$(`#done .rw[data-id="${id}"]`),row=w.firstChild,h=hab(id);
   const k=sel,dayEl=$(`.day[data-key="${k}"]`),i0=dayInfo(k),n=Math.max(i0.total,1),was=i0.total>0&&i0.done.length>=i0.total;
@@ -745,6 +791,7 @@ function drawCloud(box,pn){
 
 function openSettings(){openSheet(pn=>{
   pn.innerHTML=`<h2>Cài đặt</h2><p class="m">${cloud.key?'Dữ liệu lưu trên máy và được đồng bộ lên máy chủ riêng của bạn.':'Dữ liệu chỉ lưu trên máy này. Hãy bật đồng bộ hoặc sao lưu định kỳ.'}</p>
+  <div class="sh2">Cá nhân</div><label class="fl2 nmf">Tên của bạn<input id="sName" maxlength="24" placeholder="Hiện trên lời động viên ở tab Thói quen" autocomplete="given-name" enterkeyhint="done"></label>
   <div class="sh2">Thông báo &amp; đồng bộ</div><div class="sl" id="cloudBox"></div>
   <div class="sh2">Lịch</div><div class="sl"><button class="si" id="sCal" type="button">${ui('cal')}<div>Lịch đã kết nối<small>${S.cals.length?S.cals.map(c=>c.n).join(', '):'Xem lịch Google, iPhone/Mac ngay trong app'}</small></div></button>
     <button class="si" id="sCalN" type="button">${ui('bell')}<div>Nhắc sự kiện sắp đến<small>${S.calN.on?'Trước '+leadTxt(S.calN.lead):'Đang tắt'}</small></div></button></div>
@@ -762,6 +809,7 @@ function openSettings(){openSheet(pn=>{
     <button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button>
   </div><p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
   drawCloud($('#cloudBox',pn),pn);
+  {const ni=$('#sName',pn);ni.value=S.name||'';ni.oninput=()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();motName();save()};ni.onkeydown=e=>{if(e.key==='Enter')ni.blur()};ni.onblur=()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}}}
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
   $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=()=>{coachReplay();closeSheet(true)};$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
@@ -1287,13 +1335,14 @@ tabsEl.addEventListener('click',e=>{if(!eatClick)return;const h=e.target.closest
 addEventListener('resize',()=>placeLens($('.tab.on',tabsEl)));
 $('#fab').innerHTML=ui('plus');$('#fab').onclick=()=>view==='task'?openTask(null):view==='cal'?openTask(null,selC):openNote(null);
 $('#srchIc').innerHTML=ui('search');
-function show(v){if(!VIEWS[v])v='habit';if(view!==v&&tabsEl.classList.contains('ready'))hap();view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
+let motSeen=false;
+function show(v){if(!VIEWS[v])v='habit';if(view!==v&&tabsEl.classList.contains('ready'))hap();const motGo=v==='habit'&&(view!=='habit'||!motSeen);view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
   $$('.tab').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   placeLens($('.tab.on',tabsEl));if(!tabsEl.classList.contains('ready'))requestAnimationFrame(()=>tabsEl.classList.add('ready'));
   $('#pageT').textContent=VIEWS[v];$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='note'?'Thêm ghi chú':'Thêm công việc');
-  try{localStorage.setItem('moingay-tab',v)}catch(e){}if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
-  if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0);coachMaybe(v)}
-function renderAll(){renderHabits();renderTasks();renderCal();renderNotes();drawHint()}
+  if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
+  if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0);if(motGo){if(motSeen)motSet(true);motSeen=true}coachMaybe(v)}
+function renderAll(){motName();renderHabits();renderTasks();renderCal();renderNotes();drawHint()}
 
 /* ================= COACH MARKS: hướng dẫn từng bước cho mỗi tab =================
    Mỗi tab có một tour riêng, tự hiện lần đầu mở tab (sau onboarding, khi không có sheet hay bàn phím đang mở).
@@ -1305,6 +1354,7 @@ const shown=el=>{if(!el)return null;const r=el.getBoundingClientRect();return r.
 const firstOf=(...s)=>{for(const x of s){const e=shown($(x));if(e)return e}return null};
 const TOURS={
  habit:[
+  {el:()=>$('#mot'),t:'Lời động viên',p:'Mỗi lần mở tab sẽ có một câu mới. Làm xong hết thói quen trong ngày để thấy pháo tay. Đặt tên của bạn trong Cài đặt.'},
   {el:()=>$('#hcard .hd > div'),t:'Tiến độ trong ngày',p:'Ngày đang xem và số thói quen bạn đã hoàn thành.'},
   {el:()=>$('#hcard .st'),t:'Chuỗi ngày',p:'Làm xong hết thói quen trong ngày để thắp lửa. Càng nhiều ngày liền nhau, chuỗi càng dài.'},
   {el:()=>$('#hcard .wn'),t:'Chuyển tuần',p:'Dùng ‹ › để xem lại các tuần trước. Nút “Hôm nay” đưa bạn về ngày hiện tại.'},
@@ -1468,13 +1518,15 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 function tick(){checkRem();if(busy||tbusy||sheetOpen())return;if(pendingRemote)applyRemote(pendingRemote);if(cloud.key&&Date.now()-lastPull>60e3)cloudPull();const t=key(new Date());
   if(t!==TODAY){const wasT=sel===TODAY,wasC=selC===TODAY;TODAY=t;if(wasT)setSel(TODAY);if(wasC)setSelC(TODAY);renderAll()}
   else if(view==='cal'&&selC===TODAY)renderCal()}
-setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();evLocal();remSync(30*60e3);if(view==='cal'||S.calN.on)refreshCals()}});
+let hidAt=0;
+setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}if(!document.hidden){const away=hidAt?Date.now()-hidAt:0;if(away>6e5&&view!=='habit'&&!sheetOpen()&&!KM)show('habit');else if(view==='habit'&&away>3e3&&!sheetOpen())setTimeout(()=>motSet(true),250);if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();evLocal();remSync(30*60e3);if(view==='cal'||S.calN.on)refreshCals()}});
 document.addEventListener('focusout',()=>setTimeout(coachKick,60));
 addEventListener('online',()=>{if(cloud.key){cloudPush();cloudPull()}});
 addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S=JSON.parse(e.newValue);normalize();renderAll()}catch(err){}}});
 
 renderAll();
-let start='habit';try{start=location.hash.slice(1)||localStorage.getItem('moingay-tab')||'habit'}catch(e){}
+/* mở app luôn vào tab Thói quen; chỉ link có #tab (vd. bấm thông báo) mới mở thẳng tab đó */
+let start='habit';try{start=location.hash.slice(1)||'habit';localStorage.removeItem('moingay-tab')}catch(e){}
 show(start);if(!introSeen())openIntro();checkRem();if(cloud.key)cloudPull();evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
 
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
