@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.16.4';
+const VER='1.17.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -796,11 +796,11 @@ function openIntro(){if($('#ob'))return;
     h:'Chào mừng đến Daily Routine'},
    {v:`<div class="obc" id="obH">${hrow('drop','Uống 2 lít nước','8 ly')}${hrow('book','Đọc sách 20 phút','Lúc nào cũng được')}${hrow('steps','Đi bộ 8.000 bước','Theo đồng hồ')}</div>`,
     h:'Theo dõi thói quen',p:'Chạm để đánh dấu mỗi thói quen đã xong. Tự tạo danh sách riêng, đổi biểu tượng và kéo để sắp xếp.'},
-   {v:`<div class="obc"><div class="obsk"><span class="ttl">Tuần này</span><span class="n"><svg viewBox="0 0 24 24" class="fl" id="obFl" aria-hidden="true">${FLAME}</svg><b id="obN">5</b> ngày</span></div>
+   {v:`<div class="obc"><div class="obsk"><span class="ttl">Tuần này</span><div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl" id="obFl" aria-hidden="true">${FLAME}</svg><span class="sv"><b id="obN" class="odo" data-t="5">${digits(5)}</b> ngày</span></div></div></div>
      <div class="obwk">${wk.map((d,k)=>`<div><span>${WD[d.getDay()]}</span><i class="${k===6?'td':''}">${CHK}</i></div>`).join('')}</div></div>`,
     h:'Giữ chuỗi ngày',p:'Hoàn thành đủ thói quen trong ngày để thắp lửa. Càng nhiều ngày liên tiếp, chuỗi càng dài.'},
    {v:`<div class="obc"><div class="obch"><span class="ttl">Hôm nay</span><small>${fmtLong(TODAY)}</small></div>
-     ${ev('09:00','10:00','#0a84ff','Họp nhóm','Lịch công ty')}${ev('12:30','13:30','#ff9f0a','Ăn trưa với Linh','iCloud')}${ev('18:00','19:00','#34c759','Tập gym','Google')}
+     ${ev('09:00','10:00','#0a84ff','Họp nhóm','Lịch công ty')}${ev('12:30','13:30','#ff9f0a','Cho Nhunhu ăn','iCloud')}${ev('18:00','19:00','#34c759','Tập gym','Google')}
      <div class="obrm">${ui('bell')}Nhắc trước 15 phút</div></div>`,
     h:'Xem lịch ngay trong app',p:'Kết nối lịch Google, iPhone hay Outlook để thấy sự kiện cạnh công việc, kèm nhắc trước khi bắt đầu.'},
    {v:`<div class="obsy"><div class="obph" id="obA">${ln(5)}</div><div class="obw"><i></i><i></i></div><div class="obhub">${ui('sync')}</div><div class="obtb" id="obB">${ln(4)}</div></div>`,
@@ -816,9 +816,12 @@ function openIntro(){if($('#ob'))return;
   const play=[
    ()=>{},
    ()=>{const r=$$('#obH .row',ob);r.forEach(x=>x.classList.remove('on'));r.forEach((x,k)=>later(()=>x.classList.add('on'),700+k*650))},
-   ()=>{const ds=$$('.obwk i',ob),fl=$('#obFl',ob),n=$('#obN',ob);fl.classList.remove('lit');n.textContent='5';ds.forEach((x,k)=>x.classList.toggle('on',k<6));
+   /* chuỗi ngày: dùng đúng hiệu ứng của tab Thói quen (ignite + số lăn odometer + chớp cam như updateHead) */
+   ()=>{const ds=$$('.obwk i',ob),fl=$('#obFl',ob),n=$('#obN',ob);fl.classList.remove('lit');n.getAnimations({subtree:true}).forEach(a=>a.cancel());n.dataset.t='5';n.innerHTML=digits(5);ds.forEach((x,k)=>x.classList.toggle('on',k<6));
      later(()=>{ds[6].classList.add('on','pop');later(()=>ds[6].classList.remove('pop'),450)},900);
-     later(()=>{fl.classList.add('lit');n.classList.add('up');later(()=>{n.textContent='6';n.classList.remove('up')},260)},1300)},
+     later(()=>{fl.classList.add('lit');ignite(fl);
+       later(()=>{roll(n,6);if(RM)return;const c=getComputedStyle(n).color;
+         n.animate([{color:c},{color:'#ff7a22',offset:.25},{color:'#ff7a22',offset:.65},{color:c}],{duration:2000,easing:'ease-in-out'})},450)},1300)},
    ()=>{},
    ()=>{const a=$$('#obA .obln',ob),b=$$('#obB .obln',ob);[...a,...b].forEach(x=>x.classList.remove('on'));
      for(let k=0;k<3;k++){later(()=>a[k].classList.add('on'),900+k*1600);later(()=>b[k].classList.add('on'),2200+k*1600)}}];
