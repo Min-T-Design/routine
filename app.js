@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.27.0';
+const VER='1.28.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1010,15 +1010,15 @@ const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='M
 const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 async function backup(){const files={};
   for(const t of S.tasks)for(const f of t.files){try{const b=await fget(f.id);if(b)files[f.id]=await toDataURL(b)}catch(e){}}
-  const blob=new Blob([JSON.stringify({...S,files})],{type:'application/json'}),name=`moi-ngay-${TODAY}.json`,file=new File([blob],name,{type:'application/json'});
+  const{aik,...SB}=S,blob=new Blob([JSON.stringify({...SB,files})],{type:'application/json'}),name=`moi-ngay-${TODAY}.json`,file=new File([blob],name,{type:'application/json'});
   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
   const a=mk('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();toast('Đã tạo file sao lưu','down')}
 function describe(o){if(o&&o.v===2)return`${(o.habits||[]).length} thói quen, ${(o.tasks||[]).length} công việc, ${(o.notes||[]).length} ghi chú`;
   if(o&&o.v===1)return`${(o.habits||[]).length} thói quen và lịch sử đánh dấu (bản cũ trên Claude)`;return null}
 async function restore(o){if(o.v===1){S.habits=o.habits.filter(h=>h&&h.id&&h.t);S.log=o.log||{};}
-  else{await fclear().catch(()=>{});const files=o.files||{};delete o.files;
+  else{await fclear().catch(()=>{});const files=o.files||{},aik=S.aik;delete o.files;delete o.aik;
     for(const[id,url]of Object.entries(files)){try{await fput(id,await (await fetch(url)).blob())}catch(e){}}
-    S=o;normalize()}
+    S=o;normalize();if(aik)S.aik=aik}
   save();renderAll();toast('Đã khôi phục dữ liệu','check')}
 /* ================= CLOUD: đồng bộ + thông báo ================= */
 const API='https://routine-api.minhtuandesign.workers.dev',CK='moingay-cloud';
@@ -1043,7 +1043,7 @@ async function cloudPull(){if(!cloud.key)return;lastPull=Date.now();
     if(r.data&&r.u>S.u){if(busy||tbusy||sheetOpen())pendingRemote=r;else applyRemote(r)}
     else if(r.u<S.u)cloudSchedule()}
   catch(e){cloud.err=navigator.onLine===false?'Đang ngoại tuyến':String(e.message||e);saveCloud()}}
-function applyRemote(r){S=r.data;normalize();S.u=r.u;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}pendingRemote=null;renderAll();show(view)}
+function applyRemote(r){S=r.data;normalize();S.u=r.u;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}pendingRemote=null;renderAll();show(view);aikPull()}
 const pushSupported=()=>'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window;
 async function enablePush(){
   if(!pushSupported()){toast(isIOS&&!standalone()?'Hãy cài app lên màn hình chính trước':'Trình duyệt này không hỗ trợ thông báo');return false}
@@ -1086,9 +1086,9 @@ function drawSync(box,pn){const on=!!cloud.key;
     <div class="sx" id="cJB" hidden><input class="pin1" id="cJI" placeholder="Dán mã đồng bộ" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Mã đồng bộ"><p class="m" id="cJM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="cJGo" type="button">Kết nối</button></div></div>`);
   const sw=$('#sSync',box);let armed=false,busy=false;
   sw.onclick=async()=>{if(busy)return;
-    if(!on){busy=true;sw.classList.add('on');sw.setAttribute('aria-checked','true');cloud.key=genKey();saveCloud();await cloudPush();toast('Đã bật đồng bộ','check');drawSync(box,pn);return}
+    if(!on){busy=true;sw.classList.add('on');sw.setAttribute('aria-checked','true');cloud.key=genKey();saveCloud();await cloudPush();toast('Đã bật đồng bộ','check');drawSync(box,pn);drawAIGroup($('#gAI',pn));return}
     if(!armed){armed=true;sw.classList.add('arm');$('small',sw).textContent='Bấm lần nữa để ngắt. Hãy chép mã trước nếu muốn kết nối lại.';return}
-    busy=true;sw.classList.remove('on');sw.setAttribute('aria-checked','false');await disablePush();cloud={};saveCloud();toast('Đã ngắt đồng bộ');drawSync(box,pn);drawNotify($('#gNoti',pn),pn)};
+    busy=true;sw.classList.remove('on');sw.setAttribute('aria-checked','false');await disablePush();cloud={};saveCloud();if(S.aik){delete S.aik;aiCfg.ku=0;aiSave(false);save()}toast('Đã ngắt đồng bộ');drawSync(box,pn);drawNotify($('#gNoti',pn),pn);drawAIGroup($('#gAI',pn))};
   if(on){$('#cSync',box).onclick=async()=>{$('small',sw).textContent='Đang đồng bộ…';await cloudPush();await cloudPull();drawSync(box,pn)};
     $('#cKey',box).onclick=async()=>{try{await navigator.clipboard.writeText(cloud.key);toast('Đã chép mã đồng bộ','check')}catch(e){const s=$('#cKey small',box);s.textContent=cloud.key;s.classList.add('key')}};
     return}
@@ -1096,7 +1096,7 @@ function drawSync(box,pn){const on=!!cloud.key;
   let remote=null;$('#cJGo',box).onclick=async()=>{const k=$('#cJI',box).value.trim(),M=$('#cJM',box);if(k.length<32){M.textContent='Mã không đúng (cần ít nhất 32 ký tự).';return}
     if(remote){cloud.key=k;saveCloud();applyRemote(remote);closeSheet(true);toast('Đã lấy dữ liệu đồng bộ','check');return}
     try{const r=await api('/sync','GET',null,k);
-      if(!r.data){cloud.key=k;saveCloud();await cloudPush();drawSync(box,pn);toast('Đã kết nối','check');return}
+      if(!r.data){cloud.key=k;saveCloud();await cloudPush();drawSync(box,pn);drawAIGroup($('#gAI',pn));toast('Đã kết nối','check');return}
       remote=r;M.textContent='Sẽ thay dữ liệu trên máy này bằng: '+describe(r.data)+'.';$('#cJGo',box).textContent='Thay thế dữ liệu'}
     catch(e){M.textContent='Không kết nối được: '+(e.message||e)}}}
 /* nhóm Lịch: lịch đã kết nối, công tắc nhắc sự kiện, chọn thời gian nhắc trước */
@@ -1118,7 +1118,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   <div class="sh2">Thông báo</div><div class="sl" id="gNoti"></div>
   <div class="sh2">Lịch</div><div class="sl" id="gCal"></div>
   <div class="sh2">Trợ lý AI</div><div class="sl" id="gAI"></div>
-  <p class="sn">Key chỉ lưu trên máy này, không đồng bộ và không có trong file sao lưu.</p>
+  <p class="sn">Key không có trong file sao lưu. Đồng bộ key là tuỳ chọn: bản mã hoá nằm trên máy chủ đồng bộ, ai có mã đồng bộ của bạn sẽ mở được.</p>
   <div class="sh2">Đồng bộ</div><div class="sl" id="gSync"></div>
   <div class="sh2">Sao lưu &amp; khôi phục</div>
   <div class="sl">
@@ -1642,8 +1642,8 @@ $('#calBtn').onclick=()=>openCals(!S.cals.length);
 
 /* ================= TRỢ LÝ AI: chat nhanh để tạo thói quen, thêm việc và xin tư vấn =================
    App không có máy chủ AI, nên trình duyệt gọi thẳng Claude API bằng API key của chính người dùng (SDK @anthropic-ai/sdk
-   đóng gói sẵn ở vendor/anthropic.mjs, chỉ tải khi mở trợ lý). Key lưu riêng trong localStorage `moingay-ai`, KHÔNG nằm trong S,
-   nên không đồng bộ lên máy chủ và không có trong file sao lưu.
+   đóng gói sẵn ở vendor/anthropic.mjs, chỉ tải khi mở trợ lý). Key lưu riêng trong localStorage `moingay-ai`, không nằm trong S
+   nên mặc định không đồng bộ; bật "Đồng bộ key giữa các máy" thì bản mã hoá đi trong S.aik (xem aikPull). Không có trong file sao lưu.
    Claude không tự ghi dữ liệu: tool create_habit / create_task chỉ trả về bản xem trước, người dùng bấm Thêm thì app mới lưu.
    Kết quả Thêm / Bỏ qua được gửi lại cho Claude (tool_result) ở tin nhắn kế tiếp. Dữ liệu thói quen/công việc hiện tại đi kèm
    dưới dạng tin nhắn hệ thống giữa hội thoại, chỉ khi có thay đổi, để phần đầu hội thoại vẫn dùng được prompt cache. */
@@ -1671,7 +1671,33 @@ let aiCfg={};try{aiCfg=JSON.parse(localStorage.getItem(AIK)||'{}')||{}}catch(e){
 /* chuẩn hoá cấu hình (bản đầu chỉ có Claude: k và m là chuỗi) */
 {const c=aiCfg;if(typeof c.k==='string')c.k={anthropic:c.k};if(typeof c.m==='string')c.m={anthropic:c.m};
  for(const f of['k','m','l'])if(!c[f]||typeof c[f]!=='object')c[f]={};if(!AIP[c.p])c.p='anthropic';if(!AIM[c.m.anthropic])c.m.anthropic='claude-opus-5-5'}
-const aiSave=()=>{try{localStorage.setItem(AIK,JSON.stringify(aiCfg))}catch(e){}};
+const aiSave=(sync=true)=>{try{localStorage.setItem(AIK,JSON.stringify(aiCfg))}catch(e){}if(sync)aikSoon()};
+/* ĐỒNG BỘ KEY (tuỳ chọn, mặc định tắt): bật thì S.aik={v,c,u} đi theo dữ liệu đồng bộ. c là {k,m,l,p} của aiCfg, mã hoá AES-GCM
+   ngay trên máy bằng khoá dẫn xuất (HKDF-SHA256) từ mã đồng bộ. Máy chủ chỉ lưu SHA-256 của mã, nên bản sao CSDL không giải mã được key.
+   Có S.aik nghĩa là đang bật (công tắc tự hiện bật ở mọi máy). u so với aiCfg.ku để biết bản trên máy chủ mới hơn bản đang có.
+   S.aik bị bỏ khỏi file sao lưu. */
+const TE=new TextEncoder(),b64e=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+async function aikCK(code){const b=await crypto.subtle.importKey('raw',TE.encode(code),'HKDF',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:TE.encode('routine-ai-keys-v1'),info:TE.encode('aes-gcm-256')},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function aikSeal(o){const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:TE.encode('routine-ai')},await aikCK(cloud.key),TE.encode(JSON.stringify(o)));return b64e(iv)+'.'+b64e(ct)}
+async function aikOpen(c){const[iv,ct]=String(c).split('.').map(b64d);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:TE.encode('routine-ai')},await aikCK(cloud.key),ct)))}
+const aikOn=()=>!!(S.aik&&S.aik.c);
+let aikT=0;const aikSoon=()=>{if(!aikOn()||!cloud.key)return;clearTimeout(aikT);aikT=setTimeout(aikPush,300)};
+async function aikPush(){if(!aikOn()||!cloud.key)return;try{const u=Date.now(),{k,m,l,p}=aiCfg;S.aik={v:1,c:await aikSeal({k,m,l,p}),u};aiCfg.ku=u;aiSave(false);save()}catch(e){}}
+async function aikEnable(){if(!cloud.key)return false;try{const u=Date.now(),{k,m,l,p}=aiCfg;S.aik={v:1,c:await aikSeal({k,m,l,p}),u};aiCfg.ku=u;aiSave(false);save();return true}catch(e){delete S.aik;return false}}
+function aikDisable(){if(!S.aik)return;delete S.aik;aiCfg.ku=0;aiSave(false);save()}
+/* nhận bản mới hơn từ máy khác: thay key/model bằng bản đó (xoá key ở một máy thì máy khác cũng xoá). Giải mã lỗi thì giữ nguyên key trên máy */
+async function aikPull(){if(!aikOn()){if(aiCfg.ku){aiCfg.ku=0;aiSave(false)}return}if(!cloud.key||S.aik.u<=(aiCfg.ku||0))return;const u=S.aik.u;
+  try{const o=await aikOpen(S.aik.c),ok=x=>x&&typeof x==='object'&&!Array.isArray(x);
+    const k={};if(ok(o.k))for(const[p,v]of Object.entries(o.k))if(AIP[p]&&typeof v==='string'&&v)k[p]=v;
+    const first=!aiCfg.ku,mine=Object.keys(aiCfg.k).filter(p=>!k[p]);if(first)for(const p of mine)k[p]=aiCfg.k[p];
+    aiCfg.k=k;if(ok(o.m))for(const[p,v]of Object.entries(o.m))if(AIP[p]&&typeof v==='string'&&(p!=='anthropic'||AIM[v]))aiCfg.m[p]=v;
+    if(ok(o.l))for(const[p,v]of Object.entries(o.l))if(AIP[p]&&Array.isArray(v))aiCfg.l[p]=v.filter(x=>typeof x==='string');
+    if(!aiKey()&&AIP[o.p]&&k[o.p])aiCfg.p=o.p;
+    aiCfg.ku=u;aiCli=null;aiSave(false);if(first&&mine.length)aikSoon();const g=$('#gAI');if(g)drawAIGroup(g)}
+  catch(e){/* mã hoá bằng mã đồng bộ cũ: ghi đè bằng bản trên máy này */if(Object.keys(aiCfg.k).length)aikPush()}}
 const aiMask=k=>k?'••••'+k.slice(-4):'';
 const aiKey=(p=aiCfg.p)=>aiCfg.k[p]||'';
 const aiModel=(p=aiCfg.p)=>aiCfg.m[p]||'';
@@ -1898,7 +1924,7 @@ function aiSetup(pn,fromSettings,pv){pv=AIP[pv]?pv:aiCfg.p;const V=AIP[pv];pn.cl
     <input class="pin1" id="aiK" type="password" placeholder="${V.ph}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API key ${V.co}">
     <p class="aim" id="aiKM" role="status"></p>
     <div class="aiwarn">${ui('help')}<div><b>Đọc trước khi dùng</b><ul>
-      <li>Key chỉ lưu trên máy này: không đồng bộ, không có trong file sao lưu. Máy khác cần nhập lại.</li>
+      <li>${aikOn()&&cloud.key?'Key được mã hoá rồi đồng bộ sang các máy khác của bạn (đang bật trong Cài đặt). Không có trong file sao lưu.':'Key chỉ lưu trên máy này, không có trong file sao lưu. Muốn dùng trên máy khác: bật “Đồng bộ key giữa các máy” trong Cài đặt → Trợ lý AI.'}</li>
       <li>Ai mở được app trên máy này đều dùng được key. Đừng nhập trên máy dùng chung.</li>
       <li>Mỗi tin nhắn tính phí vào tài khoản ${V.co} của bạn: thường vài trăm đồng với model nhỏ, nhiều hơn với model lớn. Đổi model trong Cài đặt.</li>
       <li>Khi chat, tên các thói quen và công việc của bạn được gửi tới ${V.co} để trợ lý trả lời. Ghi chú và tập tin thì không.</li>
@@ -1917,7 +1943,7 @@ function aiSetup(pn,fromSettings,pv){pv=AIP[pv]?pv:aiCfg.p;const V=AIP[pv];pn.cl
     /* kiểm tra key bằng lệnh miễn phí (xem thông tin / danh sách model), không tốn token */
     try{if(pv==='anthropic'){const r=await aiClient(k);A=r.A;await r.c.models.retrieve(aiModel('anthropic'))}
       else{list=await aiFetch(pv,k,'/models');if(!aiPickList(pv,list).length)throw Object.assign(new Error('Key này chưa có model chat nào để dùng.'),{http:400})}
-      if(aiCfg.p!==pv){aiCfg.p=pv;aiNew()}aiCfg.k[pv]=k;if(list)aiSetModels(pv,list);aiSave();hap('ok');toast('Đã lưu API key trên máy này','check');
+      if(aiCfg.p!==pv){aiCfg.p=pv;aiNew()}aiCfg.k[pv]=k;if(list)aiSetModels(pv,list);aiSave();hap('ok');toast(aikOn()&&cloud.key?'Đã lưu và đồng bộ API key':'Đã lưu API key trên máy này','check');
       if(fromSettings){closeSheet(true);openSettings();return}shGuard=null;aiChat(pn);setTimeout(()=>$('#aiIn',pn)?.focus(),50)}
     catch(e){if(pv==='anthropic')aiCli=null;M.textContent=aiIsAuth(A,e)?'Key không đúng hoặc đã bị thu hồi. Chép lại key từ trang quản lý nhé.':pv==='anthropic'?aiErr(A,e):aiErrH(e,pv);M.classList.add('bad');hap('warn');go.disabled=false;go.textContent='Lưu và bắt đầu'}};
   setTimeout(()=>K.focus({preventScroll:true}),RM?0:320)}
@@ -1928,9 +1954,16 @@ function drawAIGroup(box){const p=aiCfg.p,V=AIP[p],k=aiKey(),L=aiCfg.l[p]||[];
     :L.length?`<select class="aisel" id="sAIS" aria-label="Model ${V.n}">${(L.includes(aiModel(p))?L:[aiModel(p),...L]).map(i=>`<option value="${aiEsc(i)}"${i===aiModel(p)?' selected':''}>${aiEsc(i)}</option>`).join('')}</select><small class="aims">Danh sách lấy từ tài khoản ${V.co} của bạn. Model nhỏ rẻ và nhanh hơn.</small>`
     :`<small class="aims">${k?'Chưa tải được danh sách model. Nhập lại key để tải.':'Nhập key để tải danh sách model.'}</small>`;
   box.innerHTML=`<div class="si sx"><div>Nhà cung cấp<div class="chips" id="sAIP">${aiChips(p,'data-p')}</div></div></div>`
-    +navRow('sAIK','spark','API key '+V.co,k?'Đã lưu trên máy này '+aiMask(k):'Chưa có. Chạm để thêm và xem hướng dẫn')
+    +navRow('sAIK','spark','API key '+V.co,k?(aikOn()&&cloud.key?'Đã lưu, đồng bộ giữa các máy ':'Đã lưu trên máy này ')+aiMask(k):'Chưa có. Chạm để thêm và xem hướng dẫn')
     +`<div class="si sx"><div>Model${modelRow}</div></div>`
-    +(k?`<button class="si" id="sAIX" type="button">${ui('trash')}<div>Xoá API key ${V.co}<small>Trợ lý sẽ hỏi lại key khi bạn mở</small></div></button>`:'');
+    +tgl('sAIY','sync','Đồng bộ key giữa các máy',!cloud.key?'Cần bật “Đồng bộ giữa các máy” bên dưới trước':aikOn()?'Mã hoá trên máy trước khi gửi. Xoá key ở một máy là xoá ở mọi máy.':'Đang tắt. Bật để không phải nhập lại key trên điện thoại, máy tính khác',aikOn()&&!!cloud.key)
+    +(k?`<button class="si" id="sAIX" type="button">${ui('trash')}<div>Xoá API key ${V.co}<small>${aikOn()&&cloud.key?'Xoá trên mọi máy đang đồng bộ':'Trợ lý sẽ hỏi lại key khi bạn mở'}</small></div></button>`:'');
+  $('#sAIY',box).onclick=async e=>{const b=e.currentTarget;if(b.getAttribute('aria-busy'))return;
+    if(!cloud.key){toast('Bật “Đồng bộ giữa các máy” trước');const g=$('#gSync');g?.scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});return}
+    const on=!aikOn();b.classList.toggle('on',on);b.setAttribute('aria-checked',on);b.setAttribute('aria-busy','true');
+    if(on){if(await aikEnable())toast('Đã bật đồng bộ key','check');else toast('Trình duyệt này không mã hoá được key')}
+    else{aikDisable();toast('Đã tắt. Key vẫn còn trên từng máy')}
+    drawAIGroup(box)};
   $$('[data-p]',box).forEach(b=>b.onclick=()=>{if(aiCfg.p===b.dataset.p)return;aiCfg.p=b.dataset.p;aiSave();aiNew();drawAIGroup(box)});
   $('#sAIK',box).onclick=()=>{closeSheet(true);openAI('settings')};
   $$('[data-m]',box).forEach(b=>b.onclick=()=>{aiCfg.m.anthropic=b.dataset.m;aiSave();drawAIGroup(box)});
@@ -2170,7 +2203,7 @@ addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S
 renderAll();
 /* mở app luôn vào tab Thói quen; chỉ link có #tab (vd. bấm thông báo) mới mở thẳng tab đó */
 let start='habit';try{start=location.hash.slice(1)||'habit';localStorage.removeItem('moingay-tab')}catch(e){}
-show(start);if(!introSeen())openIntro();checkRem();if(cloud.key)cloudPull();evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
+show(start);if(!introSeen())openIntro();checkRem();if(cloud.key){cloudPull();aikPull()}evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
 
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   navigator.serviceWorker.register('sw.js').then(reg=>{reg.onupdatefound=()=>{const w=reg.installing;if(!w)return;
