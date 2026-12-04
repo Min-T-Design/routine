@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.16.3';
+const VER='1.16.4';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -108,7 +108,7 @@ const HAPK='moingay-hap';
 let hapOn=true;try{hapOn=localStorage.getItem(HAPK)!=='0'}catch(e){}
 const HVB=typeof navigator.vibrate==='function';          // Android, Chrome… (Safari không có)
 const HSW=!HVB&&'switch'in HTMLInputElement.prototype;    // Safari có công tắc hệ thống (iOS 17.4+)
-const HPAT={step:4,tick:8,edge:16,ok:[10,70,16],warn:[18,80,18,80,18]};
+const HPAT={step:4,sel:7,tick:8,edge:16,ok:[10,70,16],warn:[18,80,18,80,18]};
 let hNative=0,hLbl=null;
 function hSwitch(){const l=document.createElement('label');l.className='hpt';l.setAttribute('aria-hidden','true');
   const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;
@@ -1258,21 +1258,25 @@ $('#calBtn').onclick=()=>openCals(!S.cals.length);
 
 /* ================= shell ================= */
 const VIEWS={habit:'Thói quen',task:'Công việc',cal:'Lịch',note:'Ghi chú'};let view='habit';
-$$('.tab').forEach(b=>{b.innerHTML=ui(b.dataset.v)+`<span>${VIEWS[b.dataset.v]}</span>`;b.onclick=()=>show(b.dataset.v)});
+$$('.tab').forEach(b=>{b.innerHTML=ui(b.dataset.v)+`<span>${VIEWS[b.dataset.v]}</span>`;b.onclick=()=>{clearTimeout(tapT);show(b.dataset.v)}});
 /* glass lens: slides to the active tab; press and drag along the bar to scrub between tabs (like iOS) */
 const tabsEl=$('#tabs'),lens=$('.lens',tabsEl);
 function placeLens(b,x){if(!b)return;const w=b.offsetWidth;lens.style.width=w+'px';
   const max=tabsEl.clientWidth-5-w,px=x==null?b.offsetLeft:Math.max(5,Math.min(max,x-w/2));lens.style.translate=`${px}px 0`}
 function nearTab(x){let best=null,d=1e9;$$('.tab',tabsEl).forEach(b=>{const c=b.offsetLeft+b.offsetWidth/2,dd=Math.abs(c-x);if(dd<d){d=dd;best=b}});return best}
-let drag=null,eatClick=false;
-tabsEl.addEventListener('pointerdown',e=>{if(e.button)return;const r=tabsEl.getBoundingClientRect();drag={id:e.pointerId,x0:e.clientX,r,moved:false}});
+let drag=null,eatClick=false,tapT=0;
+tabsEl.addEventListener('pointerdown',e=>{if(e.button)return;eatClick=false;clearTimeout(tapT);const r=tabsEl.getBoundingClientRect();drag={id:e.pointerId,x0:e.clientX,r,moved:false,cur:$('.tab.on',tabsEl)}});
 tabsEl.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x0;
   if(!drag.moved&&Math.abs(dx)<8)return;if(!drag.moved){drag.moved=true;tabsEl.classList.add('drag');try{tabsEl.setPointerCapture(e.pointerId)}catch(err){}}
-  const x=e.clientX-drag.r.left;const b=nearTab(x);placeLens(b,x);$$('.tab',tabsEl).forEach(t=>t.classList.toggle('on',t===b))});
+  const x=e.clientX-drag.r.left;const b=nearTab(x);placeLens(b,x);$$('.tab',tabsEl).forEach(t=>t.classList.toggle('on',t===b));
+  /* kéo dọc thanh: mỗi lần kính trượt sang tab khác rung một nhịp (Android; iPhone chỉ iOS 17.4–26.4) */
+  if(b!==drag.cur){drag.cur=b;hap('sel')}});
 function endDrag(e,cancel){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;tabsEl.classList.remove('drag');
-  /* taps are handled here too (not via click), so a tap right after a drag never gets lost; the click that follows is swallowed */
-  if(!d.moved){const t=!cancel&&e.target.closest('.tab');if(t){eatClick=true;setTimeout(()=>eatClick=false,500);show(t.dataset.v)}return}
-  eatClick=true;setTimeout(()=>eatClick=false,500);const b=cancel?$('.tab[data-v="'+view+'"]',tabsEl):nearTab(e.clientX-d.r.left);
+  /* a plain tap is left to the normal click (the tab's onclick), so nothing in the page changes before iOS delivers that click:
+     the click lands on the haptic overlay, flips its hidden switch (iOS ticks) and bubbles up to the tab. If no click comes, switch anyway.
+     After a drag, the stray click is swallowed; the next pointerdown clears that so a quick tap after a drag is never lost */
+  if(!d.moved){const t=!cancel&&e.target.closest('.tab');if(t)tapT=setTimeout(()=>{if(view!==t.dataset.v)show(t.dataset.v)},400);return}
+  eatClick=true;const b=cancel?$('.tab[data-v="'+view+'"]',tabsEl):nearTab(e.clientX-d.r.left);
   show(b.dataset.v)}
 tabsEl.addEventListener('pointerup',e=>endDrag(e,false));tabsEl.addEventListener('pointercancel',e=>endDrag(e,true));
 /* the haptic overlay (.hpt) must keep its default action so the hidden switch still flips and iOS ticks: only stop it from reaching the tab */
