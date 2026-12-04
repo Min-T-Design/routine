@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.19.1';
+const VER='1.20.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -828,60 +828,89 @@ async function enablePush(){
   catch(e){toast('Không bật được thông báo: '+(e.message||e));return false}}
 async function disablePush(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
   if(sub){await api('/push','DELETE',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){}cloud.push=false;saveCloud();evLocal()}
-function drawCloud(box,pn){
-  if(!cloud.key){box.innerHTML=`<button class="si" id="cOn" type="button">${ui('bell')}<div>Bật thông báo &amp; đồng bộ<small>Nhắc đúng giờ kể cả khi app đóng. Dữ liệu được sao lưu tự động lên máy chủ riêng của bạn.</small></div></button>
-    <button class="si" id="cJoin" type="button">${ui('paste')}<div>Dùng mã đồng bộ có sẵn<small>Lấy dữ liệu từ máy khác của bạn</small></div></button>
-    <div id="cJB" hidden><input class="pin1" id="cJI" placeholder="Dán mã đồng bộ" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Mã đồng bộ"><p class="m" id="cJM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="cJGo" type="button">Kết nối</button></div></div>`;
-    $('#cOn',box).onclick=async()=>{const ok=pushSupported()&&(!isIOS||standalone())?await enablePush():false;
-      if(!cloud.key){cloud.key=genKey();saveCloud()}await cloudPush();if(!ok&&!cloud.push)toast('Đã bật đồng bộ'+(isIOS&&!standalone()?'. Cài app lên MH chính để bật thông báo':''),'check');drawCloud(box,pn)};
-    $('#cJoin',box).onclick=()=>{$('#cJB',box).hidden=false;$('#cJI',box).focus()};
-    let remote=null;$('#cJGo',box).onclick=async()=>{const k=$('#cJI',box).value.trim(),M=$('#cJM',box);if(k.length<32){M.textContent='Mã không đúng (cần ít nhất 32 ký tự).';return}
-      if(remote){cloud.key=k;saveCloud();applyRemote(remote);closeSheet(true);toast('Đã lấy dữ liệu đồng bộ','check');return}
-      try{const r=await api('/sync','GET',null,k);
-        if(!r.data){cloud.key=k;saveCloud();await cloudPush();drawCloud(box,pn);toast('Đã kết nối','check');return}
-        remote=r;M.textContent='Sẽ thay dữ liệu trên máy này bằng: '+describe(r.data)+'.';$('#cJGo',box).textContent='Thay thế dữ liệu'}
-      catch(e){M.textContent='Không kết nối được: '+(e.message||e)}};
+/* ================= CÀI ĐẶT =================
+   Nhóm theo chủ đề: Chung · Thông báo · Lịch · Đồng bộ · Sao lưu & khôi phục · Hướng dẫn · Xoá dữ liệu.
+   Mọi mục bật/tắt là công tắc .sw2 (button role=switch → có rung qua HSEL). tgl() vẽ một dòng công tắc. */
+const tgl=(id,icon,title,sub,on,busy)=>`<button class="si tg${on?' on':''}" id="${id}" type="button" role="switch" aria-checked="${!!on}"${busy?' aria-busy="true"':''}>${ui(icon)}<div>${title}${sub?`<small>${sub}</small>`:''}</div><span class="sw2"></span></button>`;
+const navRow=(id,icon,title,sub)=>`<button class="si nv2" id="${id}" type="button">${ui(icon)}<div>${title}${sub?`<small>${sub}</small>`:''}</div>${ui('chevR')}</button>`;
+async function setCalN(on){S.calN.on=on;
+  if(on&&'Notification'in window&&Notification.permission==='default'&&!(isIOS&&!standalone()))try{await Notification.requestPermission()}catch(e){}
+  save();evLocal();renderCal();toast(on?'Đã bật nhắc sự kiện':'Đã tắt nhắc sự kiện','bell')}
+/* nhóm Thông báo: công tắc thông báo đẩy trên máy này (bật sẽ tự bật đồng bộ vì máy chủ cần mã để gửi nhắc) */
+function drawNotify(box,pn){const iosTab=isIOS&&!standalone(),sup=pushSupported(),blocked=sup&&Notification.permission==='denied';
+  const sub=cloud.push?'Nhắc giờ được gửi kể cả khi app đóng'
+    :iosTab?'Cần cài app lên màn hình chính trước':!sup?'Trình duyệt này không hỗ trợ thông báo'
+    :blocked?'Đang bị chặn. Bật lại trong cài đặt của máy':'Nhắc giờ kể cả khi app đóng'+(cloud.key?'':'. Tự bật đồng bộ');
+  box.innerHTML=tgl('sPush','bell','Thông báo trên máy này',sub,cloud.push)
+    +(cloud.push?`<div class="si">${ui('alarm')}<div>Gửi thông báo thử<small>Kiểm tra máy này có nhận được không</small></div><button class="mb" id="cTest" type="button">Gửi thử</button></div>`:'');
+  const sw=$('#sPush',box);let busy=false;
+  sw.onclick=async()=>{if(busy)return;busy=true;const on=!cloud.push;sw.classList.toggle('on',on);sw.setAttribute('aria-checked',on);sw.setAttribute('aria-busy','true');
+    if(on){const had=!!cloud.key;await enablePush();if(!had&&cloud.key)drawSync($('#gSync',pn),pn)}else{await disablePush();toast('Đã tắt thông báo','bell')}
+    drawNotify(box,pn)};
+  const t=$('#cTest',box);if(t)t.onclick=async()=>{t.disabled=true;try{const r=await api('/test','POST');toast(r.results.some(x=>x===201||x===200)?'Đã gửi, chờ vài giây…':'Gửi lỗi: '+r.results.join(', '),'bell')}catch(e){toast('Gửi lỗi: '+(e.message||e))}t.disabled=false}}
+/* nhóm Đồng bộ: công tắc bật/ngắt đồng bộ (ngắt cần bấm hai lần), mã đồng bộ, dùng mã có sẵn */
+function drawSync(box,pn){const on=!!cloud.key;
+  const st=!on?'Dùng chung dữ liệu giữa iPhone, iPad và máy tính':cloud.err?('Lỗi: '+cloud.err):(cloud.last?'Lần cuối '+fmtWhen(cloud.last).toLowerCase():'Đang đồng bộ…');
+  box.innerHTML=tgl('sSync','sync','Đồng bộ giữa các máy',st,on)
+    +(on?`<button class="si" id="cSync" type="button">${ui('up')}<div>Đồng bộ ngay<small>Tập tin đính kèm chỉ lưu trên máy</small></div></button>
+    <button class="si" id="cKey" type="button">${ui('paste')}<div>Sao chép mã đồng bộ<small>Dán mã này vào máy khác để dùng chung dữ liệu. Giữ bí mật.</small></div></button>`
+    :`<button class="si" id="cJoin" type="button">${ui('paste')}<div>Dùng mã đồng bộ có sẵn<small>Lấy dữ liệu từ máy khác của bạn</small></div></button>
+    <div class="sx" id="cJB" hidden><input class="pin1" id="cJI" placeholder="Dán mã đồng bộ" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Mã đồng bộ"><p class="m" id="cJM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="cJGo" type="button">Kết nối</button></div></div>`);
+  const sw=$('#sSync',box);let armed=false,busy=false;
+  sw.onclick=async()=>{if(busy)return;
+    if(!on){busy=true;sw.classList.add('on');sw.setAttribute('aria-checked','true');cloud.key=genKey();saveCloud();await cloudPush();toast('Đã bật đồng bộ','check');drawSync(box,pn);return}
+    if(!armed){armed=true;sw.classList.add('arm');$('small',sw).textContent='Bấm lần nữa để ngắt. Hãy chép mã trước nếu muốn kết nối lại.';return}
+    busy=true;sw.classList.remove('on');sw.setAttribute('aria-checked','false');await disablePush();cloud={};saveCloud();toast('Đã ngắt đồng bộ');drawSync(box,pn);drawNotify($('#gNoti',pn),pn)};
+  if(on){$('#cSync',box).onclick=async()=>{$('small',sw).textContent='Đang đồng bộ…';await cloudPush();await cloudPull();drawSync(box,pn)};
+    $('#cKey',box).onclick=async()=>{try{await navigator.clipboard.writeText(cloud.key);toast('Đã chép mã đồng bộ','check')}catch(e){const s=$('#cKey small',box);s.textContent=cloud.key;s.classList.add('key')}};
     return}
-  const st=cloud.err?('Lỗi: '+cloud.err):(cloud.last?'Lần cuối '+fmtWhen(cloud.last).toLowerCase():'Đang đồng bộ…');
-  box.innerHTML=(cloud.push?`<div class="si">${ui('bell')}<div>Thông báo đang bật<small>Nhắc giờ được gửi kể cả khi app đóng</small></div><button class="mb" id="cTest" type="button">Gửi thử</button></div>`
-    :`<button class="si" id="cPush" type="button">${ui('bell')}<div>Bật thông báo trên máy này<small>${isIOS&&!standalone()?'Cần cài app lên màn hình chính trước':'Nhắc giờ kể cả khi app đóng'}</small></div></button>`)+
-    `<button class="si" id="cSync" type="button">${ui('up')}<div>Đồng bộ ngay<small id="cSt"></small></div></button>
-    <button class="si" id="cKey" type="button">${ui('paste')}<div>Sao chép mã đồng bộ<small>Dán mã này vào máy khác để dùng chung dữ liệu. Giữ bí mật.</small></div></button>
-    ${cloud.push?`<button class="si" id="cPOff" type="button">${ui('x')}<div>Tắt thông báo trên máy này</div></button>`:''}
-    <button class="si dz" id="cOff" type="button">${ui('x')}<div>Ngắt đồng bộ trên máy này<small>Dữ liệu trên máy vẫn giữ nguyên</small></div></button>`;
-  $('#cSt',box).textContent=st+' · tập tin đính kèm chỉ lưu trên máy';
-  const p=$('#cPush',box);if(p)p.onclick=async()=>{await enablePush();drawCloud(box,pn)};
-  const t=$('#cTest',box);if(t)t.onclick=async()=>{t.disabled=true;try{const r=await api('/test','POST');toast(r.results.some(x=>x===201||x===200)?'Đã gửi, chờ vài giây…':'Gửi lỗi: '+r.results.join(', '),'bell')}catch(e){toast('Gửi lỗi: '+(e.message||e))}t.disabled=false};
-  $('#cSync',box).onclick=async()=>{$('#cSt',box).textContent='Đang đồng bộ…';await cloudPush();await cloudPull();drawCloud(box,pn)};
-  $('#cKey',box).onclick=async()=>{try{await navigator.clipboard.writeText(cloud.key);toast('Đã chép mã đồng bộ','check')}catch(e){$('#cKey small',box).textContent=cloud.key}};
-  const po=$('#cPOff',box);if(po)po.onclick=async()=>{await disablePush();drawCloud(box,pn);toast('Đã tắt thông báo')};
-  let armed=false;$('#cOff',box).onclick=async e=>{if(!armed){armed=true;$('small',e.currentTarget).textContent='Bấm lần nữa để ngắt. Hãy chép mã trước nếu muốn kết nối lại.';return}
-    await disablePush();cloud={};saveCloud();drawCloud(box,pn);toast('Đã ngắt đồng bộ')}}
+  $('#cJoin',box).onclick=()=>{$('#cJB',box).hidden=false;$('#cJI',box).focus()};
+  let remote=null;$('#cJGo',box).onclick=async()=>{const k=$('#cJI',box).value.trim(),M=$('#cJM',box);if(k.length<32){M.textContent='Mã không đúng (cần ít nhất 32 ký tự).';return}
+    if(remote){cloud.key=k;saveCloud();applyRemote(remote);closeSheet(true);toast('Đã lấy dữ liệu đồng bộ','check');return}
+    try{const r=await api('/sync','GET',null,k);
+      if(!r.data){cloud.key=k;saveCloud();await cloudPush();drawSync(box,pn);toast('Đã kết nối','check');return}
+      remote=r;M.textContent='Sẽ thay dữ liệu trên máy này bằng: '+describe(r.data)+'.';$('#cJGo',box).textContent='Thay thế dữ liệu'}
+    catch(e){M.textContent='Không kết nối được: '+(e.message||e)}}}
+/* nhóm Lịch: lịch đã kết nối, công tắc nhắc sự kiện, chọn thời gian nhắc trước */
+function drawCalGroup(box){const n=S.calN;
+  box.innerHTML=navRow('sCal','cal','Lịch đã kết nối',S.cals.length?S.cals.map(c=>String(c.n).replace(/[&<>"]/g,ch=>'&#'+ch.charCodeAt(0)+';')).join(', '):'Xem lịch Google, iPhone/Mac ngay trong app')
+    +tgl('sCalN','bell','Nhắc sự kiện sắp đến',n.on?'Trước '+leadTxt(n.lead)+(S.cals.length?'':' · chưa có lịch nào'):'Đang tắt',n.on)
+    +(n.on?`<div class="si sx"><div>Nhắc trước<div class="chips" id="sLd">${LEADS.map(m=>`<button type="button" class="chip${+n.lead===m?' on':''}" data-l="${m}" aria-pressed="${+n.lead===m}">${leadTxt(m)}</button>`).join('')}</div></div></div>`:'');
+  $('#sCal',box).onclick=()=>openCals(!S.cals.length);
+  $('#sCalN',box).onclick=async e=>{const b=e.currentTarget,on=!S.calN.on;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);await setCalN(on);drawCalGroup(box)};
+  $$('[data-l]',box).forEach(b=>b.onclick=()=>{S.calN.lead=+b.dataset.l;save();evLocal();renderCal();drawCalGroup(box)})}
 
-function openSettings(){openSheet(pn=>{
+function openSettings(){openSheet(pn=>{pn.classList.add('stg');
+  const hapSub=HSW?'Rung nhẹ khi đánh dấu, chuyển mục, lưu hoặc xoá. iPhone cần iOS 17.4 trở lên':HVB?'Rung nhẹ khi đánh dấu, chuyển mục, kéo làm mới, lưu hoặc xoá':'Thiết bị này không hỗ trợ rung';
   pn.innerHTML=`<h2>Cài đặt</h2><p class="m">${cloud.key?'Dữ liệu lưu trên máy và được đồng bộ lên máy chủ riêng của bạn.':'Dữ liệu chỉ lưu trên máy này. Hãy bật đồng bộ hoặc sao lưu định kỳ.'}</p>
-  <div class="sh2">Cá nhân</div><label class="fl2 nmf">Tên của bạn<input id="sName" maxlength="24" placeholder="Hiện trên lời động viên ở tab Thói quen" autocomplete="given-name" enterkeyhint="done"></label>
-  <div class="sh2">Thông báo &amp; đồng bộ</div><div class="sl" id="cloudBox"></div>
-  <div class="sh2">Lịch</div><div class="sl"><button class="si" id="sCal" type="button">${ui('cal')}<div>Lịch đã kết nối<small>${S.cals.length?S.cals.map(c=>c.n).join(', '):'Xem lịch Google, iPhone/Mac ngay trong app'}</small></div></button>
-    <button class="si" id="sCalN" type="button">${ui('bell')}<div>Nhắc sự kiện sắp đến<small>${S.calN.on?'Trước '+leadTxt(S.calN.lead):'Đang tắt'}</small></div></button></div>
-  <div class="sh2">Trải nghiệm</div><div class="sl"><button class="si${hapOn?' on':''}" id="sHap" type="button" role="switch" aria-checked="${hapOn}">${ui('vib')}<div>Rung khi chạm<small>${HSW?'Rung nhẹ khi đánh dấu, chuyển mục, lưu hoặc xoá. iPhone cần iOS 17.4 trở lên':HVB?'Rung nhẹ khi đánh dấu, chuyển mục, kéo làm mới, lưu hoặc xoá':'Thiết bị này không hỗ trợ rung'}</small></div><span class="sw2"></span></button></div>
-  <div class="sh2">Dữ liệu</div>
+  <div class="sh2">Chung</div><div class="sl">
+    <label class="si nmf">${ui('habit')}<div>Tên của bạn</div><input id="sName" maxlength="24" placeholder="Nhập tên" autocomplete="given-name" enterkeyhint="done"></label>
+    ${tgl('sHap','vib','Rung khi chạm',hapSub,hapOn)}</div>
+  <p class="sn">Tên hiện trên lời động viên ở tab Thói quen.</p>
+  <div class="sh2">Thông báo</div><div class="sl" id="gNoti"></div>
+  <div class="sh2">Lịch</div><div class="sl" id="gCal"></div>
+  <div class="sh2">Đồng bộ</div><div class="sl" id="gSync"></div>
+  <div class="sh2">Sao lưu &amp; khôi phục</div>
   <div class="sl">
     <button class="si" id="sBak" type="button">${ui('down')}<div>Sao lưu dữ liệu<small>Tạo file .json, lưu vào Tệp hoặc gửi đi</small></div></button>
     <label class="si" for="sFile" tabindex="0" role="button">${ui('up')}<div>Khôi phục từ file sao lưu<small>Thay thế toàn bộ dữ liệu hiện tại</small></div></label><input type="file" id="sFile" accept="application/json,.json" hidden>
     <button class="si" id="sPaste" type="button">${ui('paste')}<div>Dán dữ liệu<small>Từ trang thói quen cũ trên Claude hoặc nội dung file sao lưu</small></div></button>
-    <div id="sPB" hidden><textarea class="paste" id="sPT" placeholder="Dán dữ liệu vào đây" aria-label="Dữ liệu"></textarea></div>
-    <div id="sConfirm" hidden><p class="m" id="sCM" style="margin:10px 0 0"></p><div class="act"><button class="btn no" id="sCN" type="button">Huỷ</button><button class="btn ok" id="sCY" type="button">Thay thế dữ liệu</button></div></div>
+    <div class="sx" id="sPB" hidden><textarea class="paste" id="sPT" placeholder="Dán dữ liệu vào đây" aria-label="Dữ liệu"></textarea></div>
+    <div class="sx" id="sConfirm" hidden><p class="m" id="sCM" style="margin:10px 0 0"></p><div class="act"><button class="btn no" id="sCN" type="button">Huỷ</button><button class="btn ok" id="sCY" type="button">Thay thế dữ liệu</button></div></div>
+  </div>
+  <div class="sh2">Hướng dẫn</div>
+  <div class="sl">
+    ${navRow('sIntro','help','Xem lại giới thiệu','Các tính năng chính của Daily Routine')}
+    ${navRow('sCoach','check','Xem lại hướng dẫn từng mục','Chỉ dẫn từng bước cho mục đang mở, các mục khác tự hiện lại khi bạn mở')}
     <div class="si">${ui('share')}<div>Cài lên màn hình chính<small>${standalone()?'Đang chạy như ứng dụng':'Mở bằng Safari → Chia sẻ → Thêm vào MH chính'}</small></div></div>
-    <button class="si" id="sIntro" type="button">${ui('help')}<div>Xem lại giới thiệu<small>Các tính năng chính của Daily Routine</small></div></button>
-    <button class="si" id="sCoach" type="button">${ui('check')}<div>Xem lại hướng dẫn từng mục<small>Chỉ dẫn từng bước cho mục đang mở, các mục khác tự hiện lại khi bạn mở</small></div></button>
-    <button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button>
-  </div><p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
-  drawCloud($('#cloudBox',pn),pn);
+  </div>
+  <div class="sl dzg"><button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button></div>
+  <p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
+  drawNotify($('#gNoti',pn),pn);drawCalGroup($('#gCal',pn));drawSync($('#gSync',pn),pn);
   {const ni=$('#sName',pn);ni.value=S.name||'';ni.oninput=()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();motName();save()};ni.onkeydown=e=>{if(e.key==='Enter')ni.blur()};ni.onblur=()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}}}
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
-  $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=()=>{coachReplay();closeSheet(true)};$('#sCal',pn).onclick=()=>openCals(!S.cals.length);$('#sCalN',pn).onclick=()=>openCalN();
+  $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=()=>{coachReplay();closeSheet(true)};
   $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};
   $('#sPaste',pn).onclick=()=>{$('#sPB',pn).hidden=false;$('#sPT',pn).focus()};
   $('#sPT',pn).oninput=e=>{const v=e.target.value.trim();if(!v)return;try{ask(JSON.parse(v))}catch(err){}};
@@ -1252,16 +1281,14 @@ function openCalN(){openSheet(pn=>{
       :perm==='denied'?'Thông báo đang bị chặn. Bật lại trong Cài đặt của máy cho Daily Routine. Hiện chỉ nhắc khi app đang mở.'
       :'Hiện chỉ nhắc khi app đang mở. Bật thông báo để nhận cả khi app đóng.';
     pn.innerHTML=`<h2>Nhắc sự kiện</h2><p class="m">Báo trước khi sự kiện trong các lịch đã kết nối bắt đầu. Sự kiện cả ngày không được nhắc.</p>
-      <div class="sl"><button class="si${n.on?' on':''}" id="nOn" type="button" role="switch" aria-checked="${n.on}">${ui('bell')}<div>Nhắc sự kiện sắp đến<small>${n.on?'Trước '+leadTxt(n.lead):'Đang tắt'}</small></div><span class="sw2"></span></button></div>
+      <div class="sl"><button class="si tg${n.on?' on':''}" id="nOn" type="button" role="switch" aria-checked="${n.on}">${ui('bell')}<div>Nhắc sự kiện sắp đến<small>${n.on?'Trước '+leadTxt(n.lead):'Đang tắt'}</small></div><span class="sw2"></span></button></div>
       <div class="nld"${n.on?'':' hidden'}><div class="sh2">Nhắc trước</div><div class="chips" id="nLd">${LEADS.map(m=>`<button type="button" class="chip${+n.lead===m?' on':''}" data-l="${m}" aria-pressed="${+n.lead===m}">${leadTxt(m)}</button>`).join('')}</div>
       <p class="m nhw">${how}</p>
       ${!cloud.push&&pushSupported()&&!iosTab&&perm!=='denied'?`<div class="sl"><button class="si" id="nPush" type="button">${ui('bell')}<div>Bật thông báo khi app đóng<small>Bật cùng đồng bộ dữ liệu lên máy chủ riêng của bạn</small></div></button></div>`:''}
       ${evRemItems(864e5).some(x=>x.at>Date.now())?`<div class="sh2">Sắp nhắc</div><div class="sl" id="nNext"></div>`:''}</div>`;
     const nx=$('#nNext',pn);if(nx)for(const it of evRemItems(864e5).filter(x=>!evDone[x.tid]&&x.at>Date.now()).slice(0,3)){const r=mk('div','si');r.innerHTML=ui('clock')+'<div><span></span><small></small></div>';
       $('span',r).textContent=it.title;$('small',r).textContent=(key(new Date(it.at))===TODAY?'Hôm nay ':'Ngày mai ')+hm(new Date(it.at))+' · '+it.body;nx.append(r)}
-    $('#nOn',pn).onclick=async()=>{S.calN.on=!S.calN.on;
-      if(S.calN.on&&'Notification'in window&&Notification.permission==='default'&&!(isIOS&&!standalone()))try{await Notification.requestPermission()}catch(e){}
-      save();evLocal();renderCal();draw();toast(S.calN.on?'Đã bật nhắc sự kiện':'Đã tắt nhắc sự kiện','bell')};
+    $('#nOn',pn).onclick=async()=>{await setCalN(!S.calN.on);draw()};
     $$('[data-l]',pn).forEach(b=>b.onclick=()=>{S.calN.lead=+b.dataset.l;save();evLocal();renderCal();draw()});
     const p=$('#nPush',pn);if(p)p.onclick=async()=>{await enablePush();draw()}};
   draw()},null,'Nhắc sự kiện')}
@@ -1352,7 +1379,7 @@ function openCals(adding,editId){openSheet(pn=>{pn.classList.add('cm');
       ${ex?'':'<button class="mb" id="cmP" type="button">'+ui('paste')+'Dán từ bộ nhớ</button>'}
       <label class="fl2">Tên hiển thị<input id="cmN" maxlength="60" placeholder="Tự lấy từ lịch nếu để trống"></label>
       <div class="fl2">Màu<div class="cols" id="cmC"></div></div>
-      ${ex?`<button class="si" id="cmO" type="button">${ui('cal')}<div>Hiện trong app<small></small></div><span class="sw2"></span></button>`:''}
+      ${ex?`<button class="si tg" id="cmO" type="button" role="switch">${ui('cal')}<div>Hiện trong app<small></small></div><span class="sw2"></span></button>`:''}
       <p class="m bad" id="cmE" hidden></p>
       <div class="act">${ex?`<button class="btn del" id="cmD" type="button">Xoá lịch</button><span class="sp"></span>`:''}<button class="btn ok" id="cmS" type="button">${ex?'Lưu':'Thêm lịch'}</button></div>`;
     $('.bk2',pn).onclick=()=>draw();
@@ -1365,7 +1392,7 @@ function openCals(adding,editId){openSheet(pn=>{pn.classList.add('cm');
       pb.onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t){U2.value=t.trim();err('')}}catch(e){U2.focus()}}}
     const cols=()=>{$('#cmC',pn).innerHTML=CCOL.map(c=>`<button type="button" data-c="${c}" style="background:${c}" class="${c===col?'on':''}" aria-label="Màu ${c}"></button>`).join('')};cols();
     $('#cmC',pn).onclick=e=>{const b=e.target.closest('[data-c]');if(b){col=b.dataset.c;cols()}};
-    const sw=()=>{const o=$('#cmO',pn);if(!o)return;o.classList.toggle('on',!off);$('small',o).textContent=off?'Đang ẩn sự kiện của lịch này':'Sự kiện hiện trong tab Lịch'};
+    const sw=()=>{const o=$('#cmO',pn);if(!o)return;o.classList.toggle('on',!off);o.setAttribute('aria-checked',!off);$('small',o).textContent=off?'Đang ẩn sự kiện của lịch này':'Sự kiện hiện trong tab Lịch'};
     if(ex){sw();$('#cmO',pn).onclick=()=>{off=!off;sw()};
       let armed=false;$('#cmD',pn).onclick=e=>{if(!armed){armed=true;e.currentTarget.textContent='Bấm lần nữa để xoá';return}
         S.cals=S.cals.filter(c=>c.id!==ex.id);delete CC[ex.id];saveCC();save();toast('Đã xoá lịch','trash');renderCal();draw()}}
@@ -1442,7 +1469,7 @@ const TOURS={
   {el:()=>firstOf('#todo .row','#done .row'),t:'Đánh dấu thói quen',p:'Chạm vào một thói quen để đánh dấu đã xong. Chạm lại trong mục “Đã xong” để bỏ đánh dấu.'},
   {el:()=>$('#editBtn'),t:'Sửa danh sách',p:'Thêm thói quen, đổi tên, chọn biểu tượng, hoặc giữ và kéo để sắp xếp lại.'},
   {el:()=>$('#tabs'),t:'Chuyển mục',p:'Chạm để mở Công việc, Lịch hay Ghi chú. Bạn cũng có thể giữ và kéo ngang trên thanh để lướt qua các mục.'},
-  {el:()=>$('#gear'),t:'Cài đặt',p:'Bật đồng bộ và thông báo, sao lưu dữ liệu, hoặc xem lại các hướng dẫn này bất cứ lúc nào.'}],
+  {el:()=>$('#gear'),t:'Cài đặt',p:'Đặt tên, bật tắt thông báo, rung, nhắc sự kiện và đồng bộ bằng công tắc. Sao lưu dữ liệu hoặc xem lại các hướng dẫn này bất cứ lúc nào.'}],
  task:[
   {el:()=>$('#tcard .hd'),t:'Tiến độ công việc',p:'Vòng tròn đầy dần khi bạn hoàn thành các việc đến hạn hôm nay, hoặc trong tuần khi xem theo Tuần.'},
   TSTEP.seg,TSTEP.chart,
