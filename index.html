@@ -351,11 +351,26 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #el.dragging .er:not(.drag){transition:transform .2s var(--E)}
 #el.dragging{-webkit-user-select:none;user-select:none}
 .er.gone{overflow:hidden;opacity:0;pointer-events:none;transition:height .22s var(--E),opacity .18s}
-.ip{display:none;grid-template-columns:repeat(6,1fr);gap:6px;padding:0 0 12px}
-.ip.open{display:grid}
-.ip button{height:44px;border-radius:12px;background:var(--chip);display:grid;place-items:center}
-.ip button.cur{outline:2px solid var(--gtext)}
-.ip svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ip{display:none;padding:2px 0 12px}
+.ip.open{display:block}
+.ips{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:var(--chip);color:var(--mute)}
+.ips svg.u{width:17px;height:17px;flex:none}
+.ips input{flex:1;min-width:0;height:100%;background:none;border:0;outline:none;font-size:16px;color:var(--ink);padding:0}
+.ips input:focus-visible{outline:none}
+.ips input::-webkit-search-cancel-button{-webkit-appearance:none}
+.ips:focus-within{box-shadow:0 0 0 2px var(--gtext)}
+.ipc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:8px -2px 6px;padding:2px;-webkit-overflow-scrolling:touch}
+.ipc::-webkit-scrollbar{display:none}
+.ipc button{flex:none;height:32px;padding:0 12px;border-radius:999px;background:var(--chip);color:var(--mute);font-size:14px;font-weight:600;white-space:nowrap;transition:background .15s,color .15s}
+.ipc button.on{background:var(--green);color:var(--on-g)}
+.ipg{position:relative;max-height:232px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px;margin:0 -2px}
+.ipg h4{margin:10px 2px 6px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--mute)}
+.ipg h4:first-child{margin-top:2px}
+.ipw{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.ipn{padding:22px 0;text-align:center;color:var(--mute);font-size:14px}
+.ip .ipw button{height:44px;border-radius:12px;background:var(--chip);display:grid;place-items:center}
+.ip .ipw button.cur{outline:2px solid var(--gtext);outline-offset:-2px}
+.ip .ipw svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .add{margin-top:14px;width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:14px;border:1.5px dashed var(--faint);color:var(--ink);font-size:16px;font-weight:600}
 .add svg.u{width:18px;height:18px;stroke-width:2.2}
 .wipe{margin-top:28px;width:100%;min-height:48px;padding:10px 14px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;color:var(--red);background:color-mix(in srgb,var(--red) 9%,transparent);font-size:15px;font-weight:500;transition:background .2s,color .2s}

@@ -10,6 +10,7 @@ const mk=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className
 const center=r=>({x:r.left+r.width/2,y:r.top+r.height/2});
 
 /* ================= icons ================= */
+/* bộ icon thói quen: nét 24px, cùng phong cách. Khoá cũ (drop, book, steps, moon, sun, heart, gym, pill, pen, leaf, cup, star) giữ nguyên để thói quen cũ không đổi */
 const P={
  drop:'<path d="M12 3s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/>',
  book:'<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
@@ -22,8 +23,130 @@ const P={
  pen:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
  leaf:'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12"/>',
  cup:'<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M7 2v2M11 2v2"/>',
- star:'<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>'};
-const ICONS=Object.keys(P);
+ star:'<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
+ /* sức khoẻ */
+ apple:'<path d="M12 7.5c-1.5-1-3-1.3-4.5-1C5 7 3.6 9.5 4 13c.6 4.5 3.5 8 6 8 .8 0 1.3-.4 2-.4s1.2.4 2 .4c2.5 0 5.4-3.5 6-8 .4-3.5-1-6-3.5-6.5-1.5-.3-3 0-4.5 1z"/><path d="M12 7.5c0-2 1-3.8 3-4.5"/>',
+ tooth:'<path d="M8 3C5.5 3 4 5 4 7.5c0 2 .8 3.3 1.3 5 .6 2 .9 4.5 1.7 6.5.5 1.3 1.8 1.3 2.2 0l1.3-4c.4-1.3 2.6-1.3 3 0l1.3 4c.4 1.3 1.7 1.3 2.2 0 .8-2 1.1-4.5 1.7-6.5.5-1.7 1.3-3 1.3-5C20 5 18.5 3 16 3c-1.5 0-2.5.8-4 .8S9.5 3 8 3z"/>',
+ eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ scale:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.5 9.5a6 6 0 0 1 9 0L15 12H9z"/><path d="M12 12l1-2.5"/>',
+ thermo:'<path d="M14 14.8V4.5a2 2 0 0 0-4 0v10.3a4 4 0 1 0 4 0z"/><path d="M12 11v5"/>',
+ steth:'<path d="M4 3v5a5 5 0 0 0 10 0V3"/><path d="M9 13v2a5 5 0 0 0 10 0v-2"/><circle cx="19" cy="11" r="2"/>',
+ band:'<rect x="1.5" y="8" width="21" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M10 12h.01M14 12h.01M12 10h.01M12 14h.01"/>',
+ smile:'<circle cx="12" cy="12" r="9.5"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/>',
+ brain:'<path d="M12 5a3 3 0 0 0-5.6-1.3A3 3 0 0 0 4 8a3 3 0 0 0-.4 5.6A3.5 3.5 0 0 0 7 19a3 3 0 0 0 5 1.5z"/><path d="M12 5a3 3 0 0 1 5.6-1.3A3 3 0 0 1 20 8a3 3 0 0 1 .4 5.6A3.5 3.5 0 0 1 17 19a3 3 0 0 1-5 1.5z"/><path d="M12 5v15.5M8 10a2.5 2.5 0 0 1 2.5 2.5M16 10a2.5 2.5 0 0 0-2.5 2.5"/>',
+ wind:'<path d="M3 8h10a3 3 0 1 0-3-3"/><path d="M3 16h12a3 3 0 1 1-3 3"/><path d="M3 12h16a2.5 2.5 0 1 0-2.5-2.5"/>',
+ /* thể thao */
+ run:'<circle cx="15" cy="4" r="2"/><path d="M4.5 20l4-2.5 1.5-3.5M14.5 21l-1-5-3-2.5 1-5 3 3h4M11.5 8.5L8 9l-2 3"/>',
+ bike:'<circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M15 6h2l1.5 11M5.5 17L9 9h8M9 9l3.5 8h-7M8 7h3"/>',
+ swim:'<path d="M2 18.5c1.7 0 1.7 1.2 3.3 1.2S7 18.5 8.7 18.5s1.7 1.2 3.3 1.2 1.7-1.2 3.3-1.2 1.7 1.2 3.3 1.2 1.7-1.2 3.4-1.2"/><path d="M2 14c1.7 0 1.7 1.2 3.3 1.2S7 14 8.7 14s1.7 1.2 3.3 1.2 1.7-1.2 3.3-1.2 1.7 1.2 3.3 1.2S20.3 14 22 14"/><circle cx="17" cy="6" r="2"/><path d="M5 11l4.5-4.5 4 3.5"/>',
+ ball:'<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5l4 3-1.5 4.5h-5L8 10.5z"/><path d="M12 7.5v-5M16 10.5l5-1.5M14.5 15l3 4M9.5 15l-3 4M8 10.5L3 9"/>',
+ racket:'<ellipse cx="9.5" cy="9.5" rx="5" ry="6.5" transform="rotate(45 9.5 9.5)"/><path d="M13.3 13.3L20.5 20.5"/><circle cx="19" cy="5" r="2"/>',
+ body:'<circle cx="12" cy="4.5" r="2"/><path d="M4 9.5l8 2 8-2M12 11.5V15M8 21l4-6 4 6"/>',
+ mount:'<path d="M2.5 20l7-12 4 6.5 2.5-4 5.5 9.5z"/><path d="M7.4 11.6l2.1 1.4 2.1-1.4"/>',
+ timer:'<circle cx="12" cy="13.5" r="8"/><path d="M12 9.5v4l2.5 2.5M10 2h4M12 2v3.5"/>',
+ trophy:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8l-1-3H9z"/>',
+ fire:'<path d="M12 22a7 7 0 0 0 7-7c0-4-3-6.5-4-10-1.5 2-2 3.5-2 5.5-1.5-1-2.5-2.5-2.5-4.5C7 8 5 11 5 15a7 7 0 0 0 7 7z"/>',
+ /* học tập */
+ cap:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5M22 9v6"/>',
+ globe:'<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.5 2.6 3.8 5.8 3.8 9.5s-1.3 6.9-3.8 9.5c-2.5-2.6-3.8-5.8-3.8-9.5S9.5 5.1 12 2.5z"/>',
+ bulb:'<path d="M9 18h6M10 21.5h4"/><path d="M12 2.5a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2v.1h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 2.5z"/>',
+ glasses:'<circle cx="6.5" cy="15" r="3.5"/><circle cx="17.5" cy="15" r="3.5"/><path d="M10 15c1.3-1 2.7-1 4 0M3 15l2-8h2M21 15l-2-8h-2"/>',
+ notes:'<rect x="5" y="2.5" width="15" height="19" rx="2"/><path d="M2.5 7h4M2.5 12h4M2.5 17h4M10 7.5h6M10 11.5h6"/>',
+ calc:'<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7v3h-7zM9 13.5h.01M12 13.5h.01M15 13.5h.01M9 17.5h.01M12 17.5h.01M15 17.5h.01"/>',
+ flask:'<path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10"/>',
+ type:'<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+ headset:'<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/>',
+ /* công việc */
+ laptop:'<rect x="4" y="4" width="16" height="12" rx="1.5"/><path d="M2 20h20"/>',
+ brief:'<rect x="2.5" y="7" width="19" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2.5 13h19"/>',
+ mail:'<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M3 6.5l9 6.5 9-6.5"/>',
+ list:'<path d="M10 6h11M10 12h11M10 18h11M3.5 6l1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>',
+ target:'<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5"/>',
+ clock:'<circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/>',
+ cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>',
+ phone:'<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
+ folder:'<path d="M3 6a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ chart:'<path d="M3 3v18h18"/><path d="M7.5 16v-4M11.5 16V8M15.5 16v-6M19.5 16V5"/>',
+ code:'<path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/>',
+ bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+ /* ăn uống */
+ glass:'<path d="M5 3h14l-1.8 16.2A2 2 0 0 1 15.2 21H8.8a2 2 0 0 1-2-1.8z"/><path d="M6 10c2-1 4-1 6 0s4 1 6 0"/>',
+ bottle:'<path d="M10 2h4M10.5 2v3.2L8.3 8A3 3 0 0 0 8 9.4V20a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9.4a3 3 0 0 0-.3-1.4l-2.2-2.8V2M8 13h8"/>',
+ carrot:'<path d="M15 9c-2-2-4.5-1.8-6 0L3 20.3c-.4.5.2 1.1.7.7L15 15c1.8-1.5 2-4 0-6z"/><path d="M15 9l3-3M15 9c0-2.5 1-4.5 3-6M15 9c2.5 0 4.5-1 6-3M9.5 12.5l1.5 1.5M7 15.5l1.5 1.5"/>',
+ bowl:'<path d="M3 11h18a9 7.5 0 0 1-18 0z"/><path d="M7.5 11c0-2.5 2-4 4.5-4M12 11c0-3 2-5.5 5-5.5M9 21h6"/>',
+ utens:'<path d="M6 2v8a2 2 0 0 0 2 2v10M10 2v8a2 2 0 0 1-2 2M8 2v6"/><path d="M18 22V2c-2.5 1.5-3.5 4-3.5 8 0 1.5.8 2.5 2 2.5H18"/>',
+ egg:'<path d="M12 21.5c-4 0-7-2.8-7-7C5 9.2 8.3 2.5 12 2.5s7 6.7 7 12c0 4.2-3 7-7 7z"/>',
+ fish:'<path d="M6.5 12c2.5-4 6-6 9-6 3.5 0 6 3 6.5 6-.5 3-3 6-6.5 6-3 0-6.5-2-9-6zM6.5 12L2 8v8z"/><path d="M17 10.5h.01"/>',
+ wine:'<path d="M8 22h8M12 15v7M6.5 2h11l.5 5a6 6 0 0 1-12 0z"/>',
+ nosmoke:'<path d="M2 15h11v4H2zM16 15h6v4h-6M18 11c0-2.5-2-2.5-2-5M21.5 11c0-2.5-2-2.5-2-5M3 3l18 18"/>',
+ /* tài chính */
+ wallet:'<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M3 5a2 2 0 0 0 2 2h14a2 2 0 0 1 2 2v3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/>',
+ coin:'<circle cx="12" cy="12" r="9.5"/><path d="M15 8.8c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3.2 6 1.6 6 4.8 0 1.4-1.3 2.4-3 2.4-1.4 0-2.6-.6-3.2-1.6M12 5.5v1.8M12 16.7v1.8"/>',
+ piggy:'<path d="M19 9.5c0-.3 0-.5-.1-.7.8-.3 1.5-1 1.6-1.8H19c-1.2-1.3-3.1-2-5.5-2H10C6.1 5 3.5 7.6 3.5 11c0 2 .9 3.6 2.3 4.6L6.5 19h3l.5-2h4l.5 2h3l.7-3.3c.7-.6 1.2-1.4 1.5-2.2H21V10h-2z"/><path d="M16 10h.01M9 8h4"/>',
+ card:'<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/>',
+ trend:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+ receipt:'<path d="M5 2.5v19l2.3-1.5 2.4 1.5 2.3-1.5 2.3 1.5 2.4-1.5 2.3 1.5v-19L16.7 4l-2.4-1.5L12 4 9.7 2.5 7.3 4z"/><path d="M8.5 9h7M8.5 13h7"/>',
+ bank:'<path d="M3 21h18M3 10h18M5 10v11M9.5 10v11M14.5 10v11M19 10v11M3 10l9-6.5 9 6.5"/>',
+ gem:'<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21L8 9l2-6M12 21l4-12-2-6"/>',
+ cart:'<circle cx="8.5" cy="20.5" r="1"/><circle cx="18.5" cy="20.5" r="1"/><path d="M2 2.5h3l2.7 12.4a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L22 6.5H6"/>',
+ /* giấc ngủ */
+ bed:'<path d="M2 4v16M22 20v-6a3 3 0 0 0-3-3h-9v5M2 16h20"/><circle cx="6" cy="12" r="2"/>',
+ alarm:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3L2 6M22 6l-3-3M6.4 19.6L4 22M17.6 19.6L20 22"/>',
+ zzz:'<path d="M3 13h6l-6 7h6M12 4h9l-9 9h9"/>',
+ sunrise:'<path d="M17 18a5 5 0 0 0-10 0M12 2v7M4.2 10.2l1.4 1.4M2 18h2M20 18h2M18.4 11.6l1.4-1.4M22 22H2M8 6l4-4 4 4"/>',
+ lamp:'<path d="M8 2h8l4 10H4z"/><path d="M12 12v8M7 21h10"/>',
+ bath:'<path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path d="M6 12V5a2 2 0 0 1 3.5-1.3M7 20l-1 2M17 20l1 2"/>',
+ nophone:'<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M3 3l18 18"/>',
+ /* sáng tạo */
+ palette:'<path d="M12 2.5a9.5 9.5 0 0 0 0 19c1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.7-1.7h2a5 5 0 0 0 5.1-5c0-4.6-4.3-8.2-9.5-8.2z"/><path d="M7.5 11h.01M10 7h.01M14.5 7h.01M17 10.5h.01"/>',
+ music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+ camera:'<path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2.5h6L16.5 6H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>',
+ brush:'<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L13 14l-3-3z"/><path d="M10 11c-2.2 0-4 1.8-4 4 0 1.5-1 3-3 4 1.5 1.5 4 2 6 2 2.7 0 5-2.2 5-5z"/>',
+ mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/>',
+ film:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/>',
+ game:'<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6l-.7 6A3.5 3.5 0 0 0 8.2 17l.8-1h6l.8 1a3.5 3.5 0 0 0 6.2-2.4l-.7-6A4 4 0 0 0 17.3 5z"/>',
+ spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 3v4M17 5h4M5 17v4M3 19h4"/>',
+ /* gia đình & bạn bè */
+ home:'<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+ gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5"/>',
+ chat:'<path d="M21 12a8.5 8.5 0 0 1-12.4 7.6L3 21l1.4-5.6A8.5 8.5 0 1 1 21 12z"/>',
+ call:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
+ baby:'<circle cx="12" cy="12" r="9.5"/><path d="M9 11h.01M15 11h.01M10 15c1.2.8 2.8.8 4 0M12 2.5c-1.5 1-1.5 3 0 3.5"/>',
+ paw:'<circle cx="5.5" cy="10" r="2"/><circle cx="9" cy="5.5" r="2"/><circle cx="15" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 11c-2.5 0-6 4.5-6 7 0 1.7 1.3 3 3 3 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.7 0 3-1.3 3-3 0-2.5-3.5-7-6-7z"/>',
+ plane:'<path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+ /* thiên nhiên */
+ tree:'<path d="M12 22v-6M12 18l-2.5-2.5M12 16.5l2.5-2.5"/><path d="M12 2a5 5 0 0 0-5 5c-1.8.6-3 2.3-3 4.2A4.8 4.8 0 0 0 8.8 16h6.4a4.8 4.8 0 0 0 4.8-4.8c0-1.9-1.2-3.6-3-4.2a5 5 0 0 0-5-5z"/>',
+ sprout:'<path d="M12 21V11M12 11C12 7 9.5 4.5 5 4.5 5 9 7.5 11 12 11zM12 14c0-3.5 2.5-6 7-6 0 4-2.5 6-7 6zM7 21h10"/>',
+ flower:'<path d="M12 13c-3.3 0-6-2.7-6-6V3l3 2 3-3 3 3 3-2v4c0 3.3-2.7 6-6 6zM12 13v9M12 19.5c-2.5 0-4.5-1.5-5-3.5 2.5 0 4.5 1.5 5 3.5zM12 19.5c2.5 0 4.5-1.5 5-3.5-2.5 0-4.5 1.5-5 3.5z"/>',
+ plant:'<path d="M7 14h10l-1.5 7h-7z"/><path d="M12 14V9M12 9c0-3-2-5-5-5 0 3 2 5 5 5zM12 11.5c0-2.5 2-4.5 5-4.5 0 2.5-2 4.5-5 4.5z"/>',
+ cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/>',
+ wave:'<path d="M2 7c2 0 2-1.5 4-1.5S8 7 10 7s2-1.5 4-1.5S16 7 18 7s2-1.5 4-1.5M2 12.5c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M2 18c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/>',
+ /* khác */
+ flag:'<path d="M4 22V3M4 4h13l-2.5 4.5L17 13H4"/>',
+ check:'<circle cx="12" cy="12" r="9.5"/><path d="M8 12.5l3 3 5-6"/>',
+ hglass:'<path d="M6 2h12M6 22h12M7 2v4l5 6 5-6V2M7 22v-4l5-6 5 6v4"/>',
+ bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+ shirt:'<path d="M8 3L3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c0 1.7-1.8 3-4 3S8 4.7 8 3z"/>',
+ clean:'<path d="M20 3l-8.5 8.5"/><path d="M9 9l6 6-2 2c-1.5 1.5-5.5 3-9 3 0-3.5 1.5-7.5 3-9z"/><path d="M7.5 14.5L5 17M10 16l-2 3"/>',
+ wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>'};
+/* nhóm + từ khoá tìm kiếm (không dấu cũng tìm được) */
+const ICAT=[
+ ['Sức khoẻ',{drop:'nước uống',pill:'thuốc vitamin',heart:'tim yêu sức khoẻ',apple:'táo trái cây',tooth:'răng đánh răng nha khoa',eye:'mắt nhìn',scale:'cân nặng giảm cân',thermo:'nhiệt độ sốt',steth:'bác sĩ khám',band:'băng y tế',smile:'cười vui cảm xúc',brain:'não tâm trí thiền',wind:'thở hít thở thiền gió'}],
+ ['Thể thao',{gym:'tạ tập gym',steps:'bước đi bộ',run:'chạy bộ',bike:'xe đạp đạp xe',swim:'bơi lội',ball:'bóng đá',racket:'cầu lông tennis vợt',body:'yoga giãn cơ',mount:'leo núi đi bộ đường dài',timer:'bấm giờ hẹn giờ',trophy:'cúp thành tích',fire:'lửa năng lượng chuỗi'}],
+ ['Học tập',{book:'sách đọc',pen:'viết bút',cap:'học tốt nghiệp',globe:'ngoại ngữ tiếng anh thế giới',bulb:'ý tưởng',glasses:'kính đọc',notes:'vở ghi chép',calc:'máy tính toán',flask:'khoa học thí nghiệm',type:'chữ từ vựng',headset:'tai nghe podcast nghe'}],
+ ['Công việc',{laptop:'máy tính làm việc',brief:'cặp công việc',mail:'email thư',list:'danh sách việc',target:'mục tiêu',clock:'giờ đồng hồ',cal:'lịch kế hoạch',phone:'điện thoại',folder:'thư mục tài liệu',chart:'biểu đồ báo cáo',code:'lập trình code',bolt:'năng suất tia sét'}],
+ ['Ăn uống',{cup:'cà phê trà',glass:'ly nước',bottle:'chai bình nước',carrot:'rau cà rốt',bowl:'bát salad ăn',utens:'ăn bữa cơm dao nĩa',egg:'trứng bữa sáng',fish:'cá',wine:'rượu bia',nosmoke:'bỏ thuốc lá không hút'}],
+ ['Tài chính',{wallet:'ví tiền',coin:'tiền xu',piggy:'heo tiết kiệm',card:'thẻ ngân hàng',trend:'đầu tư tăng trưởng',receipt:'hoá đơn chi tiêu',bank:'ngân hàng',gem:'kim cương giá trị',cart:'mua sắm giỏ hàng'}],
+ ['Giấc ngủ',{moon:'trăng ngủ tối đêm',sun:'mặt trời sáng',bed:'giường ngủ',alarm:'báo thức dậy sớm',zzz:'ngủ trưa',sunrise:'bình minh dậy sớm',lamp:'đèn tối',bath:'tắm thư giãn',nophone:'không điện thoại'}],
+ ['Sáng tạo',{palette:'vẽ màu',music:'nhạc âm nhạc',camera:'ảnh chụp',brush:'cọ vẽ',mic:'hát thu âm',film:'phim xem',game:'chơi game',spark:'sáng tạo lấp lánh'}],
+ ['Gia đình',{home:'nhà',users:'gia đình bạn bè',gift:'quà tặng',chat:'trò chuyện nhắn tin',call:'gọi điện bố mẹ',baby:'con em bé',paw:'thú cưng chó mèo',plane:'du lịch máy bay'}],
+ ['Thiên nhiên',{leaf:'lá xanh',tree:'cây',sprout:'mầm',flower:'hoa',plant:'tưới cây chậu',cloud:'mây trời',wave:'biển sóng'}],
+ ['Khác',{star:'sao',flag:'cờ',check:'hoàn thành',hglass:'đồng hồ cát',bell:'chuông nhắc',shirt:'áo giặt quần áo',clean:'dọn dẹp quét nhà',wrench:'sửa chữa'}]];
+const ICONS=ICAT.flatMap(([,m])=>Object.keys(m));
+const fold=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+const IKW=Object.fromEntries(ICAT.flatMap(([c,m])=>Object.entries(m).map(([k,w])=>[k,fold(c+' '+w+' '+k)])));
+const ILBL=Object.fromEntries(ICAT.flatMap(([,m])=>Object.entries(m).map(([k,w])=>[k,w.split(' ').slice(0,2).join(' ')])));
 const svg=(i,c='')=>`<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${P[i]||P.star}</svg>`;
 const U={
  lines:'<path d="M4 6h16M4 12h10M4 18h14"/>',
@@ -408,6 +531,20 @@ hcard.addEventListener('click',e=>{
   if(busy){if(!q.includes(w.dataset.id)&&q.length<20)q.push(w.dataset.id);return}
   (w.parentElement.id==='todo'?hCheck:hUncheck)(w.dataset.id)});
 
+/* bảng chọn icon: ô tìm kiếm + chip nhóm + lưới cuộn gọn; dựng lúc mở để sheet nhẹ */
+function iconPicker(ip,cur){
+  const btn=k=>`<button type="button" data-ic="${k}" class="${k===cur?'cur':''}" aria-label="${ILBL[k]}" title="${ILBL[k]}">${svg(k)}</button>`;
+  ip.innerHTML=`<label class="ips">${ui('search')}<input type="search" placeholder="Tìm icon: nước, chạy, sách…" aria-label="Tìm icon" enterkeyhint="search" autocomplete="off"></label>
+    <div class="ipc"><button type="button" class="on" data-c="-1">Tất cả</button>${ICAT.map(([c],i)=>`<button type="button" data-c="${i}">${c}</button>`).join('')}</div><div class="ipg"></div>`;
+  const g=$('.ipg',ip),q=$('input',ip),chips=$('.ipc',ip);let cat=-1;
+  const draw=()=>{const t=fold(q.value.trim());
+    if(t){const ks=ICONS.filter(k=>t.split(/\s+/).every(w=>IKW[k].includes(w)));g.innerHTML=ks.length?`<div class="ipw">${ks.map(btn).join('')}</div>`:'<p class="ipn">Không tìm thấy icon phù hợp</p>';return}
+    g.innerHTML=ICAT.map(([c,m],i)=>cat<0||cat===i?`${cat<0?`<h4>${c}</h4>`:''}<div class="ipw">${Object.keys(m).map(btn).join('')}</div>`:'').join('')};
+  q.oninput=()=>{if(q.value&&cat>=0){cat=-1;$$('button',chips).forEach((x,i)=>x.classList.toggle('on',!i));chips.scrollLeft=0}draw();g.scrollTop=0};
+  q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();q.blur()}};
+  chips.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=+b.dataset.c;q.value='';
+    $$('button',chips).forEach(x=>x.classList.toggle('on',x===b));b.scrollIntoView({inline:'nearest',block:'nearest',behavior:RM?'auto':'smooth'});draw();g.scrollTop=0};
+  draw()}
 function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON.stringify(draft);
   const dirty=()=>JSON.stringify(draft)!==orig;
   openSheet(pn=>{pn.classList.add('he');shGuard=dirty;
@@ -420,15 +557,16 @@ function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON
     const disarm=except=>$$('.rm.arm',el).forEach(b=>{if(b!==except)b.classList.remove('arm')});
     const row=h=>{const r=mk('div','er');r.dataset.id=h.id;r.setAttribute('role','listitem');
       r.innerHTML=`<div class="erw"><button class="gr" type="button" aria-label="Kéo để sắp xếp, hoặc dùng phím mũi tên lên xuống">${ui('grip')}</button><button class="ic" type="button" aria-label="Đổi icon" aria-expanded="false">${svg(h.i)}</button><div class="f"><input class="t1" maxlength="60" placeholder="Tên thói quen" aria-label="Tên thói quen" enterkeyhint="next" autocomplete="off"><input class="s2" maxlength="60" placeholder="Ghi chú (tuỳ chọn)" aria-label="Ghi chú" enterkeyhint="done" autocomplete="off"></div><button class="rm" type="button" aria-label="Xoá thói quen">${ui('trash')}<span>Xoá</span></button></div>
-      <div class="ip">${ICONS.map(k=>`<button type="button" data-ic="${k}" class="${k===h.i?'cur':''}" aria-label="${k}">${svg(k)}</button>`).join('')}</div>`;
+      <div class="ip"></div>`;
       const t1=$('.t1',r),s2=$('.s2',r),ic=$('.erw .ic',r),ip=$('.ip',r),rm=$('.rm',r);
       t1.value=h.t;s2.value=h.s||'';
       t1.oninput=()=>h.t=t1.value;s2.oninput=()=>h.s=s2.value;
       t1.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();s2.focus()}};
       s2.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();s2.blur()}};
       ic.onclick=()=>{const open=!ip.classList.contains('open');$$('.ip.open',el).forEach(x=>{x.classList.remove('open');x.closest('.er').querySelector('.erw .ic').setAttribute('aria-expanded','false')});
-        ip.classList.toggle('open',open);ic.setAttribute('aria-expanded',String(open))};
-      ip.onclick=e=>{const b=e.target.closest('[data-ic]');if(!b)return;h.i=b.dataset.ic;ic.innerHTML=svg(h.i);
+        if(open)iconPicker(ip,h.i);ip.classList.toggle('open',open);ic.setAttribute('aria-expanded',String(open));
+        if(open){const g=$('.ipg',ip),c=$('.cur',g);if(c)g.scrollTop=c.offsetTop-g.clientHeight/2+22;requestAnimationFrame(()=>ip.scrollIntoView({block:'nearest',behavior:RM?'auto':'smooth'}))}};
+      ip.onclick=e=>{const b=e.target.closest('[data-ic]');if(!b)return;h.i=b.dataset.ic;ic.innerHTML=svg(h.i);hap();
         $$('[data-ic]',ip).forEach(x=>x.classList.toggle('cur',x===b));ip.classList.remove('open');ic.setAttribute('aria-expanded','false')};
       /* delete needs two taps: first reveals a red "Xoá" button */
       let tm=0;rm.onclick=()=>{if(!rm.classList.contains('arm')){disarm(rm);rm.classList.add('arm');clearTimeout(tm);tm=setTimeout(()=>rm.classList.remove('arm'),3500);return}
