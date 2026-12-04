@@ -316,7 +316,8 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .sb.on input{color:var(--mute);text-decoration:line-through}
 .sb .rm{color:var(--mute);width:30px;height:30px;display:grid;place-items:center}
 .sb .rm svg.u{width:16px;height:16px}
-.sbn{border:0;background:none;font-size:16px;padding:6px 0;outline:none;width:100%}
+.sbn{border:0;background:none;font-size:16px;padding:8px 12px;margin:2px -12px 0;width:calc(100% + 24px);border-radius:12px;transition:background .15s,box-shadow .15s}
+.sbn:focus,.sbn:focus-visible{outline:none;background:var(--chip);box-shadow:0 0 0 2px var(--gtext)}
 .files{display:flex;flex-direction:column;gap:6px}
 .fz{display:flex;align-items:center;gap:10px;background:var(--chip);border-radius:12px;padding:6px 8px 6px 6px}
 .fz .th2{width:40px;height:40px;border-radius:8px;background:var(--card);display:grid;place-items:center;overflow:hidden;flex:none}
