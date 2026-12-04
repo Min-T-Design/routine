@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.30.1';
+const VER='1.31.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1653,7 +1653,8 @@ $('#calBtn').onclick=()=>openCals(!S.cals.length);
    Kết quả Thêm / Bỏ qua được gửi lại cho Claude (tool_result) ở tin nhắn kế tiếp. Dữ liệu thói quen/công việc hiện tại đi kèm
    dưới dạng tin nhắn hệ thống giữa hội thoại, chỉ khi có thay đổi, để phần đầu hội thoại vẫn dùng được prompt cache. */
 const AIK='moingay-ai';
-/* nhà cung cấp: Claude gọi bằng SDK chính thức; GPT, Gemini và DeepSeek cùng nói "kiểu OpenAI" (POST /chat/completions) nên dùng một bộ gọi fetch chung */
+/* nhà cung cấp: Claude gọi bằng SDK chính thức; GPT, Gemini, DeepSeek, OpenRouter và Groq cùng nói "kiểu OpenAI" (POST /chat/completions) nên dùng một bộ gọi fetch chung.
+   chk: đường dẫn kiểm tra key (mặc định /models); mp: đường dẫn danh sách model; hd: header thêm; free: có gói miễn phí (đổi câu cảnh báo phí) */
 const AIP={
  anthropic:{n:'Claude',co:'Anthropic',ph:'sk-ant-…',url:'https://console.anthropic.com/settings/keys',host:'console.anthropic.com',
   steps:['Mở <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> và đăng nhập (tài khoản Console, khác tài khoản claude.ai).','Vào <b>Billing</b>, nạp một ít tiền và đặt <b>giới hạn chi tiêu</b> hằng tháng.','Vào <b>API keys</b> → <b>Create key</b>, đặt tên “Daily Routine” rồi chép key.'],extra:[]},
@@ -1664,13 +1665,24 @@ const AIP={
   extra:['Với gói miễn phí, Google có thể dùng nội dung chat để cải thiện sản phẩm; gói trả phí thì không.']},
  deepseek:{n:'DeepSeek',co:'DeepSeek',ph:'sk-…',base:'https://api.deepseek.com',
   steps:['Mở <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a> và đăng nhập.','Vào <b>Top up</b>, nạp một ít tiền (không có thẻ thì app không chạy được).','Chọn <b>Create new API key</b>, đặt tên “Daily Routine” rồi chép key.'],
-  extra:['Máy chủ DeepSeek đặt tại Trung Quốc, dữ liệu chat đi qua đó.']}};
+  extra:['Máy chủ DeepSeek đặt tại Trung Quốc, dữ liệu chat đi qua đó.']},
+ /* OpenRouter: một key dùng được hàng trăm model của nhiều hãng, có model miễn phí (hậu tố :free). GET /models công khai nên kiểm tra key bằng GET /key */
+ openrouter:{n:'OpenRouter',co:'OpenRouter',ph:'sk-or-v1-…',base:'https://openrouter.ai/api/v1',chk:'/key',mp:'/models?supported_parameters=tools',free:1,
+  hd:{'HTTP-Referer':'https://min-t-design.github.io/routine/','X-Title':'Daily Routine'},
+  steps:['Mở <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">openrouter.ai/settings/keys</a> và đăng nhập (Google, GitHub hoặc email).','Chọn <b>Create API Key</b>, đặt tên “Daily Routine”. Muốn chắc chắn không tốn tiền, đặt <b>Credit limit</b> là 0 để key chỉ dùng model miễn phí. Chép key.'],
+  extra:['Nếu trợ lý báo lỗi “data policy” khi dùng model miễn phí: vào <a href="https://openrouter.ai/settings/privacy" target="_blank" rel="noopener">Settings → Privacy</a> và cho phép các model miễn phí.','Model miễn phí (tên có “:free”) giới hạn khoảng 20 tin mỗi phút và 50 tin mỗi ngày; tài khoản đã nạp từ 10 USD thì lên 1.000 tin mỗi ngày. Danh sách model miễn phí và giới hạn do OpenRouter đổi theo thời gian.','Bên chạy model miễn phí có thể lưu hoặc dùng nội dung chat để huấn luyện.']},
+ /* Groq: chip LPU, rất nhanh; gói miễn phí không cần thẻ, giới hạn theo phút và theo ngày */
+ groq:{n:'Groq',co:'Groq',ph:'gsk_…',base:'https://api.groq.com/openai/v1',free:1,
+  steps:['Mở <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> và đăng nhập (Google, GitHub hoặc email). Không cần thẻ.','Chọn <b>Create API Key</b>, đặt tên “Daily Routine” rồi chép key (key chỉ hiện một lần).'],
+  extra:['Gói miễn phí giới hạn theo phút và theo ngày (với model mặc định khoảng 30 tin mỗi phút, 1.000 tin mỗi ngày). Groq có thể đổi giới hạn bất cứ lúc nào.']}};
 /* logo gọn (vẽ lại đơn giản, không phải file chính thức) cho nút chọn nhà cung cấp */
 const AII={
  anthropic:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" fill="none" stroke="#d97757" stroke-width="2.5" stroke-linecap="round"/></svg>',
  openai:'<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7.6" y="2.8" width="8.8" height="18.4" rx="4.4"/><rect x="7.6" y="2.8" width="8.8" height="18.4" rx="4.4" transform="rotate(60 12 12)"/><rect x="7.6" y="2.8" width="8.8" height="18.4" rx="4.4" transform="rotate(120 12 12)"/></g></svg>',
  gemini:'<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmg" x1="3" y1="21" x2="21" y2="3" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4285f4"/><stop offset=".55" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/></linearGradient></defs><path fill="url(#gmg)" d="M12 1.5c.7 6 4.5 9.8 10.5 10.5-6 .7-9.8 4.5-10.5 10.5-.7-6-4.5-9.8-10.5-10.5C7.5 11.3 11.3 7.5 12 1.5z"/></svg>',
- deepseek:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4d6bfe" d="M2.5 13.2C2.5 8.9 6.3 5.8 11 5.8c3.1 0 5.7 1.3 7.2 3.6l3.3-1.8-1.2 3.9c.7 1 1.2 2.1 1.2 3.4 0 3.1-3.2 5.3-7.4 5.3H9c-3.9 0-6.5-2.2-6.5-5z"/><circle cx="8.2" cy="12" r="1.2" fill="#fff"/></svg>'};
+ deepseek:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4d6bfe" d="M2.5 13.2C2.5 8.9 6.3 5.8 11 5.8c3.1 0 5.7 1.3 7.2 3.6l3.3-1.8-1.2 3.9c.7 1 1.2 2.1 1.2 3.4 0 3.1-3.2 5.3-7.4 5.3H9c-3.9 0-6.5-2.2-6.5-5z"/><circle cx="8.2" cy="12" r="1.2" fill="#fff"/></svg>',
+ openrouter:'<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#6467f2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h4.2c2.6 0 3.6-5.5 6.3-5.5h4.5M6.7 12c2.6 0 3.6 5.5 6.3 5.5h4.5"/><path d="M15.6 3.8l3 2.7-3 2.7M15.6 14.8l3 2.7-3 2.7"/></g></svg>',
+ groq:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#f55036"/><path d="M15.3 11.6a3.3 3.3 0 1 0-3.3 3.3h3.3v-3.3m0 0v2.7a3.4 3.4 0 0 1-5.6 2.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'};
 const AIM={'claude-opus-5-5':['Claude Opus 5.5','Thông minh nhất · mặc định'],'claude-sonnet-5-5':['Claude Sonnet 5.5','Nhanh, rẻ hơn khoảng một nửa'],'claude-haiku-5-5':['Claude Haiku 5.5','Rẻ nhất, hợp câu hỏi ngắn']};
 let aiCfg={};try{aiCfg=JSON.parse(localStorage.getItem(AIK)||'{}')||{}}catch(e){}
 /* chuẩn hoá cấu hình (bản đầu chỉ có Claude: k và m là chuỗi) */
@@ -1710,9 +1722,9 @@ const aiLabel=(p=aiCfg.p)=>p==='anthropic'?(AIM[aiModel(p)]?.[0]||'Claude'):AIP[
 let aiLib=null,aiCli=null,aiCliK='';
 const aiLoad=()=>aiLib||(aiLib=import('./vendor/anthropic.mjs').then(m=>m.Anthropic).catch(e=>{aiLib=null;throw e}));
 async function aiClient(k=aiKey('anthropic')){const A=await aiLoad();if(!aiCli||aiCliK!==k){aiCli=new A({apiKey:k,dangerouslyAllowBrowser:true,maxRetries:1,timeout:90e3});aiCliK=k}return{A,c:aiCli}}
-/* GPT / Gemini / DeepSeek: fetch thẳng, lỗi mang status để báo cho dễ hiểu */
+/* các nhà kiểu OpenAI: fetch thẳng, lỗi mang status để báo cho dễ hiểu */
 async function aiFetch(p,k,path,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),90e3);
-  try{const r=await fetch(AIP[p].base+path,{method:body?'POST':'GET',headers:{authorization:'Bearer '+k,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:c.signal});
+  try{const r=await fetch(AIP[p].base+path,{method:body?'POST':'GET',headers:{authorization:'Bearer '+k,...(AIP[p].hd||{}),...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:c.signal});
     const txt=await r.text();let j=null;try{j=JSON.parse(txt)}catch(e){}
     if(!r.ok){const m=j&&(j.error?.message||j[0]?.error?.message||j.message);const e=new Error(String(m||txt||'HTTP '+r.status).slice(0,300));e.http=r.status;e.auth=r.status===401||/api key not valid|invalid api key|incorrect api key/i.test(e.message);throw e}
     if(!j)throw Object.assign(new Error('Phản hồi không hợp lệ'),{http:502});return j}
@@ -1723,9 +1735,11 @@ function aiErrH(e,p=aiCfg.p){const co=AIP[p].co,m=String(e.message||'');
   if(e.net==='timeout')return'Trợ lý phản hồi quá lâu. Thử lại nhé.';
   if(e.net)return`Không kết nối được tới ${co}. Kiểm tra mạng rồi thử lại. Nếu mạng vẫn tốt, có thể ${co} chặn gọi trực tiếp từ trình duyệt; thử nhà cung cấp khác.`;
   if(e.auth)return'API key không đúng hoặc đã bị thu hồi. Vào Cài đặt → Trợ lý AI để nhập lại.';
-  if(e.http===402||/quota|billing|balance|insufficient|credit/i.test(m))return`Tài khoản ${co} hết tiền hoặc hết hạn mức. Nạp thêm rồi thử lại.`;
+  if(p==='openrouter'&&/data policy|privacy/i.test(m))return'OpenRouter chặn model miễn phí vì cài đặt quyền riêng tư. Vào openrouter.ai/settings/privacy, cho phép các model miễn phí rồi thử lại.';
+  if(AIP[p].free&&e.http===429)return/per.?day|daily|RPD|TPD/i.test(m)?`Đã hết lượt miễn phí hôm nay của ${co}. Mai thử lại, hoặc đổi sang nhà cung cấp khác.`:`Đang chạm giới hạn miễn phí của ${co} (theo phút). Đợi chừng một phút rồi thử lại.`;
+  if(e.http===402||/quota|billing|balance|insufficient|credit/i.test(m))return`Tài khoản ${co} hết tiền hoặc hết hạn mức. Nạp thêm rồi thử lại${AIP[p].free?', hoặc chọn model miễn phí trong Cài đặt':''}.`;
   if(e.http===403)return'Key này không có quyền dùng model đã chọn. Thử đổi model trong Cài đặt.';
-  if(e.http===404)return'Model không có sẵn cho tài khoản này. Thử đổi model trong Cài đặt.';
+  if(e.http===404)return`Model không có sẵn${AIP[p].free?' (model miễn phí có thể đã bị gỡ)':' cho tài khoản này'}. Thử đổi model trong Cài đặt.`;
   if(e.http===429)return'Gửi nhanh quá giới hạn của tài khoản. Đợi một lát rồi thử lại.';
   if(e.http>=500)return`Máy chủ ${co} đang bận. Thử lại sau ít phút.`;
   return'Yêu cầu bị từ chối: '+m.slice(0,160)}
@@ -1741,15 +1755,33 @@ function aiErr(A,e){if(e&&(e.http||e.net))return aiErrH(e);
   if(e instanceof A.InternalServerError||(e instanceof A.APIError&&e.status>=500))return'Máy chủ Anthropic đang bận. Thử lại sau ít phút.';
   return'Có lỗi: '+String(e?.message||e).slice(0,160)}
 const aiIsAuth=(A,e)=>!!(e&&e.auth)||!!(A&&e instanceof A.AuthenticationError);
-/* danh sách model của GPT / Gemini / DeepSeek lấy từ chính tài khoản của người dùng (GET /models), nên không lỗi thời; lọc bớt model không chat được */
-const AI_BAD=/embed|audio|realtime|image|tts|transcribe|whisper|moderation|search|instruct|codex|dall|sora|vision|live|aqa|robotics|imagen|veo|learnlm|gemma|computer-use|deep-research/i;
-const aiPickList=(p,j)=>{const ids=(j.data||j.models||[]).map(m=>String(m.id||m.name||'').replace(/^models\//,'')).filter(Boolean);
+/* danh sách model lấy từ chính tài khoản của người dùng (GET /models), nên không lỗi thời; lọc bớt model không chat được.
+   OpenRouter: chỉ model gọi được tool (để tạo thói quen/công việc); model miễn phí lên đầu, sau đó là model trả phí của các hãng lớn
+   (để danh sách và bản đồng bộ không quá dài). openrouter/free là bộ định tuyến tự chọn một model miễn phí có tool. */
+const AI_BAD=/embed|audio|realtime|image|tts|transcribe|whisper|moderation|search|instruct|codex|dall|sora|vision|live|aqa|robotics|imagen|veo|learnlm|gemma|computer-use|deep-research|guard|orpheus|compound|playai/i;
+const AI_ORV=/^(openai|anthropic|google|deepseek|meta-llama|mistralai|qwen|x-ai|moonshotai|z-ai)\//;
+const aiNum=(a,b)=>b.localeCompare(a,'en',{numeric:true});
+const aiPickList=(p,j)=>{const arr=j.data||j.models||[];
+  if(p==='openrouter'){const fr=m=>/:free$/.test(m.id)||(m.pricing&&+m.pricing.prompt===0&&+m.pricing.completion===0);
+    const ok=arr.filter(m=>m&&typeof m.id==='string'&&!/^openrouter\//.test(m.id)&&(!m.supported_parameters||m.supported_parameters.includes('tools')));
+    const free=ok.filter(fr).map(m=>m.id).sort(aiNum),paid=ok.filter(m=>!fr(m)&&AI_ORV.test(m.id)&&!/image|audio|search|deep-research/i.test(m.id)).map(m=>m.id).sort(aiNum);
+    return[...new Set(['openrouter/free',...free,...paid])]}
+  const ids=arr.filter(m=>!m||m.active!==false).map(m=>String(m.id||m.name||'').replace(/^models\//,'')).filter(Boolean);
   const ok=ids.filter(i=>(p==='openai'?/^(gpt-|o\d)/.test(i):p==='gemini'?/^gemini-/.test(i):true)&&!AI_BAD.test(i));
-  return[...new Set(ok)].sort((a,b)=>b.localeCompare(a,'en',{numeric:true}))};
+  return[...new Set(ok)].sort(aiNum)};
+const aiFree=(p,id)=>p==='openrouter'&&(/:free$/.test(id)||id==='openrouter/free');
 /* mặc định: model nhỏ, nhanh, rẻ, không đánh dấu preview/ngày tháng, bản mới nhất */
-function aiDefault(p,L){if(!L.length)return'';const clean=L.filter(i=>!/preview|exp|-\d{4}-\d\d-\d\d$|-\d{3,}$|latest|lite/i.test(i));const pool=clean.length?clean:L;
+function aiDefault(p,L){if(!L.length)return'';
+  /* ưu tiên theo hãng/cỡ model đã biết gọi tool tốt và viết tiếng Việt ổn; không có thì lấy theo quy tắc chung (OpenRouter: bộ định tuyến miễn phí) */
+  const pref=p==='openrouter'?[/gemma-4-31b.*:free$/,/nemotron.*super.*:free$/,/(llama|qwen|mistral|deepseek|glm|kimi|gpt-oss).*:free$/,/gemma.*:free$/,/^openrouter\/free$/]
+    :p==='groq'?[/^openai\/gpt-oss-120b$/,/gpt-oss-20b$/,/llama-3\.3-70b/,/llama-4/,/qwen/]:[];
+  for(const r of pref){const hit=L.find(i=>r.test(i));if(hit)return hit}
+  const clean=L.filter(i=>!/preview|exp|-\d{4}-\d\d-\d\d$|-\d{3,}$|latest|lite/i.test(i));const pool=clean.length?clean:L;
   const cheap=pool.filter(i=>p==='deepseek'?/chat/.test(i):/(^|-)mini($|-)|flash/i.test(i));return(cheap[0]||pool[0])}
-function aiSetModels(p,j){const L=aiPickList(p,j);aiCfg.l[p]=L;if(!L.includes(aiCfg.m[p]))aiCfg.m[p]=aiDefault(p,L);aiSave()}
+function aiSetModels(p,j){const L=aiPickList(p,j);aiCfg.l[p]=L;if(!L.includes(aiCfg.m[p]))aiCfg.m[p]=aiDefault(p,L);(aiCfg.lt||(aiCfg.lt={}))[p]=Date.now();aiSave()}
+/* model miễn phí của OpenRouter đổi thường xuyên: mở chat hay Cài đặt thì lặng lẽ tải lại danh sách nếu đã cũ hơn 12 giờ */
+async function aiRefresh(p,cb){if(p!=='openrouter'||!aiKey(p)||Date.now()-((aiCfg.lt||{})[p]||0)<432e5)return;
+  try{const j=await aiFetch(p,aiKey(p),AIP[p].mp);if(aiPickList(p,j).length>1){aiSetModels(p,j);cb&&cb()}}catch(e){}}
 
 const AI_SYS=`Bạn là trợ lý trong app Daily Routine, app theo dõi thói quen hằng ngày và công việc của một người. Trả lời bằng tiếng Việt, ngắn gọn, ấm áp, xưng "mình", gọi người dùng bằng tên nếu biết, không thì "bạn".
 
@@ -1821,7 +1853,7 @@ function aiResults(){const last=[...AI.ui].reverse().find(m=>m.r==='a');if(!last
 function aiPlainMsgs(){const out=[];for(const m of AI.msgs){if(m.role==='system'){const u=out[out.length-1];if(u&&u.role==='user')u.content=[...u.content,{type:'text',text:'[Dữ liệu hiện tại của người dùng]\n'+m.content}];continue}
   out.push(m.role==='user'?{...m,content:[...m.content]}:{...m,content:m.content.filter(b=>b.type!=='fallback')})}return out}
 
-/* GPT / Gemini / DeepSeek: lịch sử lưu theo định dạng Claude được đổi sang messages kiểu OpenAI (tool_result → role tool, tin nhắn hệ thống giữa hội thoại → gộp vào tin người dùng) */
+/* các nhà kiểu OpenAI: lịch sử lưu theo định dạng Claude được đổi sang messages kiểu OpenAI (tool_result → role tool, tin nhắn hệ thống giữa hội thoại → gộp vào tin người dùng) */
 const AI_OTOOLS=()=>{const strip=o=>Array.isArray(o)?o.map(strip):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>k!=='additionalProperties').map(([k,v])=>[k,strip(v)])):o;
   return AI_TOOLS.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:strip(t.input_schema)}}))};
 function aiToOAI(){const out=[{role:'system',content:AI_SYS}];
@@ -1832,8 +1864,11 @@ function aiToOAI(){const out=[{role:'system',content:AI_SYS}];
     const t=m.content.filter(b=>b.type==='text').map(b=>b.text).join('\n'),calls=m.content.filter(b=>b.type==='tool_use').map(b=>({id:b.id,type:'function',function:{name:b.name,arguments:JSON.stringify(b.input||{})}}));
     out.push(calls.length?{role:'assistant',content:t||null,tool_calls:calls}:{role:'assistant',content:t})}
   return out}
-function aiFromOAI(j){const ch=j.choices&&j.choices[0];if(!ch)throw Object.assign(new Error('Phản hồi trống'),{http:502});const m=ch.message||{},content=[];
-  if(m.content)content.push({type:'text',text:String(m.content)});
+function aiFromOAI(j){const ch=j.choices&&j.choices[0];
+  /* OpenRouter có thể trả lỗi của bên chạy model trong thân 200 */
+  if(!ch){const er=j.error;throw Object.assign(new Error(String(er?.message||'Phản hồi trống').slice(0,300)),{http:+er?.code||502})}const m=ch.message||{},content=[];
+  /* vài model (Qwen, DeepSeek R1…) để phần suy nghĩ trong <think>…</think>: bỏ đi */
+  const tx=String(m.content||'').replace(/<think>[\s\S]*?(<\/think>|$)/g,'').trim();if(tx)content.push({type:'text',text:tx});
   for(const t of m.tool_calls||[]){let inp={};try{inp=JSON.parse(t.function?.arguments||'{}')}catch(e){}content.push({type:'tool_use',id:t.id||'call_'+uid(),name:t.function?.name||'',input:inp&&typeof inp==='object'?inp:{}})}
   const fr=ch.finish_reason;return{content,stop_reason:fr==='length'?'max_tokens':fr==='content_filter'?'refusal':content.some(b=>b.type==='tool_use')?'tool_use':'end_turn'}}
 
@@ -1917,11 +1952,11 @@ function aiChat(pn){pn.className='pn ai';aiPn=pn;
   go.onclick=send;$('#aiX',pn).onclick=()=>closeSheet();
   $('#aiNew',pn).onclick=()=>{if(AI.busy)return;aiNew();aiDraw(false);I.focus()};
   shGuard=()=>!!I.value.trim();
-  aiDraw(true);if(aiCfg.p==='anthropic')aiLoad().catch(()=>{})}
+  aiDraw(true);if(aiCfg.p==='anthropic')aiLoad().catch(()=>{});aiRefresh(aiCfg.p)}
 /* màn hướng dẫn nhập key (lần đầu, hoặc từ Cài đặt): chọn nhà cung cấp rồi làm theo các bước của nhà đó */
 const aiChips=(cur,attr)=>Object.entries(AIP).map(([id,v])=>`<button type="button" class="chip pvc${cur===id?' on':''}" ${attr}="${id}" aria-pressed="${cur===id}"><span class="pvi">${AII[id]}</span>${v.n}</button>`).join('');
 function aiSetup(pn,fromSettings,pv){pv=AIP[pv]?pv:aiCfg.p;const V=AIP[pv];pn.className='pn ai aisu';aiPn=pn;
-  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('aistar')}</div><div class="aht"><h2>Kết nối trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[pv]}</span>Dùng ${V.n} của ${V.co}</small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
+  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('aistar')}</div><div class="aht"><h2>Kết nối trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[pv]}</span>Dùng ${V.n}${V.n===V.co?"":" của "+V.co}</small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
   <div class="ail">
     <div class="chips aipv" role="group" aria-label="Nhà cung cấp AI">${aiChips(pv,'data-p')}</div>
     <p class="m">Daily Routine không có máy chủ AI riêng, nên trợ lý dùng <b>API key ${V.co} của chính bạn</b>. Mỗi tin nhắn được gửi thẳng từ máy này tới ${V.co}.</p>
@@ -1931,7 +1966,7 @@ function aiSetup(pn,fromSettings,pv){pv=AIP[pv]?pv:aiCfg.p;const V=AIP[pv];pn.cl
     <div class="aiwarn">${ui('help')}<div><b>Đọc trước khi dùng</b><ul>
       <li>${aikOn()&&cloud.key?'Key được mã hoá rồi đồng bộ sang các máy khác của bạn (đang bật trong Cài đặt). Không có trong file sao lưu.':'Key chỉ lưu trên máy này, không có trong file sao lưu. Muốn dùng trên máy khác: bật “Đồng bộ key giữa các máy” trong Cài đặt → Trợ lý AI.'}</li>
       <li>Ai mở được app trên máy này đều dùng được key. Đừng nhập trên máy dùng chung.</li>
-      <li>Mỗi tin nhắn tính phí vào tài khoản ${V.co} của bạn: thường vài trăm đồng với model nhỏ, nhiều hơn với model lớn. Đổi model trong Cài đặt.</li>
+      <li>${V.free?`Dùng model miễn phí thì không mất tiền, nhưng có giới hạn số tin mỗi phút và mỗi ngày. Model trả phí tính vào tài khoản ${V.co} của bạn.`:`Mỗi tin nhắn tính phí vào tài khoản ${V.co} của bạn: thường vài trăm đồng với model nhỏ, nhiều hơn với model lớn. Đổi model trong Cài đặt.`}</li>
       <li>Khi chat, tên các thói quen và công việc của bạn được gửi tới ${V.co} để trợ lý trả lời. Ghi chú và tập tin thì không.</li>
       ${V.extra.map(x=>`<li>${x}</li>`).join('')}
       <li>Lỡ lộ key: xoá key đó ở trang quản lý của ${V.co}, rồi tạo key mới.</li></ul></div></div>
@@ -1947,7 +1982,7 @@ function aiSetup(pn,fromSettings,pv){pv=AIP[pv]?pv:aiCfg.p;const V=AIP[pv];pn.cl
     go.disabled=true;go.textContent='Đang kiểm tra…';let A=null,list=null;
     /* kiểm tra key bằng lệnh miễn phí (xem thông tin / danh sách model), không tốn token */
     try{if(pv==='anthropic'){const r=await aiClient(k);A=r.A;await r.c.models.retrieve(aiModel('anthropic'))}
-      else{list=await aiFetch(pv,k,'/models');if(!aiPickList(pv,list).length)throw Object.assign(new Error('Key này chưa có model chat nào để dùng.'),{http:400})}
+      else{if(V.chk)await aiFetch(pv,k,V.chk);list=await aiFetch(pv,k,V.mp||'/models');if(!aiPickList(pv,list).length)throw Object.assign(new Error('Key này chưa có model chat nào để dùng.'),{http:400})}
       if(aiCfg.p!==pv){aiCfg.p=pv;aiNew()}aiCfg.k[pv]=k;if(list)aiSetModels(pv,list);aiSave();hap('ok');toast(aikOn()&&cloud.key?'Đã lưu và đồng bộ API key':'Đã lưu API key trên máy này','check');
       if(fromSettings){closeSheet(true);openSettings();return}shGuard=null;aiChat(pn);setTimeout(()=>$('#aiIn',pn)?.focus(),50)}
     catch(e){if(pv==='anthropic')aiCli=null;M.textContent=aiIsAuth(A,e)?'Key không đúng hoặc đã bị thu hồi. Chép lại key từ trang quản lý nhé.':pv==='anthropic'?aiErr(A,e):aiErrH(e,pv);M.classList.add('bad');hap('warn');go.disabled=false;go.textContent='Lưu và bắt đầu'}};
@@ -1956,7 +1991,7 @@ function openAI(setup){openSheet(pn=>{if(setup||!aiKey())aiSetup(pn,setup==='set
 /* nhóm Trợ lý AI trong Cài đặt: nhà cung cấp, key của nhà đó, model, xoá key */
 function drawAIGroup(box){const p=aiCfg.p,V=AIP[p],k=aiKey(),L=aiCfg.l[p]||[];
   const modelRow=p==='anthropic'?`<div class="chips" id="sAIM">${Object.entries(AIM).map(([id,[n]])=>`<button type="button" class="chip${aiModel(p)===id?' on':''}" data-m="${id}" aria-pressed="${aiModel(p)===id}">${n.replace('Claude ','')}</button>`).join('')}</div><small class="aims">${AIM[aiModel(p)][1]}</small>`
-    :L.length?`<select class="aisel" id="sAIS" aria-label="Model ${V.n}">${(L.includes(aiModel(p))?L:[aiModel(p),...L]).map(i=>`<option value="${aiEsc(i)}"${i===aiModel(p)?' selected':''}>${aiEsc(i)}</option>`).join('')}</select><small class="aims">Danh sách lấy từ tài khoản ${V.co} của bạn. Model nhỏ rẻ và nhanh hơn.</small>`
+    :L.length?`<select class="aisel" id="sAIS" aria-label="Model ${V.n}">${(L.includes(aiModel(p))?L:[aiModel(p),...L]).map(i=>`<option value="${aiEsc(i)}"${i===aiModel(p)?' selected':''}>${aiEsc(i==='openrouter/free'?'Tự chọn model miễn phí (openrouter/free)':i)}${aiFree(p,i)&&i!=='openrouter/free'?' · miễn phí':''}</option>`).join('')}</select><small class="aims">${p==='openrouter'?'Model có “miễn phí” không tốn tiền nhưng giới hạn số tin mỗi ngày; danh sách tự cập nhật. Model khác tính vào credit OpenRouter.':p==='groq'?'Danh sách lấy từ tài khoản Groq của bạn. Mọi model đều dùng được với gói miễn phí, mỗi model có giới hạn riêng.':`Danh sách lấy từ tài khoản ${V.co} của bạn. Model nhỏ rẻ và nhanh hơn.`}</small>`
     :`<small class="aims">${k?'Chưa tải được danh sách model. Nhập lại key để tải.':'Nhập key để tải danh sách model.'}</small>`;
   box.innerHTML=`<div class="si sx"><div>Nhà cung cấp<div class="chips" id="sAIP">${aiChips(p,'data-p')}</div></div></div>`
     +navRow('sAIK','aistar','API key '+V.co,k?(aikOn()&&cloud.key?'Đã lưu, đồng bộ giữa các máy ':'Đã lưu trên máy này ')+aiMask(k):'Chưa có. Chạm để thêm và xem hướng dẫn')
@@ -1971,6 +2006,7 @@ function drawAIGroup(box){const p=aiCfg.p,V=AIP[p],k=aiKey(),L=aiCfg.l[p]||[];
     drawAIGroup(box)};
   $$('[data-p]',box).forEach(b=>b.onclick=()=>{if(aiCfg.p===b.dataset.p)return;aiCfg.p=b.dataset.p;aiSave();aiNew();drawAIGroup(box)});
   $('#sAIK',box).onclick=()=>{closeSheet(true);openAI('settings')};
+  aiRefresh(p,()=>{if(box.isConnected&&aiCfg.p===p)drawAIGroup(box)});
   $$('[data-m]',box).forEach(b=>b.onclick=()=>{aiCfg.m.anthropic=b.dataset.m;aiSave();drawAIGroup(box)});
   const sel=$('#sAIS',box);if(sel)sel.onchange=()=>{aiCfg.m[p]=sel.value;aiSave()};
   const x=$('#sAIX',box);if(x){let armed=false;x.onclick=()=>{if(!armed){armed=true;$('small',x).textContent='Bấm lần nữa để xoá';return}
@@ -2025,7 +2061,7 @@ const TSTEP={
   mot:{el:()=>$('#motT'),t:'Lời động viên',p:'Mỗi lần mở tab và mỗi khi xong một việc sẽ có câu mới. Xong hết việc đến hạn để thấy pháo tay.'},
   seg:{el:()=>$('#tcard .tseg'),t:'Hôm nay hoặc cả tuần',p:'Chuyển sang Tuần để xem mọi việc đến hạn trong 7 ngày, kèm biểu đồ deadline.'},
   chart:{el:()=>firstOf('#tch'),t:'Biểu đồ deadline',p:'Mỗi cột là một ngày: xanh là đã xong, xám là còn lại, đỏ là quá hạn. Chạm một cột để lọc việc ngày đó, vuốt ngang để đổi tuần.'}};
-const AISTEP={el:()=>$('#aiBtn'),t:'Trợ lý AI',p:'Chạm để chat: nhờ tạo thói quen hay thêm việc bằng lời bình thường, hoặc xin gợi ý nhanh. Lần đầu cần nhập API key của bạn (Claude, GPT, Gemini hoặc DeepSeek).'};
+const AISTEP={el:()=>$('#aiBtn'),t:'Trợ lý AI',p:'Chạm để chat: nhờ tạo thói quen hay thêm việc bằng lời bình thường, hoặc xin gợi ý nhanh. Lần đầu cần nhập API key của bạn (Claude, GPT, Gemini, DeepSeek, OpenRouter hoặc Groq; hai nhà cuối có gói miễn phí).'};
 const TOURS={
  ai:[AISTEP],taskw:[TSTEP.seg],taskc:[TSTEP.chart],taskm:[TSTEP.mot],
  habit:[
