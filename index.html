@@ -362,7 +362,7 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pin1{width:100%;border:0;border-radius:12px;background:var(--chip);padding:12px;font-size:16px;margin-top:10px;font-family:ui-monospace,Menlo,monospace}
 .mb{flex:none;font-size:14px;font-weight:600;color:var(--gtext);background:var(--gsoft);padding:8px 12px;border-radius:999px}
 .mb:disabled{opacity:.5}
-.si small{word-break:break-all}
+.si small{overflow-wrap:anywhere}
 /* date/time picker */
 .pk{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.28);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
 .pk.open{opacity:1}
@@ -515,9 +515,29 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .cols button.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
 .cols button:active{transform:scale(.9)}
 .cm .si{margin-top:10px}
-.sw2{width:46px;height:28px;border-radius:99px;background:var(--faint);position:relative;flex:none;transition:background .2s}
-.sw2::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .25s var(--E)}
-.si.on .sw2{background:var(--green)}.si.on .sw2::after{transform:translateX(18px)}
+/* công tắc kiểu iOS: mọi mục bật/tắt (.si.tg role=switch) */
+.sw2{width:51px;height:31px;border-radius:99px;background:var(--faint);position:relative;flex:none;transition:background .25s}
+.sw2::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.04);transition:transform .3s var(--E),width .2s var(--E)}
+.si.on .sw2{background:var(--green)}.si.on .sw2::after{transform:translateX(20px)}
+.si.tg:active .sw2::after{width:33px}.si.tg.on:active .sw2::after{transform:translateX(14px)}
+.si.tg[aria-busy=true]{pointer-events:none}.si.tg[aria-busy=true] .sw2{opacity:.6}
+.si.tg.arm small{color:var(--red)}
+/* cài đặt: nhóm thẻ bo góc kiểu iOS */
+.stg{--sep:color-mix(in srgb,var(--ink) 9%,transparent)}
+.stg .sh2{margin:22px 4px 0}
+.stg .sl{background:var(--chip);border-radius:16px;padding:0 14px;gap:0;margin-top:8px}
+.stg .sl>.si{border-bottom:0;padding:12px 0;min-height:52px}
+.stg .sl>*+*{border-top:1px solid var(--sep)}
+.stg .sn{margin:7px 4px 0;font-size:12.5px;color:var(--mute);line-height:1.4}
+.stg .nmf{cursor:text}.stg .nmf div{flex:none}
+.stg .nmf input{flex:1;min-width:0;border:0;background:none;outline:none;text-align:right;font-size:16px;color:var(--ink);padding:4px 0}
+.stg .nmf input::placeholder{color:var(--mute)}
+.stg .nv2 svg.u:last-child{color:var(--faint);width:18px;height:18px;flex:none}
+.stg .sx{padding:2px 0 12px}.stg .sx .chips{margin-top:8px}.stg .si.sx{padding-top:12px}
+.stg .sx .pin1,.stg .sx .paste{background:var(--card)}
+.stg .si.sx>div{font-size:14px;color:var(--mute)}.stg .sx .chip:not(.on){background:var(--card);color:var(--ink)}
+.stg .dzg{margin-top:26px}
+.stg .si small.key{word-break:break-all}
 p.m.bad{color:var(--red);margin:12px 0 0}
 /* onboarding: full-screen intro shown once on first launch (swipeable slides, scroll-snap) */
 .ob{position:fixed;inset:0;z-index:100;background:var(--bg);overscroll-behavior:contain;opacity:1;transition:opacity .45s var(--E),transform .45s var(--E)}
