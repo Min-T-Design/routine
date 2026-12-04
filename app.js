@@ -159,6 +159,10 @@ const U={
  gear:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
  habit:'<circle cx="12" cy="12" r="9.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
  task:'<path d="M3 17l2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/>',
+ tf_habit:'<defs><mask id="tf-habit" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><g fill="#fff" stroke="#fff"><circle cx="12" cy="12" r="9.5"/></g><g fill="none" stroke="#000" stroke-width="2"><path d="M8.3 12.4l2.7 2.7 4.8-5.2"/></g></mask></defs><g mask="url(#tf-habit)" fill="currentColor" stroke="currentColor"><circle cx="12" cy="12" r="9.5"/></g>',
+ tf_task:'<defs><mask id="tf-task" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><g fill="#fff" stroke="#fff"><rect x="2.5" y="2.6" width="7.4" height="7.4" rx="2.2"/><rect x="2.5" y="14" width="7.4" height="7.4" rx="2.2"/></g><g fill="none" stroke="#000" stroke-width="2"><path d="M4.4 6.4l1.4 1.4 2.4-2.6M4.4 17.8l1.4 1.4 2.4-2.6"/></g></mask></defs><g mask="url(#tf-task)" fill="currentColor" stroke="currentColor"><rect x="2.5" y="2.6" width="7.4" height="7.4" rx="2.2"/><rect x="2.5" y="14" width="7.4" height="7.4" rx="2.2"/></g><path d="M13.5 6.3h7.5M13.5 12h7.5M13.5 17.7h7.5" stroke-width="2.4"/>',
+ tf_cal:'<defs><mask id="tf-cal" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><g fill="#fff" stroke="#fff"><rect x="3" y="4" width="18" height="18" rx="2.5"/></g><g fill="none" stroke="#000" stroke-width="2"><path d="M3 10h18" stroke-width="1.7"/><path d="M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 18h.01M12 18h.01" stroke-width="2.4"/></g></mask></defs><g mask="url(#tf-cal)" fill="currentColor" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2.5"/></g><path d="M16 2v4M8 2v4" stroke-width="2"/>',
+ tf_note:'<defs><mask id="tf-note" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><g fill="#fff" stroke="#fff"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/></g><g fill="none" stroke="#000" stroke-width="2"><path d="M14 1.5v4.5a2 2 0 0 0 2 2h4.5" stroke-width="1.7"/><path d="M16 13H8M16 17H8M10 9H8"/></g></mask></defs><g mask="url(#tf-note)" fill="currentColor" stroke="currentColor"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/></g>',
  note:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',
  trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
  pin:'<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
@@ -1975,7 +1979,7 @@ $('#aiBtn').innerHTML=`<span class="aig" aria-hidden="true"></span>${ui('aistar'
 
 /* ================= shell ================= */
 const VIEWS={habit:'Thói quen',task:'Công việc',cal:'Lịch',note:'Ghi chú'};let view='habit';
-$$('.tab').forEach(b=>{b.innerHTML=ui(b.dataset.v)+`<span>${VIEWS[b.dataset.v]}</span>`;b.onclick=()=>{clearTimeout(tapT);show(b.dataset.v)}});
+$$('.tab').forEach(b=>{const v=b.dataset.v;b.innerHTML=`<svg viewBox="0 0 24 24" class="u" aria-hidden="true"><g class="io">${U[v]}</g><g class="if">${U['tf_'+v]}</g></svg><span>${VIEWS[v]}</span>`;b.onclick=()=>{clearTimeout(tapT);show(b.dataset.v)}});
 /* glass lens: slides to the active tab; press and drag along the bar to scrub between tabs (like iOS) */
 const tabsEl=$('#tabs'),lens=$('.lens',tabsEl);
 function placeLens(b,x){if(!b)return;const w=b.offsetWidth;lens.style.width=w+'px';
