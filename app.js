@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.34.0';
+const VER='1.35.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2126,9 +2126,11 @@ $('#aiBtn').innerHTML=`<span class="aig" aria-hidden="true"></span>${ui('aistar'
 const VIEWS={habit:'Thói quen',task:'Công việc',cal:'Lịch',note:'Ghi chú'};let view='habit';
 $$('.tab').forEach(b=>{const v=b.dataset.v;b.innerHTML=`<svg viewBox="0 0 24 24" class="u" aria-hidden="true"><g class="io">${U[v]}</g><g class="if">${U['tf_'+v]}</g></svg><span>${VIEWS[v]}</span>`;b.onclick=()=>{clearTimeout(tapT);show(b.dataset.v)}});
 /* glass lens: slides to the active tab; press and drag along the bar to scrub between tabs (like iOS) */
-const tabsEl=$('#tabs'),lens=$('.lens',tabsEl);
+const tabsEl=$('#tabs'),lens=$('.lens',tabsEl);let restT=0;
 function placeLens(b,x){if(tabsEl.classList.contains('ai')){b=$('#aiBtn');x=null}if(!b)return;const w=b.offsetWidth;lens.style.width=w+'px';
-  const max=tabsEl.clientWidth-5-w,px=x==null?b.offsetLeft:Math.max(5,Math.min(max,x-w/2));lens.style.translate=`${px}px 0`}
+  const max=tabsEl.clientWidth-5-w,px=x==null?b.offsetLeft:Math.max(5,Math.min(max,x-w/2));lens.style.translate=`${px}px 0`;
+  /* pill chỉ hiện lúc trượt sang tab mới (hoặc đang kéo); tới nơi thì mờ đi, tab đang mở chỉ còn icon đặc + chữ neon */
+  tabsEl.classList.remove('rest');clearTimeout(restT);if(x==null)restT=setTimeout(()=>{if(!tabsEl.classList.contains('drag'))tabsEl.classList.add('rest')},750)}
 /* mở Trợ lý AI: kính thu nhỏ trượt vào dưới ngôi sao rồi mờ hẳn, tab đang mở thôi sáng; đóng AI: kính hiện lại từ ngôi sao và trượt về tab */
 let lensT=0;
 function lensAI(on){const t=document.getElementById('tabs');if(!t||t.classList.contains('ai')===on)return;clearTimeout(lensT);
