@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.17.0';
+const VER='1.17.1';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1461,8 +1461,8 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
     catch(err){bad=true;msg='Không làm mới được'}
     const left=650-(Date.now()-t0);if(left>0)await new Promise(r=>setTimeout(r,left));
     if(!busy&&!tbusy&&!sheetOpen()){if(v==='habit')renderHabits();else if(v==='task')renderTasks();else if(v==='cal')renderCal();else renderNotes()}
-    reset();busyR=false;if(!info)hap(bad?'warn':'ok');toast(msg,bad||info?null:'check')}
-  const end=()=>{if(!g)return;const{on,p}=g;g=null;if(!on)return;if(p>=TH&&!sheetOpen())run(view);else reset()};
+    reset();busyR=false;if(bad)hap('warn');toast(msg,bad||info?null:'check')}
+  const end=()=>{if(!g)return;const{on,p}=g;g=null;if(!on)return;if(p>=TH&&!sheetOpen()){hap('ok');run(view)}else reset()};   // thả tay để làm mới: rung xác nhận ngay lúc thả
   document.addEventListener('touchend',end);document.addEventListener('touchcancel',()=>{if(g?.on){g=null;reset()}else g=null})}
 
 function tick(){checkRem();if(busy||tbusy||sheetOpen())return;if(pendingRemote)applyRemote(pendingRemote);if(cloud.key&&Date.now()-lastPull>60e3)cloudPull();const t=key(new Date());
