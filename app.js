@@ -254,9 +254,12 @@ function motSet(anim,el=MOTS.habit){const txt=motPick(),motW=$('.mw',el),old=mot
   const w0=motW.getBoundingClientRect().width,nb=mk('b','nx');nb.textContent=txt;motW.appendChild(nb);
   const pad=parseFloat(getComputedStyle(motW).paddingLeft)*2,w1=nb.getBoundingClientRect().width+pad;
   old.classList.add('out');old.style.position='absolute';old.style.left=pad/2+'px';old.style.top='0';
-  const D=760,ez='cubic-bezier(.3,1.25,.45,1)';
-  old.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-100%)',opacity:0}],{duration:D*.6,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'});
-  nb.animate([{transform:'translateY(100%)',opacity:0},{transform:'translateY(0)',opacity:1}],{duration:D,delay:120,easing:ez,fill:'backwards'});
+  /* giống số lăn ở khối chuỗi ngày: chữ cũ và mới trượt cùng một nhịp, cùng easing; chữ cũ mờ hẳn trước khi chữ mới hiện rõ */
+  const H=motW.clientHeight||34,D=1000,ez='cubic-bezier(.33,1.18,.45,1)';
+  old.animate([{transform:'translateY(0)'},{transform:`translateY(${-H}px)`}],{duration:D,easing:ez,fill:'forwards'});
+  old.animate([{opacity:1},{opacity:0}],{duration:D*.5,easing:'ease-in',fill:'forwards'});
+  nb.animate([{transform:`translateY(${H}px)`},{transform:'translateY(0)'}],{duration:D,easing:ez,fill:'backwards'});
+  nb.animate([{opacity:0},{opacity:1}],{duration:D*.5,delay:D*.2,easing:'ease-out',fill:'both'});
   const wa=motW.animate([{width:w0+'px'},{width:w1+'px'}],{duration:D,easing:E});
   wa.finished.then(()=>{if(!nb.isConnected)return;old.remove();nb.classList.remove('nx')}).catch(()=>{})}
 for(const k in MOTS){$('.mn',MOTS[k]).addEventListener('click',()=>{openSettings();setTimeout(()=>$('#sName')?.focus(),60)});motSet(false,MOTS[k])}
