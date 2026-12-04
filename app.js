@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.26.0';
+const VER='1.27.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1660,6 +1660,12 @@ const AIP={
  deepseek:{n:'DeepSeek',co:'DeepSeek',ph:'sk-…',base:'https://api.deepseek.com',
   steps:['Mở <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a> và đăng nhập.','Vào <b>Top up</b>, nạp một ít tiền (không có thẻ thì app không chạy được).','Chọn <b>Create new API key</b>, đặt tên “Daily Routine” rồi chép key.'],
   extra:['Máy chủ DeepSeek đặt tại Trung Quốc, dữ liệu chat đi qua đó.']}};
+/* logo gọn (vẽ lại đơn giản, không phải file chính thức) cho nút chọn nhà cung cấp */
+const AII={
+ anthropic:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" fill="none" stroke="#d97757" stroke-width="2.5" stroke-linecap="round"/></svg>',
+ openai:'<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7.6" y="2.8" width="8.8" height="18.4" rx="4.4"/><rect x="7.6" y="2.8" width="8.8" height="18.4" rx="4.4" transform="rotate(60 12 12)"/><rect x="7.6" y="2.8" width="8.8" height="18.4" rx="4.4" transform="rotate(120 12 12)"/></g></svg>',
+ gemini:'<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmg" x1="3" y1="21" x2="21" y2="3" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4285f4"/><stop offset=".55" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/></linearGradient></defs><path fill="url(#gmg)" d="M12 1.5c.7 6 4.5 9.8 10.5 10.5-6 .7-9.8 4.5-10.5 10.5-.7-6-4.5-9.8-10.5-10.5C7.5 11.3 11.3 7.5 12 1.5z"/></svg>',
+ deepseek:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4d6bfe" d="M2.5 13.2C2.5 8.9 6.3 5.8 11 5.8c3.1 0 5.7 1.3 7.2 3.6l3.3-1.8-1.2 3.9c.7 1 1.2 2.1 1.2 3.4 0 3.1-3.2 5.3-7.4 5.3H9c-3.9 0-6.5-2.2-6.5-5z"/><circle cx="8.2" cy="12" r="1.2" fill="#fff"/></svg>'};
 const AIM={'claude-opus-5-5':['Claude Opus 5.5','Thông minh nhất · mặc định'],'claude-sonnet-5-5':['Claude Sonnet 5.5','Nhanh, rẻ hơn khoảng một nửa'],'claude-haiku-5-5':['Claude Haiku 5.5','Rẻ nhất, hợp câu hỏi ngắn']};
 let aiCfg={};try{aiCfg=JSON.parse(localStorage.getItem(AIK)||'{}')||{}}catch(e){}
 /* chuẩn hoá cấu hình (bản đầu chỉ có Claude: k và m là chuỗi) */
@@ -1869,7 +1875,7 @@ function aiDraw(scroll){const pn=aiPn;if(!pn||!pn.isConnected)return;const L=$('
     const a=[...L.querySelectorAll('.am.a:not(.aty)')].pop(),useA=!AI.busy&&a&&AI.ui[AI.ui.length-1]?.r==='a';
     L.scrollTo({top:useA?Math.max(0,a.offsetTop-12):L.scrollHeight,behavior:RM?'auto':'smooth'})})}
 function aiChat(pn){pn.className='pn ai';aiPn=pn;
-  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Trợ lý AI</h2><small>${aiLabel()}</small></div><span class="sp"></span>
+  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[aiCfg.p]}</span>${aiEsc(aiLabel())}</small></div><span class="sp"></span>
     <button class="xb" id="aiNew" type="button" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">${ui('newc')}</button><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
     <div class="ail" id="aiL" role="log" aria-live="polite"></div>
     <div class="aic"><textarea id="aiIn" rows="1" maxlength="2000" placeholder="Nhắn cho trợ lý…" aria-label="Tin nhắn cho trợ lý" enterkeyhint="send"></textarea><button class="aisend" id="aiGo" type="button" aria-label="Gửi" disabled>${ui('send')}</button></div>`;
@@ -1882,9 +1888,9 @@ function aiChat(pn){pn.className='pn ai';aiPn=pn;
   shGuard=()=>!!I.value.trim();
   aiDraw(true);if(aiCfg.p==='anthropic')aiLoad().catch(()=>{})}
 /* màn hướng dẫn nhập key (lần đầu, hoặc từ Cài đặt): chọn nhà cung cấp rồi làm theo các bước của nhà đó */
-const aiChips=(cur,attr)=>Object.entries(AIP).map(([id,v])=>`<button type="button" class="chip${cur===id?' on':''}" ${attr}="${id}" aria-pressed="${cur===id}">${v.n}</button>`).join('');
+const aiChips=(cur,attr)=>Object.entries(AIP).map(([id,v])=>`<button type="button" class="chip pvc${cur===id?' on':''}" ${attr}="${id}" aria-pressed="${cur===id}"><span class="pvi">${AII[id]}</span>${v.n}</button>`).join('');
 function aiSetup(pn,fromSettings,pv){pv=AIP[pv]?pv:aiCfg.p;const V=AIP[pv];pn.className='pn ai aisu';aiPn=pn;
-  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Kết nối trợ lý AI</h2><small>Dùng ${V.n} của ${V.co}</small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
+  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Kết nối trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[pv]}</span>Dùng ${V.n} của ${V.co}</small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
   <div class="ail">
     <div class="chips aipv" role="group" aria-label="Nhà cung cấp AI">${aiChips(pv,'data-p')}</div>
     <p class="m">Daily Routine không có máy chủ AI riêng, nên trợ lý dùng <b>API key ${V.co} của chính bạn</b>. Mỗi tin nhắn được gửi thẳng từ máy này tới ${V.co}.</p>
