@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.39.0';
+const VER='1.41.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -211,12 +211,16 @@ const remText=r=>{const d=new Date(r);return`${hm(d)}, ${dueLabel(key(d))}`};
 /* ================= state ================= */
 const LS='moingay-v2';
 const SEED=()=>({v:2,habits:[{id:'h1',t:'Uống 2 lít nước',s:'8 ly',i:'drop'},{id:'h2',t:'Đọc sách 20 phút',s:'Lúc nào cũng được',i:'book'},{id:'h3',t:'Đi bộ 8.000 bước',s:'Theo điện thoại',i:'steps'},{id:'h4',t:'Không dùng điện thoại sau 22h',s:'Tối qua',i:'moon'}],log:{},tasks:[],notes:[],u:0});
+/* màu chủ đề: [mã, tên hiện, màu mẫu sáng, màu mẫu tối]. S.acc đồng bộ giữa các máy như tên */
+const ACCS=[['neon','Neon','#c9f04a','#d4ff3a'],['aqua','Aqua Splash','#95ccce','#9fdde0']];
+function applyAcc(){const r=document.documentElement;if(S.acc&&S.acc!=='neon')r.dataset.acc=S.acc;else r.removeAttribute('data-acc')}
 let S=null;try{S=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
 function normalize(){if(!S||S.v!==2)S=SEED();for(const k of['habits','tasks','notes','cals'])if(!Array.isArray(S[k]))S[k]=[];if(!S.log||typeof S.log!=='object')S.log={};
   if(!S.calN||typeof S.calN!=='object')S.calN={on:false,lead:15};
   if(typeof S.name!=='string')S.name='';
+  if(!ACCS.some(a=>a[0]===S.acc))S.acc='neon';
   for(const t of S.tasks){t.subs=Array.isArray(t.subs)?t.subs:[];t.files=Array.isArray(t.files)?t.files:[];t.d=t.d||'';t.t=t.t||''}}
-normalize();
+normalize();applyAcc();
 function save(){S.u=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Không lưu được: bộ nhớ đầy')}cloudSchedule()}
 try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
 
@@ -1133,6 +1137,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   pn.innerHTML=`<h2>Cài đặt</h2><p class="m">${cloud.key?'Dữ liệu lưu trên máy và được đồng bộ lên máy chủ riêng của bạn.':'Dữ liệu chỉ lưu trên máy này. Hãy bật đồng bộ hoặc sao lưu định kỳ.'}</p>
   <div class="sh2">Chung</div><div class="sl">
     <label class="si nmf">${ui('habit')}<div>Tên của bạn</div><input id="sName" maxlength="24" placeholder="Nhập tên" autocomplete="given-name" enterkeyhint="done"></label>
+    <div class="si sx">${svg('palette','u')}<div>Màu chủ đề<div class="accs" id="sAcc" role="radiogroup" aria-label="Màu chủ đề">${ACCS.map(a=>`<button type="button" role="radio" data-acc="${a[0]}" class="${S.acc===a[0]?'on':''}" aria-checked="${S.acc===a[0]}"><i style="background:light-dark(${a[2]},${a[3]})"></i>${a[1]}</button>`).join('')}</div></div></div>
     ${tgl('sHap','vib','Rung khi chạm',hapSub,hapOn)}</div>
   <p class="sn">Tên hiện trên lời động viên ở tab Thói quen và Công việc.</p>
   <div class="sh2">Thông báo</div><div class="sl" id="gNoti"></div>
@@ -1161,6 +1166,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   {const ni=$('#sName',pn);ni.value=S.name||'';ni.oninput=()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();motName();save()};ni.onkeydown=e=>{if(e.key==='Enter')ni.blur()};ni.onblur=()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}}}
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
+  $$('#sAcc button',pn).forEach(b=>b.onclick=()=>{S.acc=b.dataset.acc;applyAcc();save();hap('tick');$$('#sAcc button',pn).forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)})});
   $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=openCoachPick;
   $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};
   $('#sPaste',pn).onclick=()=>{$('#sPB',pn).hidden=false;$('#sPT',pn).focus()};
@@ -2181,7 +2187,7 @@ function show(v){if(!VIEWS[v])v='habit';const motGo=view!==v&&tabsEl.classList.c
   $('#pageT').textContent=VIEWS[v];$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='note'?'Thêm ghi chú':'Thêm công việc');
   if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
   if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0);if(motGo&&MOTS[v])motSet(true,MOTS[v]);coachMaybe(v)}
-function renderAll(){motName();renderHabits();renderTasks();renderCal();renderNotes();drawHint()}
+function renderAll(){applyAcc();motName();renderHabits();renderTasks();renderCal();renderNotes();drawHint()}
 
 /* ================= COACH MARKS: hướng dẫn từng bước cho mỗi tab =================
    Mỗi tab có một tour riêng, tự hiện lần đầu mở tab (sau onboarding, khi không có sheet hay bàn phím đang mở).
