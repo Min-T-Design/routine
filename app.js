@@ -373,11 +373,11 @@ const miniRing=t=>{const n=t.subs.length,d=t.subs.filter(s=>s.done).length;retur
    Tên lưu ở S.name (đồng bộ cùng dữ liệu), sửa trong Cài đặt → Tên của bạn. */
 const MOT=['là nhất','mãi đỉnh','tuyệt vời','xuất sắc','quá chất','đỉnh nóc','kịch trần','bá đạo','vô địch','siêu sao',
   'chiến thôi','cố lên','bứt phá','tỏa sáng','rực rỡ','đáng nể','ngầu quá','phong độ','bền bỉ','giỏi lắm'];
-/* icon kế bên câu: mỗi câu có vài icon hợp nghĩa (lấy từ bộ icon thói quen P), mỗi lần hiện bốc ngẫu nhiên một cái, không lặp icon liền trước */
-const MOTIC=[['trophy','star','flag'],['mount','trend','star'],['star','spark','heart'],['gem','trophy','star'],['fire','bolt','spark'],
-  ['mount','flag','trophy'],['trend','mount','bolt'],['bolt','fire','gem'],['trophy','flag','target'],['star','spark','gem'],
-  ['bolt','target','gym'],['fire','gym','heart'],['trend','run','bolt'],['sun','spark','star'],['sun','flower','spark'],
-  ['trophy','gem','star'],['fire','bolt','smile'],['target','trend','run'],['sprout','mount','gym'],['smile','heart','check']];
+/* emoji bên phải câu: mỗi câu có vài icon hợp nghĩa (lấy từ bộ icon thói quen P), mỗi lần hiện bốc ngẫu nhiên một cái, không lặp icon liền trước */
+const MOTIC=[['🏆','🌟','🥇'],['🚀','📈','🌟'],['✨','🌟','💫'],['💎','🏆','🌟'],['🔥','⚡','✨'],
+  ['🚀','🏁','🏆'],['📈','🚀','⚡'],['⚡','🔥','💎'],['🏆','🏁','🎯'],['🌟','✨','💎'],
+  ['⚡','🎯','💪'],['🔥','💪','💚'],['📈','🏃','⚡'],['☀️','✨','🌟'],['☀️','🌸','✨'],
+  ['🏆','💎','🌟'],['🔥','⚡','😎'],['🎯','📈','🏃'],['🌱','🚀','💪'],['😊','💚','👍']];
 let motIc='';
 const MOTK='moingay-mot';
 let motI=-1;try{motI=+localStorage.getItem(MOTK);if(!(motI>=0&&motI<MOT.length))motI=-1}catch(e){}
@@ -385,9 +385,9 @@ const MOTS={habit:$('#mot'),task:$('#motT')};
 function motName(){const n=(S.name||'').trim();for(const k in MOTS){const el=MOTS[k],mn=$('.mn',el);mn.textContent=n||'Bạn';el.classList.toggle('noname',!n);
   mn.title=n?'Đổi tên':'Chạm để đặt tên của bạn'}}
 function motPick(){let i;do i=Math.floor(Math.random()*MOT.length);while(i===motI&&MOT.length>1);motI=i;try{localStorage.setItem(MOTK,String(i))}catch(e){}
-  const pool=(MOTIC[i]||['star']).filter(k=>k!==motIc);motIc=pool[Math.floor(Math.random()*pool.length)]||'star';return{t:MOT[i],ic:motIc}}
+  const pool=(MOTIC[i]||['⭐']).filter(k=>k!==motIc);motIc=pool[Math.floor(Math.random()*pool.length)]||'⭐';return{t:MOT[i],ic:motIc}}
 /* một "chữ" trong chip = icon + câu, trượt cùng nhau */
-function motB(c,m){const b=mk('b',c);b.innerHTML=svg(m.ic,'mi');b.appendChild(document.createTextNode(m.t));return b}
+function motB(c,m){const b=mk('b',c);b.appendChild(document.createTextNode(m.t));const e=mk('i','mi');e.textContent=m.ic;e.setAttribute('aria-hidden','true');b.appendChild(e);return b}
 /* đổi câu: chip highlight co giãn theo chữ mới, chữ cũ trượt lên biến mất, chữ mới trượt từ dưới lên */
 function motSet(anim,el=MOTS.habit){const m=motPick(),motW=$('.mw',el),old=motW.querySelector('b:not(.out)');
   if(!old||!anim||RM){motW.innerHTML='';motW.appendChild(motB('',m));motW.style.width='';return}
@@ -402,7 +402,7 @@ function motSet(anim,el=MOTS.habit){const m=motPick(),motW=$('.mw',el),old=motW.
   nb.animate([{transform:`translateY(${H}px)`},{transform:'translateY(0)'}],{duration:D,easing:ez,fill:'backwards'});
   nb.animate([{opacity:0},{opacity:1}],{duration:D*.5,delay:D*.2,easing:'ease-out',fill:'both'});
   /* icon mới bật nhẹ một nhịp khi chữ vừa vào chỗ */
-  $('svg.mi',nb)?.animate([{transform:'scale(.55) rotate(-24deg)'},{transform:'scale(1.12) rotate(8deg)',offset:.6},{transform:'scale(1) rotate(0)'}],{duration:700,delay:D*.3,easing:'cubic-bezier(.3,1.4,.5,1)',fill:'backwards'});
+  $('i.mi',nb)?.animate([{transform:'scale(.55) rotate(-24deg)'},{transform:'scale(1.12) rotate(8deg)',offset:.6},{transform:'scale(1) rotate(0)'}],{duration:700,delay:D*.3,easing:'cubic-bezier(.3,1.4,.5,1)',fill:'backwards'});
   const wa=motW.animate([{width:w0+'px'},{width:w1+'px'}],{duration:D,easing:E});
   wa.finished.then(()=>{if(!nb.isConnected)return;old.remove();nb.classList.remove('nx')}).catch(()=>{})}
 for(const k in MOTS){$('.mn',MOTS[k]).addEventListener('click',()=>{openSettings();setTimeout(()=>$('#sName')?.focus(),60)});motSet(false,MOTS[k])}
