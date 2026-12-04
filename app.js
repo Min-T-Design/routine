@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.22.1';
+const VER='1.23.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -126,7 +126,7 @@ function hap(kind='tick'){if(!hapOn)return;
    Không rung khi cuộn hay bấm vào vùng không phải điều khiển. */
 const HSEL=['#hcard .rw>.row','#hcard .wn button','#hcard .day.can','#tcard .rw .cb','#tMore','#tWk .wn button','#tcard .tcb','.tnd','.tab','#fab','.hs','.btn.ok','#fDel','#nDel','#nPin','#cmS','#cmD',
   '.pn .cb','.pn .rm','[role=switch]','.seg button','.cseg button','.wipe','.dz',
-  '#ccard [data-cv]','#ccard [data-w]','#ccard [data-m]','#ccard .cd','#cRf','.chip','.cg .dc','.pn [data-l]','#cmC [data-c]','.ip button','.bk2'].join(',');
+  '#ccard [data-cv]','#ccard [data-w]','#ccard [data-m]','#ccard .cd','#cRf','.chip','.cg .dc','.pn [data-l]','#cmC [data-c]','.ip button','.bk2','.cf-a button','#tcard .tdel'].join(',');
 function hScan(root=document){if(!HSW||!hapOn)return;
   for(const el of root.querySelectorAll(HSEL)){if(el.querySelector(':scope>.hpt')||el.type==='submit')continue;
     if(getComputedStyle(el).position==='static')el.style.position='relative';el.append(hSwitch())}}
@@ -503,7 +503,8 @@ function taskRow(t){const w=mk('div','rw');w.dataset.id=t.id;
   if(t.rem&&!t.done)add('bell',hm(new Date(t.rem)));
   if(!m.childNodes.length&&t.d)add('',t.d.split('\n')[0]);
   if(!m.childNodes.length)add('','Chưa đặt hạn');
-  w.append(r);return w}
+  const x=mk('button','tdel',ui('trash')+'<span>Xoá</span>');x.type='button';x.tabIndex=-1;x.setAttribute('aria-label','Xoá: '+t.t);
+  w.append(r,x);return w}
 function renderTasks(){
   if(!$('#tRing',tcard)){tcard.innerHTML=`<div class="hd"><div><div class="ttl">Việc cần làm</div><div class="sub"><span id="tDate"></span> · <span id="tSub"></span></div></div><div class="ring" id="tRing" role="img">${ringSvg()}</div></div>
     <div class="seg cseg tseg" role="group" aria-label="Chế độ xem công việc"><button type="button" data-tv="d"><span>Hôm nay</span></button><button type="button" data-tv="w"><span>Tuần</span></button></div>
@@ -554,7 +555,7 @@ function renderWeekList(L){const days=twDays(),cur=twOff()===0;let any=false;
   if(nd&&!tDay){const b=mk('button','tnd');b.type='button';b.textContent=`${nd} việc chưa đặt hạn · xem ở Hôm nay`;L.append(b)}}
 function subText(s){if(s.week)return s.total?`${s.doneT}/${s.total} việc xong`:'Chưa có việc đến hạn';return s.total?`${s.doneT}/${s.total} việc hôm nay`:(s.open?`${s.open} việc đang mở`:'Không có việc nào')}
 function updateTaskHead(anim){const s=tStats(),r=$('#tRing');(anim?swap:setT)($('#tSub'),subText(s));setRing(r,s.doneT,s.total);r.setAttribute('aria-label',`Đã xong ${s.doneT} trên ${s.total} việc ${s.week?'trong tuần':'hôm nay'}`);if(tV==='w')updWeek()}
-function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.innerHTML='';
+function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.innerHTML='';sxOpen=null;
   if(tV==='w'){renderWeekList(L);showSec($('#tMid'),false,false);showSec($('#tDlab'),false,false);return}
   const open=S.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.c-b.c);
   const tm=tomorrow();
@@ -567,7 +568,10 @@ function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.inn
   (showAllDone?done:done.slice(0,5)).forEach(t=>D.append(taskRow(t)));
   setT($('#tDc'),String(done.length));const mb=$('#tMore');mb.hidden=done.length<=5;mb.textContent=showAllDone?'Thu gọn':'Xem tất cả';
   showSec($('#tMid'),open.length>0&&done.length>0,false);showSec($('#tDlab'),done.length>0,false)}
-function onTaskClick(e){if(e.target.closest('#tMore')){showAllDone=!showAllDone;renderTaskList();return}
+function onTaskClick(e){const sx=e.target.closest('.rw>.tdel');if(sx){askDelTask(sx.parentNode.dataset.id);return}
+  if(Date.now()-(tcard._sx||0)<350)return;   // vừa vuốt hoặc vừa chạm để đóng nút Xoá: không mở việc
+  if(sxOpen&&e.target.closest('.rw')===sxOpen){sxClose();return}
+  if(e.target.closest('#tMore')){showAllDone=!showAllDone;renderTaskList();return}
   const tv=e.target.closest('[data-tv]');if(tv){if(tbusy||tv.dataset.tv===tV)return;setTV(tv.dataset.tv);tDay=null;if(tV==='w')tMon=key(monOf(TODAY));tBuilt='';renderTasks();
     if(!RM)$('#tList').animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:320,easing:E});if(tV==='w')coachMaybe('task',600);return}
   if(e.target.closest('.tnd')){setTV('d');tDay=null;tBuilt='';renderTasks();window.scrollTo({top:0,behavior:RM?'auto':'smooth'});return}
@@ -576,6 +580,57 @@ function onTaskClick(e){if(e.target.closest('#tMore')){showAllDone=!showAllDone;
     if(!RM)$('#tList').animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});return}
   const w=e.target.closest('.rw');if(!w||w.classList.contains('gone'))return;
   if(e.target.closest('.cb')){if(!tbusy)hap();taskToggle(w.dataset.id)}else if(!tbusy)openTask(w.dataset.id)}
+/* ---- vuốt sang trái trên một việc để lộ nút Xoá (vuốt dài thì hỏi xoá luôn); xoá luôn qua hộp xác nhận ----
+   Dùng pointer events + touch-action:pan-y trên dòng: cuộn dọc vẫn là của trình duyệt (pointercancel), chỉ cử chỉ ngang
+   mới thuộc về dòng. Biểu đồ tuần (#tch) và kéo làm mới không đụng nhau: một bên chỉ ở #tch, một bên chỉ nhận kéo dọc. */
+const SXW=88;let sxOpen=null;
+function sxSet(w,x){const r=w.firstChild;r.style.transform=x?`translateX(${x}px)`:'';w.classList.toggle('sxv',x<0)}
+function sxClose(w=sxOpen){if(!w)return;w.classList.remove('sxd','sxf');sxSet(w,0);if(sxOpen===w)sxOpen=null}
+{let g=null;
+  document.addEventListener('pointerdown',e=>{if(e.button)return;const t=e.target;
+    if(sxOpen&&!sxOpen.contains(t)&&!t.closest?.('.cf')){sxClose();if(tcard.contains(t))tcard._sx=Date.now()}
+    g=null;const r=!tbusy&&t.closest?.('#tcard .rw>.row.task');if(!r)return;const w=r.parentNode;if(w.classList.contains('gone'))return;
+    g={id:e.pointerId,w,r,x0:e.clientX,y0:e.clientY,base:w===sxOpen?-SXW:0,on:false,x:0,v:0,t:performance.now(),full:false}},true);
+  tcard.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x0,dy=e.clientY-g.y0;
+    if(!g.on){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+      if(Math.abs(dx)<Math.abs(dy)*1.3||(dx>0&&!g.base)){g=null;return}
+      g.on=true;g.x0=e.clientX;try{g.r.setPointerCapture(e.pointerId)}catch(err){}
+      if(sxOpen&&sxOpen!==g.w)sxClose();g.w.classList.add('sxd');return}
+    const W=g.w.clientWidth,now=performance.now();let x=g.base+e.clientX-g.x0;
+    if(x>0)x=x/4;else if(x<-W)x=-W-(-W-x)/4;            // co giãn ở hai đầu
+    g.v=(x-g.x)/Math.max(1,now-g.t);g.t=now;g.x=x;
+    const full=x<-Math.max(SXW+70,W*.55);if(full!==g.full){g.full=full;g.w.classList.toggle('sxf',full);hap(full?'edge':'sel')}
+    sxSet(g.w,x)});
+  const end=(e,cancel)=>{if(!g||e.pointerId!==g.id)return;const G=g;g=null;if(!G.on)return;tcard._sx=Date.now();G.w.classList.remove('sxd');
+    if(G.full&&!cancel){askDelTask(G.w.dataset.id,true);return}
+    const open=G.v<-.5||(G.v<=.5&&G.x<-SXW/2);
+    if(open){G.w.classList.remove('sxf');sxSet(G.w,-SXW);if(!G.base)hap('sel');sxOpen=G.w}else sxClose(G.w)};
+  tcard.addEventListener('pointerup',e=>end(e));tcard.addEventListener('pointercancel',e=>end(e,true))}
+/* hộp xác nhận dùng chung: trả về Promise<boolean>. Esc, chạm ra ngoài hoặc Huỷ = không xoá; mặc định focus vào Huỷ */
+function confirmBox({title,msg,ok='Xoá',cancel='Huỷ'}){return new Promise(res=>{const lastF=document.activeElement;
+  const o=mk('div','cf');o.innerHTML=`<div class="cf-b" role="alertdialog" aria-modal="true" aria-labelledby="cfT" aria-describedby="cfP">
+    <div class="cf-i">${ui('trash')}</div><h3 id="cfT"></h3><p id="cfP"></p><div class="cf-a"><button type="button" class="btn no" data-c="0"></button><button type="button" class="btn cfd" data-c="1"></button></div></div>`;
+  $('#cfT',o).textContent=title;$('#cfP',o).textContent=msg;$('[data-c="0"]',o).textContent=cancel;$('[data-c="1"]',o).textContent=ok;
+  document.body.append(o);hap('warn');requestAnimationFrame(()=>requestAnimationFrame(()=>o.classList.add('in')));
+  const bs=$$('[data-c]',o);bs[0].focus({preventScroll:true});let fin=false;
+  const done=v=>{if(fin)return;fin=true;document.removeEventListener('keydown',key,true);o.classList.remove('in');o.classList.add('out');
+    setTimeout(()=>o.remove(),RM?0:280);try{lastF?.focus?.({preventScroll:true})}catch(e){}res(v)};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false)}
+    else if(e.key==='Tab'){e.preventDefault();(document.activeElement===bs[0]?bs[1]:bs[0]).focus()}};
+  document.addEventListener('keydown',key,true);
+  o.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)done(b.dataset.c==='1');else if(!e.target.closest('.cf-b'))done(false)})})}
+async function askDelTask(id,full){const t=S.tasks.find(x=>x.id===id);if(!t)return;
+  const w0=$(`#tcard .rw[data-id="${id}"]`);if(w0&&!full){w0.classList.remove('sxf');sxSet(w0,-SXW);sxOpen=w0}
+  const extra=[t.subs.length&&`${t.subs.length} tác vụ con`,t.files.length&&`${t.files.length} tệp đính kèm`].filter(Boolean).join(' và ');
+  const ok=await confirmBox({title:'Xoá công việc này?',msg:`“${t.t}”${extra?' cùng '+extra:''} sẽ bị xoá và không thể khôi phục.`});
+  const w=$(`#tcard .rw[data-id="${id}"]`);
+  if(!ok||!S.tasks.some(x=>x.id===id)){if(w)sxClose(w);return}
+  if(tbusy)await wait(400);tbusy=true;
+  try{S.tasks=S.tasks.filter(x=>x.id!==id);t.files.forEach(f=>fdel(f.id));save();
+    if(w){w.classList.add('gone');w.classList.remove('sxd');sxOpen=null;
+      if(!RM){w.classList.add('sxf');sxSet(w,-w.clientWidth-20);await wait(200)}
+      const grp=w.closest('.grp'),tgt=grp&&grp.querySelectorAll('.rw').length===1?grp:w;await collapse(tgt,280)}
+    updateTaskHead(true);renderTaskList();toast('Đã xoá công việc','trash')}finally{tbusy=false}}
 /* xong một việc: đổi câu động lực; vòng tròn vừa đầy (hết việc đến hạn hôm nay, hoặc cả tuần khi xem Tuần) thì icon bay */
 function taskCheer(){const s=tStats();if(s.total>0&&s.doneT>=s.total)cheer(MOTS.task);else motSet(true,MOTS.task)}
 async function taskToggle(id){if(tbusy)return;const t=S.tasks.find(x=>x.id===id);if(!t)return;tbusy=true;
@@ -1619,7 +1674,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
   const damp=dy=>MAXP*(1-Math.exp(-dy/200));
   const curView=()=>$('#v-'+view);
   const top0=()=>(document.scrollingElement||document.documentElement).scrollTop<=0;
-  const blocked=t=>sheetOpen()||KM||$('#ob')||$('.lb')||busyR||!t.closest||t.closest('#tabs,#sheet,.km,input,textarea,select,[contenteditable],[data-noptr]');
+  const blocked=t=>sheetOpen()||KM||$('#ob')||$('.lb')||busyR||!t.closest||t.closest('#tabs,#sheet,.km,.cf,input,textarea,select,[contenteditable],[data-noptr]');
   const scrolledUp=t=>{for(let el=t;el&&el!==document.body;el=el.parentElement)if(el.scrollTop>0&&el.scrollHeight>el.clientHeight)return true;return false};
   function paint(p,fill){const k=Math.min(1,p/TH);arc.style.strokeDashoffset=String(LEN*(1-(fill??k)*.82));
     ptr.style.opacity=String(Math.min(1,p/24));ptr.classList.toggle('go',p>=TH);
