@@ -155,6 +155,32 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .lab .over{color:var(--red)}
 .lab button{color:var(--gtext);font-weight:600}
 .mid{height:1px;background:var(--line);margin:6px 0 0}
+/* task week view: deadline chart (stacked bars per due day: done / left / overdue) */
+.tseg.cseg{margin-top:16px}
+.tch{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.tcb{position:relative;display:flex;flex-direction:column;align-items:center;padding:6px 0 8px;border-radius:14px;transition:background .25s,transform .15s}
+.tcb:active{transform:scale(.95)}
+.tcb.sel{background:var(--chip)}
+.tcb.sel::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px var(--gtext);opacity:.55}
+.tcn{height:15px;font-size:11.5px;line-height:15px;font-weight:650;color:var(--mute);font-variant-numeric:tabular-nums}
+.tcb.sel .tcn{color:var(--ink)}
+.tcs{height:88px;width:18px;margin-top:3px;display:flex;flex-direction:column-reverse;align-items:stretch}
+.tcs i{display:block;height:0;flex:none;border-radius:4px;transition:height .55s var(--E),margin .55s var(--E)}
+.tcs .d,.tlg i.d{background:var(--green);box-shadow:inset 0 0 0 1px light-dark(rgba(74,106,0,.28),transparent)}
+.tcs .l,.tlg i.l{background:var(--mute)}
+.tcs .o,.tlg i.o{background:var(--red)}
+.tcs.e::after{content:"";height:4px;border-radius:2px;background:var(--chip);flex:none}
+.tcb.sel .tcs.e::after{background:var(--faint)}
+.tcl{margin-top:7px;font-size:11.5px;font-weight:600;color:var(--mute)}
+.tcd{margin-top:1px;font-size:13px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+.tcb.past .tcd{color:var(--mute)}
+.tcb.td .tcl,.tcb.td .tcd{color:var(--gtext)}
+.tlg{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-top:8px;padding:0 4px;font-size:12.5px;color:var(--mute)}
+.tlg .tlt{margin-right:auto;font-weight:650;color:var(--ink)}
+.tlg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tlg i{width:8px;height:8px;border-radius:2.5px;flex:none}
+.tlg b{font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+.tnd{display:block;margin:4px auto 8px;padding:10px 8px;font-size:13px;font-weight:600;color:var(--gtext)}
 .sec{overflow:hidden}
 .empty{color:var(--mute);font-size:14px;padding:22px 0 14px;text-align:center}
 .dot{position:fixed;left:0;top:0;border-radius:50%;background:var(--green);display:grid;place-items:center;pointer-events:none;z-index:95;will-change:transform}
