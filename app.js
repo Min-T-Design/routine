@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.35.0';
+const VER='1.36.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1137,7 +1137,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   <div class="sh2">Hướng dẫn</div>
   <div class="sl">
     ${navRow('sIntro','help','Xem lại giới thiệu','Các tính năng chính của Daily Routine')}
-    ${navRow('sCoach','check','Xem lại hướng dẫn từng mục','Chỉ dẫn từng bước cho mục đang mở, các mục khác tự hiện lại khi bạn mở')}
+    ${navRow('sCoach','check','Xem lại hướng dẫn','Chọn mục muốn xem: Thói quen, Công việc, Lịch, Ghi chú, Trợ lý AI hay Cài đặt')}
     <div class="si">${ui('share')}<div>Cài lên màn hình chính<small>${standalone()?'Đang chạy như ứng dụng':'Mở bằng Safari → Chia sẻ → Thêm vào MH chính'}</small></div></div>
   </div>
   <div class="sl dzg"><button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button></div>
@@ -1147,7 +1147,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   {const ni=$('#sName',pn);ni.value=S.name||'';ni.oninput=()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();motName();save()};ni.onkeydown=e=>{if(e.key==='Enter')ni.blur()};ni.onblur=()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}}}
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
-  $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=()=>{coachReplay();closeSheet(true)};
+  $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=openCoachPick;
   $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};
   $('#sPaste',pn).onclick=()=>{$('#sPB',pn).hidden=false;$('#sPT',pn).focus()};
   $('#sPT',pn).oninput=e=>{const v=e.target.value.trim();if(!v)return;try{ask(JSON.parse(v))}catch(err){}};
@@ -2192,6 +2192,15 @@ const TOURS={
   {el:()=>$('#sheet #aiNew'),t:'Cuộc trò chuyện mới',p:'Bắt đầu lại từ đầu khi muốn hỏi chuyện khác.'}],
  aiset:[
   {el:()=>$('#sheet #sAIY'),t:'Đồng bộ key',p:'Bật để dùng key trên điện thoại, máy tính khác mà không phải nhập lại. Key được mã hoá trên máy trước khi gửi.'}],
+ set:[
+  {el:()=>$('#sheet #sName'),t:'Tên của bạn',p:'Tên hiện trên lời động viên ở tab Thói quen và Công việc.'},
+  {el:()=>$('#sheet #sHap'),t:'Rung khi chạm',p:'Bật hoặc tắt rung nhẹ khi đánh dấu, chuyển mục và kéo làm mới.'},
+  {el:()=>$('#sheet #gNoti'),t:'Thông báo',p:'Nhắc thói quen và việc đến hạn đúng giờ bạn chọn.'},
+  {el:()=>$('#sheet #gCal'),t:'Lịch',p:'Kết nối lịch Google, iPhone hay Outlook và chọn nhắc trước sự kiện.'},
+  {el:()=>$('#sheet #gAI'),t:'Trợ lý AI',p:'Chọn nhà cung cấp, nhập key và đồng bộ key giữa các máy.'},
+  {el:()=>$('#sheet #gSync'),t:'Đồng bộ',p:'Dùng chung dữ liệu giữa điện thoại và máy tính bằng một mã đồng bộ.'},
+  {el:()=>$('#sheet #sBak'),t:'Sao lưu & khôi phục',p:'Tạo file sao lưu hoặc khôi phục khi đổi máy.'},
+  {el:()=>$('#sheet #sCoach'),t:'Xem lại hướng dẫn',p:'Quay lại đây bất cứ lúc nào để chọn mục muốn xem lại.'}],
  taskw:[TSTEP.seg],taskc:[TSTEP.chart],taskm:[TSTEP.mot],
  habit:[
   {el:()=>$('#mot'),t:'Lời động viên',p:'Mỗi lần mở tab sẽ có một câu mới. Làm xong hết thói quen trong ngày để thấy pháo tay. Đặt tên của bạn trong Cài đặt.'},
@@ -2246,7 +2255,18 @@ function coachKick(){if(kmWant&&kmWant===view)coachMaybe(view,700)}
 /* tour trong sheet: hiện một lần khi màn đó mở, nằm trên sheet. ok() kiểm tra màn vẫn còn khi hết thời gian chờ. Trả true nếu sẽ hiện */
 const kmWill=k=>!kmSeen[k]&&!KM&&introSeen()&&!$('#ob');
 function coachSheet(k,ok,delay=460){if(!kmWill(k))return false;setTimeout(()=>{if(kmWill(k)&&sheetOpen()&&ok())startCoach(k,true)},RM?80:delay);return true}
-function coachReplay(){kmSeen={};kmSave();kmWant=view;coachMaybe(view,500)}
+/* Cài đặt → Xem lại hướng dẫn: chọn một mục, app chuyển sang đó và chỉ chạy tour của mục đó (không đụng cờ đã xem của mục khác) */
+const COACH_LIST=[['habit','habit','Thói quen','Tiến độ, chuỗi ngày, dải tuần'],['task','task','Công việc','Hạn, biểu đồ tuần, việc con'],['cal','cal','Lịch','Tuần, tháng, sự kiện, nhắc'],['note','note','Ghi chú','Tìm, ghim, viết ghi chú'],['ai','aistar','Trợ lý AI','Chat, nói thay vì gõ, key'],['set','gear','Cài đặt','Tên, thông báo, đồng bộ, sao lưu']];
+function openCoachPick(){openSheet(pn=>{pn.classList.add('stg');
+  pn.innerHTML=`<h2>Xem lại hướng dẫn</h2><p class="m">Chọn mục muốn xem. App sẽ chuyển sang mục đó và chỉ hiện hướng dẫn của mục đó.</p>
+  <div class="sl">${COACH_LIST.map(([k,ic,t,d])=>navRow('cp-'+k,ic,t,d)).join('')}</div>
+  <div class="sl"><button class="si" id="cpBack" type="button">${ui('chev')}<div>Quay lại Cài đặt</div></button></div>`;
+  $('#cpBack',pn).onclick=openSettings;
+  COACH_LIST.forEach(([k])=>{$('#cp-'+k,pn).onclick=()=>coachGo(k)})},null,'Xem lại hướng dẫn')}
+function coachGo(k){closeSheet(true);clearTimeout(kmT);const run=(key,inSheet)=>setTimeout(()=>{if(!KM&&!$('#ob'))startCoach(key,inSheet)},RM?120:520);
+  if(k==='ai'){setTimeout(()=>{openAI();kmWant=null;run(aiKey()?'aichat':'aisu',true)},RM?0:260);return}
+  if(k==='set'){setTimeout(()=>{openSettings();kmWant=null;run('set',true)},RM?0:260);return}
+  show(k);clearTimeout(kmT);kmWant=null;run(k)}
 
 function startCoach(v,inSheet){const steps=TOURS[v].filter(s=>shown(s.el()));if(!steps.length){kmSeen[v]=1;kmSave();return}
   const ae=document.activeElement;if(ae&&ae!==document.body)try{ae.blur()}catch(e){}
