@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.25.0';
+const VER='1.26.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1009,7 +1009,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   $('#sCN',pn).onclick=()=>{pending=null;$('#sConfirm',pn).hidden=true};
   $('#sCY',pn).onclick=async()=>{if(!pending)return;const o=pending;pending=null;closeSheet(true);await restore(o)};
   let armed=false;$('#sWipe',pn).onclick=async e=>{const b=e.currentTarget;if(!armed){armed=true;$('small',b).textContent='Bấm lần nữa để xoá hết';return}
-    await fclear().catch(()=>{});S=SEED();delete aiCfg.k;aiSave();aiCli=null;aiNew();save();closeSheet(true);renderAll();toast('Đã xoá toàn bộ dữ liệu','trash')}},null,'Cài đặt')}
+    await fclear().catch(()=>{});S=SEED();aiCfg.k={};aiCfg.l={};aiSave();aiCli=null;aiNew();save();closeSheet(true);renderAll();toast('Đã xoá toàn bộ dữ liệu','trash')}},null,'Cài đặt')}
 $('#gear').innerHTML=ui('gear');$('#gear').onclick=openSettings;
 
 /* install hint */
@@ -1510,16 +1510,52 @@ $('#calBtn').onclick=()=>openCals(!S.cals.length);
    Kết quả Thêm / Bỏ qua được gửi lại cho Claude (tool_result) ở tin nhắn kế tiếp. Dữ liệu thói quen/công việc hiện tại đi kèm
    dưới dạng tin nhắn hệ thống giữa hội thoại, chỉ khi có thay đổi, để phần đầu hội thoại vẫn dùng được prompt cache. */
 const AIK='moingay-ai';
+/* nhà cung cấp: Claude gọi bằng SDK chính thức; GPT, Gemini và DeepSeek cùng nói "kiểu OpenAI" (POST /chat/completions) nên dùng một bộ gọi fetch chung */
+const AIP={
+ anthropic:{n:'Claude',co:'Anthropic',ph:'sk-ant-…',url:'https://console.anthropic.com/settings/keys',host:'console.anthropic.com',
+  steps:['Mở <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> và đăng nhập (tài khoản Console, khác tài khoản claude.ai).','Vào <b>Billing</b>, nạp một ít tiền và đặt <b>giới hạn chi tiêu</b> hằng tháng.','Vào <b>API keys</b> → <b>Create key</b>, đặt tên “Daily Routine” rồi chép key.'],extra:[]},
+ openai:{n:'GPT',co:'OpenAI',ph:'sk-…',base:'https://api.openai.com/v1',
+  steps:['Mở <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a> và đăng nhập (tài khoản API, khác tài khoản ChatGPT).','Vào <b>Billing</b>, nạp một ít tiền và đặt <b>giới hạn chi tiêu</b> hằng tháng.','Chọn <b>Create new secret key</b>, đặt tên “Daily Routine” rồi chép key.'],extra:[]},
+ gemini:{n:'Gemini',co:'Google',ph:'AIza…',base:'https://generativelanguage.googleapis.com/v1beta/openai',
+  steps:['Mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> và đăng nhập bằng tài khoản Google.','Chọn <b>Create API key</b>, đặt tên “Daily Routine” rồi chép key. Gói miễn phí có hạn mức thấp; muốn dùng nhiều hơn, bật thanh toán cho project.'],
+  extra:['Với gói miễn phí, Google có thể dùng nội dung chat để cải thiện sản phẩm; gói trả phí thì không.']},
+ deepseek:{n:'DeepSeek',co:'DeepSeek',ph:'sk-…',base:'https://api.deepseek.com',
+  steps:['Mở <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a> và đăng nhập.','Vào <b>Top up</b>, nạp một ít tiền (không có thẻ thì app không chạy được).','Chọn <b>Create new API key</b>, đặt tên “Daily Routine” rồi chép key.'],
+  extra:['Máy chủ DeepSeek đặt tại Trung Quốc, dữ liệu chat đi qua đó.']}};
 const AIM={'claude-opus-5-5':['Claude Opus 5.5','Thông minh nhất · mặc định'],'claude-sonnet-5-5':['Claude Sonnet 5.5','Nhanh, rẻ hơn khoảng một nửa'],'claude-haiku-5-5':['Claude Haiku 5.5','Rẻ nhất, hợp câu hỏi ngắn']};
 let aiCfg={};try{aiCfg=JSON.parse(localStorage.getItem(AIK)||'{}')||{}}catch(e){}
-if(!AIM[aiCfg.m])aiCfg.m='claude-opus-5-5';
+/* chuẩn hoá cấu hình (bản đầu chỉ có Claude: k và m là chuỗi) */
+{const c=aiCfg;if(typeof c.k==='string')c.k={anthropic:c.k};if(typeof c.m==='string')c.m={anthropic:c.m};
+ for(const f of['k','m','l'])if(!c[f]||typeof c[f]!=='object')c[f]={};if(!AIP[c.p])c.p='anthropic';if(!AIM[c.m.anthropic])c.m.anthropic='claude-opus-5-5'}
 const aiSave=()=>{try{localStorage.setItem(AIK,JSON.stringify(aiCfg))}catch(e){}};
 const aiMask=k=>k?'••••'+k.slice(-4):'';
+const aiKey=(p=aiCfg.p)=>aiCfg.k[p]||'';
+const aiModel=(p=aiCfg.p)=>aiCfg.m[p]||'';
+const aiLabel=(p=aiCfg.p)=>p==='anthropic'?(AIM[aiModel(p)]?.[0]||'Claude'):AIP[p].n+' · '+(aiModel(p)||'chưa chọn model');
 let aiLib=null,aiCli=null,aiCliK='';
 const aiLoad=()=>aiLib||(aiLib=import('./vendor/anthropic.mjs').then(m=>m.Anthropic).catch(e=>{aiLib=null;throw e}));
-async function aiClient(k=aiCfg.k){const A=await aiLoad();if(!aiCli||aiCliK!==k){aiCli=new A({apiKey:k,dangerouslyAllowBrowser:true,maxRetries:1,timeout:90e3});aiCliK=k}return{A,c:aiCli}}
-/* lỗi API → câu dễ hiểu (dùng lớp lỗi có kiểu của SDK, từ cụ thể đến chung) */
-function aiErr(A,e){if(!A)return'Không tải được trợ lý. Kiểm tra kết nối mạng rồi thử lại.';
+async function aiClient(k=aiKey('anthropic')){const A=await aiLoad();if(!aiCli||aiCliK!==k){aiCli=new A({apiKey:k,dangerouslyAllowBrowser:true,maxRetries:1,timeout:90e3});aiCliK=k}return{A,c:aiCli}}
+/* GPT / Gemini / DeepSeek: fetch thẳng, lỗi mang status để báo cho dễ hiểu */
+async function aiFetch(p,k,path,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),90e3);
+  try{const r=await fetch(AIP[p].base+path,{method:body?'POST':'GET',headers:{authorization:'Bearer '+k,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:c.signal});
+    const txt=await r.text();let j=null;try{j=JSON.parse(txt)}catch(e){}
+    if(!r.ok){const m=j&&(j.error?.message||j[0]?.error?.message||j.message);const e=new Error(String(m||txt||'HTTP '+r.status).slice(0,300));e.http=r.status;e.auth=r.status===401||/api key not valid|invalid api key|incorrect api key/i.test(e.message);throw e}
+    if(!j)throw Object.assign(new Error('Phản hồi không hợp lệ'),{http:502});return j}
+  catch(e){if(e.http)throw e;throw Object.assign(new Error('net'),{net:e.name==='AbortError'?'timeout':'network'})}
+  finally{clearTimeout(t)}}
+/* lỗi → câu dễ hiểu */
+function aiErrH(e,p=aiCfg.p){const co=AIP[p].co,m=String(e.message||'');
+  if(e.net==='timeout')return'Trợ lý phản hồi quá lâu. Thử lại nhé.';
+  if(e.net)return`Không kết nối được tới ${co}. Kiểm tra mạng rồi thử lại. Nếu mạng vẫn tốt, có thể ${co} chặn gọi trực tiếp từ trình duyệt; thử nhà cung cấp khác.`;
+  if(e.auth)return'API key không đúng hoặc đã bị thu hồi. Vào Cài đặt → Trợ lý AI để nhập lại.';
+  if(e.http===402||/quota|billing|balance|insufficient|credit/i.test(m))return`Tài khoản ${co} hết tiền hoặc hết hạn mức. Nạp thêm rồi thử lại.`;
+  if(e.http===403)return'Key này không có quyền dùng model đã chọn. Thử đổi model trong Cài đặt.';
+  if(e.http===404)return'Model không có sẵn cho tài khoản này. Thử đổi model trong Cài đặt.';
+  if(e.http===429)return'Gửi nhanh quá giới hạn của tài khoản. Đợi một lát rồi thử lại.';
+  if(e.http>=500)return`Máy chủ ${co} đang bận. Thử lại sau ít phút.`;
+  return'Yêu cầu bị từ chối: '+m.slice(0,160)}
+function aiErr(A,e){if(e&&(e.http||e.net))return aiErrH(e);
+  if(!A)return'Không tải được trợ lý. Kiểm tra kết nối mạng rồi thử lại.';
   if(e instanceof A.AuthenticationError)return'API key không đúng hoặc đã bị thu hồi. Vào Cài đặt → Trợ lý AI để nhập lại.';
   if(e instanceof A.PermissionDeniedError)return'Key này không có quyền dùng model đã chọn. Thử đổi model trong Cài đặt.';
   if(e instanceof A.NotFoundError)return'Model không có sẵn cho tài khoản này. Thử đổi model trong Cài đặt.';
@@ -1529,6 +1565,16 @@ function aiErr(A,e){if(!A)return'Không tải được trợ lý. Kiểm tra k�
   if(e instanceof A.BadRequestError){const m=String(e.message||'');return /credit|balance|billing/i.test(m)?'Tài khoản Anthropic hết tiền. Nạp thêm ở console.anthropic.com → Billing.':'Yêu cầu bị từ chối: '+m.slice(0,160)}
   if(e instanceof A.InternalServerError||(e instanceof A.APIError&&e.status>=500))return'Máy chủ Anthropic đang bận. Thử lại sau ít phút.';
   return'Có lỗi: '+String(e?.message||e).slice(0,160)}
+const aiIsAuth=(A,e)=>!!(e&&e.auth)||!!(A&&e instanceof A.AuthenticationError);
+/* danh sách model của GPT / Gemini / DeepSeek lấy từ chính tài khoản của người dùng (GET /models), nên không lỗi thời; lọc bớt model không chat được */
+const AI_BAD=/embed|audio|realtime|image|tts|transcribe|whisper|moderation|search|instruct|codex|dall|sora|vision|live|aqa|robotics|imagen|veo|learnlm|gemma|computer-use|deep-research/i;
+const aiPickList=(p,j)=>{const ids=(j.data||j.models||[]).map(m=>String(m.id||m.name||'').replace(/^models\//,'')).filter(Boolean);
+  const ok=ids.filter(i=>(p==='openai'?/^(gpt-|o\d)/.test(i):p==='gemini'?/^gemini-/.test(i):true)&&!AI_BAD.test(i));
+  return[...new Set(ok)].sort((a,b)=>b.localeCompare(a,'en',{numeric:true}))};
+/* mặc định: model nhỏ, nhanh, rẻ, không đánh dấu preview/ngày tháng, bản mới nhất */
+function aiDefault(p,L){if(!L.length)return'';const clean=L.filter(i=>!/preview|exp|-\d{4}-\d\d-\d\d$|-\d{3,}$|latest|lite/i.test(i));const pool=clean.length?clean:L;
+  const cheap=pool.filter(i=>p==='deepseek'?/chat/.test(i):/(^|-)mini($|-)|flash/i.test(i));return(cheap[0]||pool[0])}
+function aiSetModels(p,j){const L=aiPickList(p,j);aiCfg.l[p]=L;if(!L.includes(aiCfg.m[p]))aiCfg.m[p]=aiDefault(p,L);aiSave()}
 
 const AI_SYS=`Bạn là trợ lý trong app Daily Routine, app theo dõi thói quen hằng ngày và công việc của một người. Trả lời bằng tiếng Việt, ngắn gọn, ấm áp, xưng "mình", gọi người dùng bằng tên nếu biết, không thì "bạn".
 
@@ -1600,13 +1646,31 @@ function aiResults(){const last=[...AI.ui].reverse().find(m=>m.r==='a');if(!last
 function aiPlainMsgs(){const out=[];for(const m of AI.msgs){if(m.role==='system'){const u=out[out.length-1];if(u&&u.role==='user')u.content=[...u.content,{type:'text',text:'[Dữ liệu hiện tại của người dùng]\n'+m.content}];continue}
   out.push(m.role==='user'?{...m,content:[...m.content]}:{...m,content:m.content.filter(b=>b.type!=='fallback')})}return out}
 
+/* GPT / Gemini / DeepSeek: lịch sử lưu theo định dạng Claude được đổi sang messages kiểu OpenAI (tool_result → role tool, tin nhắn hệ thống giữa hội thoại → gộp vào tin người dùng) */
+const AI_OTOOLS=()=>{const strip=o=>Array.isArray(o)?o.map(strip):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>k!=='additionalProperties').map(([k,v])=>[k,strip(v)])):o;
+  return AI_TOOLS.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:strip(t.input_schema)}}))};
+function aiToOAI(){const out=[{role:'system',content:AI_SYS}];
+  for(const m of AI.msgs){
+    if(m.role==='system'){const u=out[out.length-1];if(u&&u.role==='user')u.content+='\n\n[Dữ liệu hiện tại của người dùng]\n'+m.content;continue}
+    if(m.role==='user'){for(const b of m.content)if(b.type==='tool_result')out.push({role:'tool',tool_call_id:b.tool_use_id,content:String(b.content)});
+      const t=m.content.filter(b=>b.type==='text').map(b=>b.text).join('\n');if(t)out.push({role:'user',content:t});continue}
+    const t=m.content.filter(b=>b.type==='text').map(b=>b.text).join('\n'),calls=m.content.filter(b=>b.type==='tool_use').map(b=>({id:b.id,type:'function',function:{name:b.name,arguments:JSON.stringify(b.input||{})}}));
+    out.push(calls.length?{role:'assistant',content:t||null,tool_calls:calls}:{role:'assistant',content:t})}
+  return out}
+function aiFromOAI(j){const ch=j.choices&&j.choices[0];if(!ch)throw Object.assign(new Error('Phản hồi trống'),{http:502});const m=ch.message||{},content=[];
+  if(m.content)content.push({type:'text',text:String(m.content)});
+  for(const t of m.tool_calls||[]){let inp={};try{inp=JSON.parse(t.function?.arguments||'{}')}catch(e){}content.push({type:'tool_use',id:t.id||'call_'+uid(),name:t.function?.name||'',input:inp&&typeof inp==='object'?inp:{}})}
+  const fr=ch.finish_reason;return{content,stop_reason:fr==='length'?'max_tokens':fr==='content_filter'?'refusal':content.some(b=>b.type==='tool_use')?'tool_use':'end_turn'}}
+
 async function aiSend(text){if(AI.busy||!text.trim())return;text=text.trim();AI.busy=true;
   const n0=AI.msgs.length,snap0=AI.snap;
   const content=[...aiResults(),{type:'text',text}];AI.msgs.push({role:'user',content});
   const snap=aiSnap();if(snap!==AI.snap){AI.msgs.push({role:'system',content:'Dữ liệu hiện tại của người dùng (chỉ để tham khảo):\n'+snap});AI.snap=snap}
   AI.ui.push({r:'u',t:text});aiDraw(true);
-  let A=null;
-  const call=async()=>{const r=await aiClient();A=r.A;const m=aiCfg.m;
+  let A=null;const P=aiCfg.p;
+  const call=async()=>{
+    if(P!=='anthropic')return aiFromOAI(await aiFetch(P,aiKey(P),'/chat/completions',{model:aiModel(P),messages:aiToOAI(),tools:AI_OTOOLS()}));
+    const r=await aiClient();A=r.A;const m=aiModel(P);
     const p={model:m,max_tokens:16000,system:AI_SYS,tools:AI_TOOLS,output_config:{effort:'low'},cache_control:{type:'ephemeral'},messages:AI.plain?aiPlainMsgs():AI.msgs};
     if(!AI.plain&&m!=='claude-haiku-5-5'){p.betas=['server-side-fallback-2026-07-01'];p.fallbacks='default'}
     return AI.plain?r.c.messages.create(p):r.c.beta.messages.create(p)};
@@ -1624,7 +1688,7 @@ async function aiSend(text){if(AI.busy||!text.trim())return;text=text.trim();AI.
   catch(e){/* lượt lỗi: bỏ tin vừa gửi khỏi hội thoại API (để lần sau gửi lại sạch), giữ trên màn hình kèm báo lỗi */
     AI.msgs.length=n0;AI.snap=snap0;
     const last=[...AI.ui].reverse().find(m=>m.r==='a');if(last)last.answered=false;
-    AI.ui.push({r:'e',t:aiErr(A,e),retry:text,key:A&&e instanceof A.AuthenticationError});hap('warn')}
+    AI.ui.push({r:'e',t:P==='anthropic'?aiErr(A,e):aiErrH(e,P),retry:text,key:aiIsAuth(A,e)});hap('warn')}
   AI.busy=false;aiDraw(true)}
 
 /* lưu bản xem trước vào app */
@@ -1667,7 +1731,7 @@ function aiDraw(scroll){const pn=aiPn;if(!pn||!pn.isConnected)return;const L=$('
     const a=[...L.querySelectorAll('.am.a:not(.aty)')].pop(),useA=!AI.busy&&a&&AI.ui[AI.ui.length-1]?.r==='a';
     L.scrollTo({top:useA?Math.max(0,a.offsetTop-12):L.scrollHeight,behavior:RM?'auto':'smooth'})})}
 function aiChat(pn){pn.className='pn ai';aiPn=pn;
-  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Trợ lý AI</h2><small>${AIM[aiCfg.m][0]}</small></div><span class="sp"></span>
+  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Trợ lý AI</h2><small>${aiLabel()}</small></div><span class="sp"></span>
     <button class="xb" id="aiNew" type="button" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">${ui('newc')}</button><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
     <div class="ail" id="aiL" role="log" aria-live="polite"></div>
     <div class="aic"><textarea id="aiIn" rows="1" maxlength="2000" placeholder="Nhắn cho trợ lý…" aria-label="Tin nhắn cho trợ lý" enterkeyhint="send"></textarea><button class="aisend" id="aiGo" type="button" aria-label="Gửi" disabled>${ui('send')}</button></div>`;
@@ -1678,47 +1742,57 @@ function aiChat(pn){pn.className='pn ai';aiPn=pn;
   go.onclick=send;$('#aiX',pn).onclick=()=>closeSheet();
   $('#aiNew',pn).onclick=()=>{if(AI.busy)return;aiNew();aiDraw(false);I.focus()};
   shGuard=()=>!!I.value.trim();
-  aiDraw(true);aiLoad().catch(()=>{})}
-/* màn hướng dẫn nhập key (lần đầu, hoặc từ Cài đặt) */
-function aiSetup(pn,fromSettings){pn.className='pn ai aisu';aiPn=pn;
-  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Kết nối trợ lý AI</h2><small>Dùng Claude của Anthropic</small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
+  aiDraw(true);if(aiCfg.p==='anthropic')aiLoad().catch(()=>{})}
+/* màn hướng dẫn nhập key (lần đầu, hoặc từ Cài đặt): chọn nhà cung cấp rồi làm theo các bước của nhà đó */
+const aiChips=(cur,attr)=>Object.entries(AIP).map(([id,v])=>`<button type="button" class="chip${cur===id?' on':''}" ${attr}="${id}" aria-pressed="${cur===id}">${v.n}</button>`).join('');
+function aiSetup(pn,fromSettings,pv){pv=AIP[pv]?pv:aiCfg.p;const V=AIP[pv];pn.className='pn ai aisu';aiPn=pn;
+  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Kết nối trợ lý AI</h2><small>Dùng ${V.n} của ${V.co}</small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
   <div class="ail">
-    <p class="m">Daily Routine không có máy chủ AI riêng, nên trợ lý dùng <b>API key Anthropic của chính bạn</b>. Mỗi tin nhắn được gửi thẳng từ máy này tới Anthropic.</p>
-    <ol class="aist"><li>Mở <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> và đăng nhập (tài khoản Console, khác tài khoản claude.ai).</li>
-      <li>Vào <b>Billing</b>, nạp một ít tiền và đặt <b>giới hạn chi tiêu</b> hằng tháng.</li>
-      <li>Vào <b>API keys</b> → <b>Create key</b>, đặt tên “Daily Routine” rồi chép key.</li><li>Dán key vào ô dưới đây.</li></ol>
-    <input class="pin1" id="aiK" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API key Anthropic">
+    <div class="chips aipv" role="group" aria-label="Nhà cung cấp AI">${aiChips(pv,'data-p')}</div>
+    <p class="m">Daily Routine không có máy chủ AI riêng, nên trợ lý dùng <b>API key ${V.co} của chính bạn</b>. Mỗi tin nhắn được gửi thẳng từ máy này tới ${V.co}.</p>
+    <ol class="aist">${V.steps.map(x=>`<li>${x}</li>`).join('')}<li>Dán key vào ô dưới đây.</li></ol>
+    <input class="pin1" id="aiK" type="password" placeholder="${V.ph}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API key ${V.co}">
     <p class="aim" id="aiKM" role="status"></p>
     <div class="aiwarn">${ui('help')}<div><b>Đọc trước khi dùng</b><ul>
       <li>Key chỉ lưu trên máy này: không đồng bộ, không có trong file sao lưu. Máy khác cần nhập lại.</li>
       <li>Ai mở được app trên máy này đều dùng được key. Đừng nhập trên máy dùng chung.</li>
-      <li>Mỗi tin nhắn tính phí vào tài khoản Anthropic của bạn, ước tính vài trăm đồng mỗi tin với Opus 5.5 (Haiku rẻ hơn nhiều). Đổi model trong Cài đặt.</li>
-      <li>Khi chat, tên các thói quen và công việc của bạn được gửi tới Anthropic để trợ lý trả lời. Ghi chú và tập tin thì không.</li>
-      <li>Lỡ lộ key: xoá key đó trong Console, rồi tạo key mới.</li></ul></div></div>
+      <li>Mỗi tin nhắn tính phí vào tài khoản ${V.co} của bạn: thường vài trăm đồng với model nhỏ, nhiều hơn với model lớn. Đổi model trong Cài đặt.</li>
+      <li>Khi chat, tên các thói quen và công việc của bạn được gửi tới ${V.co} để trợ lý trả lời. Ghi chú và tập tin thì không.</li>
+      ${V.extra.map(x=>`<li>${x}</li>`).join('')}
+      <li>Lỡ lộ key: xoá key đó ở trang quản lý của ${V.co}, rồi tạo key mới.</li></ul></div></div>
   </div>
   <div class="aic"><button class="btn ok" id="aiKGo" type="button" disabled>Lưu và bắt đầu</button></div>`;
   const K=$('#aiK',pn),go=$('#aiKGo',pn),M=$('#aiKM',pn);
+  $$('[data-p]',pn).forEach(b=>b.onclick=()=>{if(b.dataset.p!==pv)aiSetup(pn,fromSettings,b.dataset.p)});
   K.oninput=()=>{go.disabled=K.value.trim().length<20;M.textContent='';M.classList.remove('bad')};
   K.onkeydown=e=>{if(e.key==='Enter'&&!go.disabled)go.click()};
   $('#aiX',pn).onclick=()=>closeSheet();
   shGuard=()=>!!K.value.trim();
-  go.onclick=async()=>{const k=K.value.trim().replace(/\s+/g,'');if(!/^sk-ant-/.test(k)){M.textContent='Key Anthropic bắt đầu bằng “sk-ant-”. Kiểm tra lại nhé.';M.classList.add('bad');return}
-    go.disabled=true;go.textContent='Đang kiểm tra…';let A=null;
-    /* kiểm tra key bằng một lệnh miễn phí (xem thông tin model), không tốn token */
-    try{const r=await aiClient(k);A=r.A;await r.c.models.retrieve(aiCfg.m);aiCfg.k=k;aiSave();hap('ok');toast('Đã lưu API key trên máy này','check');
+  go.onclick=async()=>{const k=K.value.trim().replace(/\s+/g,'');if(pv==='anthropic'&&!/^sk-ant-/.test(k)){M.textContent='Key Anthropic bắt đầu bằng “sk-ant-”. Kiểm tra lại nhé.';M.classList.add('bad');return}
+    go.disabled=true;go.textContent='Đang kiểm tra…';let A=null,list=null;
+    /* kiểm tra key bằng lệnh miễn phí (xem thông tin / danh sách model), không tốn token */
+    try{if(pv==='anthropic'){const r=await aiClient(k);A=r.A;await r.c.models.retrieve(aiModel('anthropic'))}
+      else{list=await aiFetch(pv,k,'/models');if(!aiPickList(pv,list).length)throw Object.assign(new Error('Key này chưa có model chat nào để dùng.'),{http:400})}
+      if(aiCfg.p!==pv){aiCfg.p=pv;aiNew()}aiCfg.k[pv]=k;if(list)aiSetModels(pv,list);aiSave();hap('ok');toast('Đã lưu API key trên máy này','check');
       if(fromSettings){closeSheet(true);openSettings();return}shGuard=null;aiChat(pn);setTimeout(()=>$('#aiIn',pn)?.focus(),50)}
-    catch(e){aiCli=null;M.textContent=A&&e instanceof A.AuthenticationError?'Key không đúng hoặc đã bị thu hồi. Chép lại key từ Console nhé.':aiErr(A,e);M.classList.add('bad');hap('warn');go.disabled=false;go.textContent='Lưu và bắt đầu'}};
-  setTimeout(()=>K.focus(),RM?0:320)}
-function openAI(setup){openSheet(pn=>{if(setup||!aiCfg.k)aiSetup(pn,setup==='settings');else aiChat(pn)},()=>{aiPn=null},'Trợ lý AI')}
-/* nhóm Trợ lý AI trong Cài đặt */
-function drawAIGroup(box){const k=aiCfg.k;
-  box.innerHTML=navRow('sAIK','spark','API key Anthropic',k?'Đã lưu trên máy này '+aiMask(k):'Chưa có. Chạm để thêm và xem hướng dẫn')
-    +`<div class="si sx"><div>Model<div class="chips" id="sAIM">${Object.entries(AIM).map(([id,[n]])=>`<button type="button" class="chip${aiCfg.m===id?' on':''}" data-m="${id}" aria-pressed="${aiCfg.m===id}">${n.replace('Claude ','')}</button>`).join('')}</div><small class="aims">${AIM[aiCfg.m][1]}</small></div></div>`
-    +(k?`<button class="si" id="sAIX" type="button">${ui('trash')}<div>Xoá API key khỏi máy này<small>Trợ lý sẽ hỏi lại key khi bạn mở</small></div></button>`:'');
+    catch(e){if(pv==='anthropic')aiCli=null;M.textContent=aiIsAuth(A,e)?'Key không đúng hoặc đã bị thu hồi. Chép lại key từ trang quản lý nhé.':pv==='anthropic'?aiErr(A,e):aiErrH(e,pv);M.classList.add('bad');hap('warn');go.disabled=false;go.textContent='Lưu và bắt đầu'}};
+  setTimeout(()=>K.focus({preventScroll:true}),RM?0:320)}
+function openAI(setup){openSheet(pn=>{if(setup||!aiKey())aiSetup(pn,setup==='settings');else aiChat(pn)},()=>{aiPn=null},'Trợ lý AI')}
+/* nhóm Trợ lý AI trong Cài đặt: nhà cung cấp, key của nhà đó, model, xoá key */
+function drawAIGroup(box){const p=aiCfg.p,V=AIP[p],k=aiKey(),L=aiCfg.l[p]||[];
+  const modelRow=p==='anthropic'?`<div class="chips" id="sAIM">${Object.entries(AIM).map(([id,[n]])=>`<button type="button" class="chip${aiModel(p)===id?' on':''}" data-m="${id}" aria-pressed="${aiModel(p)===id}">${n.replace('Claude ','')}</button>`).join('')}</div><small class="aims">${AIM[aiModel(p)][1]}</small>`
+    :L.length?`<select class="aisel" id="sAIS" aria-label="Model ${V.n}">${(L.includes(aiModel(p))?L:[aiModel(p),...L]).map(i=>`<option value="${aiEsc(i)}"${i===aiModel(p)?' selected':''}>${aiEsc(i)}</option>`).join('')}</select><small class="aims">Danh sách lấy từ tài khoản ${V.co} của bạn. Model nhỏ rẻ và nhanh hơn.</small>`
+    :`<small class="aims">${k?'Chưa tải được danh sách model. Nhập lại key để tải.':'Nhập key để tải danh sách model.'}</small>`;
+  box.innerHTML=`<div class="si sx"><div>Nhà cung cấp<div class="chips" id="sAIP">${aiChips(p,'data-p')}</div></div></div>`
+    +navRow('sAIK','spark','API key '+V.co,k?'Đã lưu trên máy này '+aiMask(k):'Chưa có. Chạm để thêm và xem hướng dẫn')
+    +`<div class="si sx"><div>Model${modelRow}</div></div>`
+    +(k?`<button class="si" id="sAIX" type="button">${ui('trash')}<div>Xoá API key ${V.co}<small>Trợ lý sẽ hỏi lại key khi bạn mở</small></div></button>`:'');
+  $$('[data-p]',box).forEach(b=>b.onclick=()=>{if(aiCfg.p===b.dataset.p)return;aiCfg.p=b.dataset.p;aiSave();aiNew();drawAIGroup(box)});
   $('#sAIK',box).onclick=()=>{closeSheet(true);openAI('settings')};
-  $$('[data-m]',box).forEach(b=>b.onclick=()=>{aiCfg.m=b.dataset.m;aiSave();drawAIGroup(box)});
+  $$('[data-m]',box).forEach(b=>b.onclick=()=>{aiCfg.m.anthropic=b.dataset.m;aiSave();drawAIGroup(box)});
+  const sel=$('#sAIS',box);if(sel)sel.onchange=()=>{aiCfg.m[p]=sel.value;aiSave()};
   const x=$('#sAIX',box);if(x){let armed=false;x.onclick=()=>{if(!armed){armed=true;$('small',x).textContent='Bấm lần nữa để xoá';return}
-    delete aiCfg.k;aiSave();aiCli=null;aiNew();toast('Đã xoá API key','trash');drawAIGroup(box)}}}
+    delete aiCfg.k[p];delete aiCfg.l[p];aiSave();if(p==='anthropic')aiCli=null;aiNew();toast('Đã xoá API key','trash');drawAIGroup(box)}}}
 $('#aiBtn').innerHTML=`<span class="aig" aria-hidden="true"></span>${ui('spark')}`;$('#aiBtn').onclick=()=>openAI();
 
 /* ================= shell ================= */
@@ -1769,7 +1843,7 @@ const TSTEP={
   mot:{el:()=>$('#motT'),t:'Lời động viên',p:'Mỗi lần mở tab và mỗi khi xong một việc sẽ có câu mới. Xong hết việc đến hạn để thấy pháo tay.'},
   seg:{el:()=>$('#tcard .tseg'),t:'Hôm nay hoặc cả tuần',p:'Chuyển sang Tuần để xem mọi việc đến hạn trong 7 ngày, kèm biểu đồ deadline.'},
   chart:{el:()=>firstOf('#tch'),t:'Biểu đồ deadline',p:'Mỗi cột là một ngày: xanh là đã xong, xám là còn lại, đỏ là quá hạn. Chạm một cột để lọc việc ngày đó, vuốt ngang để đổi tuần.'}};
-const AISTEP={el:()=>$('#aiBtn'),t:'Trợ lý AI',p:'Chạm để chat: nhờ tạo thói quen hay thêm việc bằng lời bình thường, hoặc xin gợi ý nhanh. Lần đầu cần nhập API key Anthropic của bạn.'};
+const AISTEP={el:()=>$('#aiBtn'),t:'Trợ lý AI',p:'Chạm để chat: nhờ tạo thói quen hay thêm việc bằng lời bình thường, hoặc xin gợi ý nhanh. Lần đầu cần nhập API key của bạn (Claude, GPT, Gemini hoặc DeepSeek).'};
 const TOURS={
  ai:[AISTEP],taskw:[TSTEP.seg],taskc:[TSTEP.chart],taskm:[TSTEP.mot],
  habit:[
