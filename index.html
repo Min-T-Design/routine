@@ -306,7 +306,23 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .mini svg.u{width:14px;height:14px}
 .subh{display:flex;align-items:center;gap:10px}
 .subh .ring{width:26px;height:26px}
-.sb{display:flex;align-items:center;gap:10px;padding:2px 0}
+.stree{position:relative;margin-top:2px}
+#fSubs{display:flex;flex-direction:column}
+.sb,.sbw{position:relative;margin-left:18px}
+/* tree guides: a rail down the left with an elbow into each subtask, ending in a rounded corner at the add field */
+.sb::before{content:"";position:absolute;left:-16px;top:0;bottom:0;border-left:1.5px solid color-mix(in srgb,var(--faint) 55%,transparent)}
+.sb::after{content:"";position:absolute;left:-16px;top:50%;width:10px;border-top:1.5px solid color-mix(in srgb,var(--faint) 55%,transparent)}
+.sbw::before{content:"";position:absolute;left:-16px;top:0;height:50%;width:10px;border-left:1.5px solid color-mix(in srgb,var(--faint) 55%,transparent);border-bottom:1.5px solid color-mix(in srgb,var(--faint) 55%,transparent);border-bottom-left-radius:8px}
+.sb{display:flex;align-items:center;gap:10px;padding:2px 0;border-radius:12px}
+
+.sb .gr{flex:none;width:30px;height:34px;margin-right:-6px;display:grid;place-items:center;color:var(--faint);touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sb .gr svg.u{width:20px;height:20px;stroke-width:3.4}
+.sb.drag{z-index:5;background:var(--chip);box-shadow:0 12px 28px rgba(0,0,0,.22);cursor:grabbing}
+.sb.drag::before,.sb.drag::after{opacity:0}
+.sb.drag .gr{color:var(--gtext);cursor:grabbing}
+.sb.settle{transition:transform .18s var(--E)}
+#fSubs.dragging .sb:not(.drag){transition:transform .2s var(--E)}
+#fSubs.dragging{-webkit-user-select:none;user-select:none}
 .sb .cb{width:22px;height:22px}
 .sb .cb svg{width:12px;height:12px}
 .sb.on .cb{background:var(--green);border-color:var(--green)}
@@ -316,7 +332,7 @@ svg.u{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .sb.on input{color:var(--mute);text-decoration:line-through}
 .sb .rm{color:var(--mute);width:30px;height:30px;display:grid;place-items:center}
 .sb .rm svg.u{width:16px;height:16px}
-.sbn{border:0;background:none;font-size:16px;padding:8px 12px;margin:2px -12px 0;width:calc(100% + 24px);border-radius:12px;transition:background .15s,box-shadow .15s}
+.sbn{border:0;background:none;font-size:16px;padding:8px 12px;margin:2px 0 0;width:100%;border-radius:12px;transition:background .15s,box-shadow .15s}
 .sbn:focus,.sbn:focus-visible{outline:none;background:var(--chip);box-shadow:0 0 0 2px var(--gtext)}
 .files{display:flex;flex-direction:column;gap:6px}
 .fz{display:flex;align-items:center;gap:10px;background:var(--chip);border-radius:12px;padding:6px 8px 6px 6px}
