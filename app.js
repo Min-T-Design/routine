@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.33.0';
+const VER='1.34.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -330,8 +330,8 @@ function fly(p0,target,s0,s1,iconHtml,rev){return new Promise(res=>{if(RM)return
 const sh=$('#sheet');let shClose=null,lastFocus=null,shGuard=null;
 const sheetOpen=()=>sh.classList.contains('open');
 function openSheet(build,onClose,label){if(KM)coachEnd(false);lastFocus=document.activeElement;sh.innerHTML='';const pn=mk('div','pn');sh.appendChild(pn);shGuard=null;
-  sh.setAttribute('aria-label',label||'');shClose=onClose||null;sh.classList.add('open');document.documentElement.style.overflow='hidden';build(pn);fitVV()}
-function closeSheet(skip){if(!sheetOpen())return;const cb=shClose;shClose=null;shGuard=null;sh.classList.remove('open');document.documentElement.style.overflow='';
+  sh.setAttribute('aria-label',label||'');shClose=onClose||null;sh.classList.add('open');lensAI(label==='Trợ lý AI');document.documentElement.style.overflow='hidden';build(pn);fitVV()}
+function closeSheet(skip){if(!sheetOpen())return;const cb=shClose;shClose=null;shGuard=null;sh.classList.remove('open');document.documentElement.style.overflow='';lensAI(false);
   setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';fitVV();if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}coachKick()}
 /* tap on backdrop: if the sheet has unsaved edits (shGuard returns true), nudge instead of discarding */
 sh.addEventListener('click',e=>{if(e.target!==sh)return;if(shGuard&&shGuard()){const pn=sh.firstElementChild;if(pn){pn.classList.remove('nudge');void pn.offsetWidth;pn.classList.add('nudge')}return}closeSheet()});
@@ -2127,8 +2127,13 @@ const VIEWS={habit:'Thói quen',task:'Công việc',cal:'Lịch',note:'Ghi chú'
 $$('.tab').forEach(b=>{const v=b.dataset.v;b.innerHTML=`<svg viewBox="0 0 24 24" class="u" aria-hidden="true"><g class="io">${U[v]}</g><g class="if">${U['tf_'+v]}</g></svg><span>${VIEWS[v]}</span>`;b.onclick=()=>{clearTimeout(tapT);show(b.dataset.v)}});
 /* glass lens: slides to the active tab; press and drag along the bar to scrub between tabs (like iOS) */
 const tabsEl=$('#tabs'),lens=$('.lens',tabsEl);
-function placeLens(b,x){if(!b)return;const w=b.offsetWidth;lens.style.width=w+'px';
+function placeLens(b,x){if(tabsEl.classList.contains('ai')){b=$('#aiBtn');x=null}if(!b)return;const w=b.offsetWidth;lens.style.width=w+'px';
   const max=tabsEl.clientWidth-5-w,px=x==null?b.offsetLeft:Math.max(5,Math.min(max,x-w/2));lens.style.translate=`${px}px 0`}
+/* mở Trợ lý AI: kính thu nhỏ trượt vào dưới ngôi sao rồi mờ hẳn, tab đang mở thôi sáng; đóng AI: kính hiện lại từ ngôi sao và trượt về tab */
+let lensT=0;
+function lensAI(on){const t=document.getElementById('tabs');if(!t||t.classList.contains('ai')===on)return;clearTimeout(lensT);
+  t.classList.remove('aiout');if(!on){t.classList.add('aiout');lensT=setTimeout(()=>t.classList.remove('aiout'),900)}
+  t.classList.toggle('ai',on);placeLens($('.tab.on',t))}
 function nearTab(x){let best=null,d=1e9;$$('.tab',tabsEl).forEach(b=>{const c=b.offsetLeft+b.offsetWidth/2,dd=Math.abs(c-x);if(dd<d){d=dd;best=b}});return best}
 let drag=null,eatClick=false,tapT=0;
 tabsEl.addEventListener('pointerdown',e=>{if(e.button)return;eatClick=false;clearTimeout(tapT);const r=tabsEl.getBoundingClientRect();drag={id:e.pointerId,x0:e.clientX,r,moved:false,cur:$('.tab.on',tabsEl)}});
