@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.28.0';
+const VER='1.29.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -176,6 +176,7 @@ const U={
  vib:'<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2M3.5 9v6M20.5 9v6"/>',
  help:'<circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.3-2.4 3.9M12 17.2h.01"/>',
  spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+ aistar:'<g fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"><path d="M10 4.5Q11.4 12.1 19 13.5Q11.4 14.9 10 22.5Q8.6 14.9 1 13.5Q8.6 12.1 10 4.5Z"/><path d="M18.5 1.5Q19.1 4.9 22.5 5.5Q19.1 6.1 18.5 9.5Q17.9 6.1 14.5 5.5Q17.9 4.9 18.5 1.5Z"/></g>',
  send:'<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>',
  newc:'<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>',
  grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'};
@@ -1882,7 +1883,7 @@ function aiCard(p){const c=mk('div','apv'+(p.st?' st-'+p.st:''));
   $('b',c).textContent=p.t;if(p.d)$('.pd',c).textContent=p.d;
   c.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='ok')aiApply(p);else{p.st='no';hap('tick')}aiDraw(false)});return c}
 function aiDraw(scroll){const pn=aiPn;if(!pn||!pn.isConnected)return;const L=$('#aiL',pn);if(!L)return;L.innerHTML='';
-  if(!AI.ui.length){const w=mk('div','aiw');w.innerHTML=`<div class="aiwi">${ui('spark')}</div><h3></h3><p>Nhờ mình tạo thói quen, thêm việc bằng lời bình thường, hoặc hỏi nhanh cách sắp xếp ngày của bạn.</p><div class="aiq"></div>`;
+  if(!AI.ui.length){const w=mk('div','aiw');w.innerHTML=`<div class="aiwi">${ui('aistar')}</div><h3></h3><p>Nhờ mình tạo thói quen, thêm việc bằng lời bình thường, hoặc hỏi nhanh cách sắp xếp ngày của bạn.</p><div class="aiq"></div>`;
     $('h3',w).textContent=`Chào ${S.name||'bạn'}, mình giúp gì được?`;
     for(const q of AI_Q){const b=mk('button','chip');b.type='button';b.textContent=q;b.onclick=()=>aiSend(q);$('.aiq',w).append(b)}L.append(w)}
   for(const m of AI.ui){if(m.r==='u'){const b=mk('div','am u');b.textContent=m.t;L.append(b);continue}
@@ -1901,7 +1902,7 @@ function aiDraw(scroll){const pn=aiPn;if(!pn||!pn.isConnected)return;const L=$('
     const a=[...L.querySelectorAll('.am.a:not(.aty)')].pop(),useA=!AI.busy&&a&&AI.ui[AI.ui.length-1]?.r==='a';
     L.scrollTo({top:useA?Math.max(0,a.offsetTop-12):L.scrollHeight,behavior:RM?'auto':'smooth'})})}
 function aiChat(pn){pn.className='pn ai';aiPn=pn;
-  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[aiCfg.p]}</span>${aiEsc(aiLabel())}</small></div><span class="sp"></span>
+  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('aistar')}</div><div class="aht"><h2>Trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[aiCfg.p]}</span>${aiEsc(aiLabel())}</small></div><span class="sp"></span>
     <button class="xb" id="aiNew" type="button" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">${ui('newc')}</button><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
     <div class="ail" id="aiL" role="log" aria-live="polite"></div>
     <div class="aic"><textarea id="aiIn" rows="1" maxlength="2000" placeholder="Nhắn cho trợ lý…" aria-label="Tin nhắn cho trợ lý" enterkeyhint="send"></textarea><button class="aisend" id="aiGo" type="button" aria-label="Gửi" disabled>${ui('send')}</button></div>`;
@@ -1916,7 +1917,7 @@ function aiChat(pn){pn.className='pn ai';aiPn=pn;
 /* màn hướng dẫn nhập key (lần đầu, hoặc từ Cài đặt): chọn nhà cung cấp rồi làm theo các bước của nhà đó */
 const aiChips=(cur,attr)=>Object.entries(AIP).map(([id,v])=>`<button type="button" class="chip pvc${cur===id?' on':''}" ${attr}="${id}" aria-pressed="${cur===id}"><span class="pvi">${AII[id]}</span>${v.n}</button>`).join('');
 function aiSetup(pn,fromSettings,pv){pv=AIP[pv]?pv:aiCfg.p;const V=AIP[pv];pn.className='pn ai aisu';aiPn=pn;
-  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('spark')}</div><div class="aht"><h2>Kết nối trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[pv]}</span>Dùng ${V.n} của ${V.co}</small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
+  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('aistar')}</div><div class="aht"><h2>Kết nối trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[pv]}</span>Dùng ${V.n} của ${V.co}</small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
   <div class="ail">
     <div class="chips aipv" role="group" aria-label="Nhà cung cấp AI">${aiChips(pv,'data-p')}</div>
     <p class="m">Daily Routine không có máy chủ AI riêng, nên trợ lý dùng <b>API key ${V.co} của chính bạn</b>. Mỗi tin nhắn được gửi thẳng từ máy này tới ${V.co}.</p>
@@ -1954,7 +1955,7 @@ function drawAIGroup(box){const p=aiCfg.p,V=AIP[p],k=aiKey(),L=aiCfg.l[p]||[];
     :L.length?`<select class="aisel" id="sAIS" aria-label="Model ${V.n}">${(L.includes(aiModel(p))?L:[aiModel(p),...L]).map(i=>`<option value="${aiEsc(i)}"${i===aiModel(p)?' selected':''}>${aiEsc(i)}</option>`).join('')}</select><small class="aims">Danh sách lấy từ tài khoản ${V.co} của bạn. Model nhỏ rẻ và nhanh hơn.</small>`
     :`<small class="aims">${k?'Chưa tải được danh sách model. Nhập lại key để tải.':'Nhập key để tải danh sách model.'}</small>`;
   box.innerHTML=`<div class="si sx"><div>Nhà cung cấp<div class="chips" id="sAIP">${aiChips(p,'data-p')}</div></div></div>`
-    +navRow('sAIK','spark','API key '+V.co,k?(aikOn()&&cloud.key?'Đã lưu, đồng bộ giữa các máy ':'Đã lưu trên máy này ')+aiMask(k):'Chưa có. Chạm để thêm và xem hướng dẫn')
+    +navRow('sAIK','aistar','API key '+V.co,k?(aikOn()&&cloud.key?'Đã lưu, đồng bộ giữa các máy ':'Đã lưu trên máy này ')+aiMask(k):'Chưa có. Chạm để thêm và xem hướng dẫn')
     +`<div class="si sx"><div>Model${modelRow}</div></div>`
     +tgl('sAIY','sync','Đồng bộ key giữa các máy',!cloud.key?'Cần bật “Đồng bộ giữa các máy” bên dưới trước':aikOn()?'Mã hoá trên máy trước khi gửi. Xoá key ở một máy là xoá ở mọi máy.':'Đang tắt. Bật để không phải nhập lại key trên điện thoại, máy tính khác',aikOn()&&!!cloud.key)
     +(k?`<button class="si" id="sAIX" type="button">${ui('trash')}<div>Xoá API key ${V.co}<small>${aikOn()&&cloud.key?'Xoá trên mọi máy đang đồng bộ':'Trợ lý sẽ hỏi lại key khi bạn mở'}</small></div></button>`:'');
@@ -1970,7 +1971,7 @@ function drawAIGroup(box){const p=aiCfg.p,V=AIP[p],k=aiKey(),L=aiCfg.l[p]||[];
   const sel=$('#sAIS',box);if(sel)sel.onchange=()=>{aiCfg.m[p]=sel.value;aiSave()};
   const x=$('#sAIX',box);if(x){let armed=false;x.onclick=()=>{if(!armed){armed=true;$('small',x).textContent='Bấm lần nữa để xoá';return}
     delete aiCfg.k[p];delete aiCfg.l[p];aiSave();if(p==='anthropic')aiCli=null;aiNew();toast('Đã xoá API key','trash');drawAIGroup(box)}}}
-$('#aiBtn').innerHTML=`<span class="aig" aria-hidden="true"></span>${ui('spark')}`;$('#aiBtn').onclick=()=>openAI();
+$('#aiBtn').innerHTML=`<span class="aig" aria-hidden="true"></span>${ui('aistar')}`;$('#aiBtn').onclick=()=>openAI();
 
 /* ================= shell ================= */
 const VIEWS={habit:'Thói quen',task:'Công việc',cal:'Lịch',note:'Ghi chú'};let view='habit';
