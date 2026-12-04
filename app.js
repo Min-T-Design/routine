@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.19.0';
+const VER='1.19.1';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -244,7 +244,7 @@ const MOTK='moingay-mot';
 let motI=-1;try{motI=+localStorage.getItem(MOTK);if(!(motI>=0&&motI<MOT.length))motI=-1}catch(e){}
 const motEl=$('#mot'),motW=$('#motW');
 function motName(){const n=(S.name||'').trim();$('#motN').textContent=n||'Bạn';motEl.classList.toggle('noname',!n);
-  $('#motN').title=n?'':'Chạm để đặt tên của bạn'}
+  $('#motN').title=n?'Đổi tên':'Chạm để đặt tên của bạn'}
 function motPick(){let i;do i=Math.floor(Math.random()*MOT.length);while(i===motI&&MOT.length>1);motI=i;try{localStorage.setItem(MOTK,String(i))}catch(e){}return MOT[i]}
 /* đổi câu: chip highlight co giãn theo chữ mới, chữ cũ trượt lên biến mất, chữ mới trượt từ dưới lên */
 function motSet(anim){const txt=motPick(),old=motW.querySelector('b:not(.out)');
@@ -258,7 +258,7 @@ function motSet(anim){const txt=motPick(),old=motW.querySelector('b:not(.out)');
   nb.animate([{transform:'translateY(100%)',opacity:0},{transform:'translateY(0)',opacity:1}],{duration:D,delay:120,easing:ez,fill:'backwards'});
   const wa=motW.animate([{width:w0+'px'},{width:w1+'px'}],{duration:D,easing:E});
   wa.finished.then(()=>{if(!nb.isConnected)return;old.remove();nb.classList.remove('nx')}).catch(()=>{})}
-$('#motN').addEventListener('click',()=>{if((S.name||'').trim())return;openSettings();setTimeout(()=>$('#sName')?.focus(),60)});
+$('#motN').addEventListener('click',()=>{openSettings();setTimeout(()=>$('#sName')?.focus(),60)});
 motName();motSet(false);
 /* icon cảm xúc bay từ dưới lên: nhiều đợt, lệch ngẫu nhiên, lắc nhẹ, to nhỏ khác nhau */
 const EMO=['👏','🎉','🔥','💪','❤️','🙌','👍','🥳','⭐','✨','💯','🤩','😍','🏆','💚','🫶'];
@@ -842,6 +842,8 @@ function openIntro(){if($('#ob'))return;
      <div class="obhf"><h2><i>Xây dựng</i> thói quen<br>hợp với bạn</h2><p>Nhịp sống tốt bắt đầu từ những thói quen nhỏ mỗi ngày.</p>
        <div class="obtr"><button class="go" type="button">Khám phá</button><div class="ch" aria-hidden="true">${ui('chevR')}${ui('chevR')}${ui('chevR')}</div><div class="ok" aria-hidden="true">${ui('check')}</div></div><div class="obsw">Vuốt để tiếp tục</div></div>`,
     h:'Chào mừng đến Daily Routine'},
+   {v:`<div class="obc obnm"><label for="obName">Tên của bạn</label><input id="obName" maxlength="24" placeholder="Nhập tên của bạn" autocomplete="given-name" enterkeyhint="next"><div class="obpv"><span id="obPv">Bạn</span>, <b>là nhất</b></div></div>`,
+    h:'Chúng ta gọi bạn là gì?',p:'Tên sẽ hiện trong lời động viên mỗi ngày. Bạn có thể đổi lại bất cứ lúc nào trong Cài đặt.'},
    {v:`<div class="obc" id="obH">${hrow('drop','Uống 2 lít nước','8 ly')}${hrow('book','Đọc sách 20 phút','Lúc nào cũng được')}${hrow('steps','Đi bộ 8.000 bước','Theo đồng hồ')}</div>`,
     h:'Theo dõi thói quen',p:'Chạm để đánh dấu mỗi thói quen đã xong. Tự tạo danh sách riêng, đổi biểu tượng và kéo để sắp xếp.'},
    {v:`<div class="obc"><div class="obsk"><span class="ttl">Tuần này</span><div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl" id="obFl" aria-hidden="true">${FLAME}</svg><span class="sv"><b id="obN" class="odo" data-t="5">${digits(5)}</b> ngày</span></div></div></div>
@@ -862,6 +864,7 @@ function openIntro(){if($('#ob'))return;
   let cur=-1,tms=[];const later=(f,ms)=>tms.push(setTimeout(f,RM?0:ms));
   /* mỗi trang tự chạy lại minh hoạ khi được lướt tới */
   const play=[
+   ()=>{},
    ()=>{},
    ()=>{const r=$$('#obH .row',ob);r.forEach(x=>x.classList.remove('on'));r.forEach((x,k)=>later(()=>x.classList.add('on'),700+k*650))},
    /* chuỗi ngày: dùng đúng hiệu ứng của tab Thói quen (ignite + số lăn odometer + chớp cam như updateHead) */
@@ -887,6 +890,10 @@ function openIntro(){if($('#ob'))return;
    kn.addEventListener('pointerup',e=>{if(!g||e.pointerId!==g.id)return;if(g.dx<8||g.dx>g.max*.6)fin();else{kn.style.transition='transform .4s var(--E)';g=null;setX(0);setTimeout(()=>trk.classList.remove('dr'),420)}});
    kn.addEventListener('pointercancel',()=>{if(!g)return;kn.style.transition='transform .4s var(--E)';g=null;setX(0);setTimeout(()=>trk.classList.remove('dr'),420)});
    kn.addEventListener('click',e=>{if(e.detail===0){g={max:trk.clientWidth-kn.offsetWidth-14};fin()}})}
+  {const ni=$('#obName',ob),pv=$('#obPv',ob);ni.value=S.name||'';pv.textContent=(S.name||'').trim()||'Bạn';
+   ni.addEventListener('input',()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();pv.textContent=S.name.trim()||'Bạn';motName();save()});
+   ni.addEventListener('blur',()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}});
+   ni.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ni.blur();to(cur+1)}})}
   const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
     removeEventListener('keydown',kd);setTimeout(()=>{ob.remove();coachKick()},RM?0:450)};
   const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);

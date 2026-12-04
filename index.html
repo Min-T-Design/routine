@@ -670,12 +670,19 @@ p.m.bad{color:var(--red);margin:12px 0 0}
 
 /* câu động lực + icon bay khi xong hết (tab Thói quen) */
 .mot{width:var(--col);margin:2px 0 -4px;padding:0 6px;font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:34px;color:var(--ink)}
-.mot .mn{cursor:default}.mot.noname .mn{color:var(--mute);text-decoration:underline dotted 2px;text-underline-offset:5px;cursor:pointer}
+.mot .mn{cursor:pointer}.mot.noname .mn{color:var(--mute);text-decoration:underline dotted 2px;text-underline-offset:5px;cursor:pointer}
 .mot .mw{position:relative;display:inline-block;vertical-align:top;height:34px;padding:0 9px;border-radius:10px;background:var(--green);color:var(--on-g);overflow:hidden;white-space:nowrap;box-shadow:0 0 0 1px color-mix(in srgb,var(--green) 70%,transparent),0 6px 18px -8px color-mix(in srgb,var(--green) 90%,transparent)}
 .mot .mw b{display:block;font-weight:750}
 .mot .mw b.nx{position:absolute;left:9px;top:0}
 .emo{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden;contain:strict}
 .emo i{position:absolute;left:0;bottom:-70px;font-style:normal;line-height:1;will-change:transform,opacity;filter:drop-shadow(0 6px 10px rgba(0,0,0,.18))}
+
+.obnm{display:flex;flex-direction:column;gap:12px;padding:20px}
+.obnm label{font-size:13px;font-weight:650;color:var(--mute)}
+.obnm input{border:0;border-radius:16px;background:var(--chip);padding:15px 16px;font-size:20px;font-weight:650;color:var(--ink);outline:none;width:100%;letter-spacing:-.01em}
+.obnm input:focus-visible{outline:2px solid var(--gtext);outline-offset:2px}
+.obpv{margin-top:6px;font-size:22px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;flex-wrap:wrap;white-space:pre}
+.obpv b{background:var(--green);color:var(--on-g);border-radius:10px;padding:2px 9px;line-height:30px;font-weight:750}
 </style>
 </head>
 <body>
