@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.36.0';
+const VER='1.37.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -330,9 +330,11 @@ function fly(p0,target,s0,s1,iconHtml,rev){return new Promise(res=>{if(RM)return
 const sh=$('#sheet');let shClose=null,lastFocus=null,shGuard=null;
 const sheetOpen=()=>sh.classList.contains('open');
 function openSheet(build,onClose,label){if(KM)coachEnd(false);lastFocus=document.activeElement;sh.innerHTML='';const pn=mk('div','pn');sh.appendChild(pn);shGuard=null;
+  /* commit the off-screen start position before .open, otherwise the panel would skip its slide-up */
+  pn.getBoundingClientRect();
   sh.setAttribute('aria-label',label||'');shClose=onClose||null;sh.classList.add('open');lensAI(label==='Trợ lý AI');document.documentElement.style.overflow='hidden';build(pn);fitVV()}
 function closeSheet(skip){if(!sheetOpen())return;const cb=shClose;shClose=null;shGuard=null;sh.classList.remove('open');document.documentElement.style.overflow='';lensAI(false);
-  setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';fitVV();if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},320);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}coachKick()}
+  setTimeout(()=>{if(!sheetOpen()){sh.innerHTML='';fitVV();if(pendingRemote&&!busy&&!tbusy)applyRemote(pendingRemote)}},340);if(cb&&!skip)cb();try{lastFocus?.focus?.({preventScroll:true})}catch(e){}coachKick()}
 /* tap on backdrop: if the sheet has unsaved edits (shGuard returns true), nudge instead of discarding */
 sh.addEventListener('click',e=>{if(e.target!==sh)return;if(shGuard&&shGuard()){const pn=sh.firstElementChild;if(pn){pn.classList.remove('nudge');void pn.offsetWidth;pn.classList.add('nudge')}return}closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOpen())closeSheet()});
