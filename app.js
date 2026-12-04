@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.19.1';
+const VER='1.20.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -235,19 +235,20 @@ function setRing(r,done,total){if(!r)return;const p=total?Math.min(1,done/total)
 const miniRing=t=>{const n=t.subs.length,d=t.subs.filter(s=>s.done).length;return`<svg viewBox="0 0 22 22" class="mr" aria-hidden="true"><circle class="tr" cx="11" cy="11" r="8.4"/><circle class="ar" cx="11" cy="11" r="8.4" stroke-dasharray="${C1.toFixed(2)}" stroke-dashoffset="${(C1*(1-(n?d/n:0))).toFixed(2)}"/></svg>`};
 
 /* ================= CÂU ĐỘNG LỰC + ICON BAY =================
-   Dòng "{Tên}, {câu}" trên thẻ Thói quen. Mỗi lần vào tab (mở app, quay lại app, chuyển từ tab khác) đổi một câu ngẫu nhiên,
-   chữ trượt dọc từ dưới lên. Xong hết thói quen của một ngày: icon cảm xúc bay từ dưới lên (kiểu Locket) và đổi câu khác.
+   Dòng "{Tên}, {câu}" trên tab Thói quen và tab Công việc (MOTS[tab]). Mỗi lần vào tab (mở app, quay lại app, chuyển từ tab khác)
+   đổi một câu ngẫu nhiên, chữ trượt dọc từ dưới lên. Thói quen: xong hết thói quen của một ngày thì icon cảm xúc bay từ dưới lên
+   (kiểu Locket) và đổi câu. Công việc: mỗi việc xong đổi một câu; xong hết việc đến hạn (vòng tròn đầy) thì icon bay.
    Tên lưu ở S.name (đồng bộ cùng dữ liệu), sửa trong Cài đặt → Tên của bạn. */
 const MOT=['là nhất','mãi đỉnh','tuyệt vời','xuất sắc','quá chất','đỉnh nóc','kịch trần','bá đạo','vô địch','siêu sao',
   'chiến thôi','cố lên','bứt phá','tỏa sáng','rực rỡ','đáng nể','ngầu quá','phong độ','bền bỉ','giỏi lắm'];
 const MOTK='moingay-mot';
 let motI=-1;try{motI=+localStorage.getItem(MOTK);if(!(motI>=0&&motI<MOT.length))motI=-1}catch(e){}
-const motEl=$('#mot'),motW=$('#motW');
-function motName(){const n=(S.name||'').trim();$('#motN').textContent=n||'Bạn';motEl.classList.toggle('noname',!n);
-  $('#motN').title=n?'Đổi tên':'Chạm để đặt tên của bạn'}
+const MOTS={habit:$('#mot'),task:$('#motT')};
+function motName(){const n=(S.name||'').trim();for(const k in MOTS){const el=MOTS[k],mn=$('.mn',el);mn.textContent=n||'Bạn';el.classList.toggle('noname',!n);
+  mn.title=n?'Đổi tên':'Chạm để đặt tên của bạn'}}
 function motPick(){let i;do i=Math.floor(Math.random()*MOT.length);while(i===motI&&MOT.length>1);motI=i;try{localStorage.setItem(MOTK,String(i))}catch(e){}return MOT[i]}
 /* đổi câu: chip highlight co giãn theo chữ mới, chữ cũ trượt lên biến mất, chữ mới trượt từ dưới lên */
-function motSet(anim){const txt=motPick(),old=motW.querySelector('b:not(.out)');
+function motSet(anim,el=MOTS.habit){const txt=motPick(),motW=$('.mw',el),old=motW.querySelector('b:not(.out)');
   if(!old||!anim||RM){motW.innerHTML='';motW.appendChild(mk('b','',null)).textContent=txt;motW.style.width='';return}
   motW.querySelectorAll('b.out').forEach(b=>b.remove());
   const w0=motW.getBoundingClientRect().width,nb=mk('b','nx');nb.textContent=txt;motW.appendChild(nb);
@@ -258,12 +259,12 @@ function motSet(anim){const txt=motPick(),old=motW.querySelector('b:not(.out)');
   nb.animate([{transform:'translateY(100%)',opacity:0},{transform:'translateY(0)',opacity:1}],{duration:D,delay:120,easing:ez,fill:'backwards'});
   const wa=motW.animate([{width:w0+'px'},{width:w1+'px'}],{duration:D,easing:E});
   wa.finished.then(()=>{if(!nb.isConnected)return;old.remove();nb.classList.remove('nx')}).catch(()=>{})}
-$('#motN').addEventListener('click',()=>{openSettings();setTimeout(()=>$('#sName')?.focus(),60)});
-motName();motSet(false);
+for(const k in MOTS){$('.mn',MOTS[k]).addEventListener('click',()=>{openSettings();setTimeout(()=>$('#sName')?.focus(),60)});motSet(false,MOTS[k])}
+motName();
 /* icon cảm xúc bay từ dưới lên: nhiều đợt, lệch ngẫu nhiên, lắc nhẹ, to nhỏ khác nhau */
 const EMO=['👏','🎉','🔥','💪','❤️','🙌','👍','🥳','⭐','✨','💯','🤩','😍','🏆','💚','🫶'];
 let emoT=0;
-function cheer(){setTimeout(()=>motSet(true),RM?0:500);if(RM)return;
+function cheer(el=MOTS.habit){setTimeout(()=>motSet(true,el),RM?0:500);if(RM)return;
   const now=Date.now();if(now-emoT<1500)return;emoT=now;
   const L=mk('div','emo');L.setAttribute('aria-hidden','true');document.body.appendChild(L);
   const W=innerWidth,H=innerHeight,N=Math.round(Math.min(30,Math.max(20,W/15))),ps=[];
@@ -572,10 +573,12 @@ function onTaskClick(e){if(e.target.closest('#tMore')){showAllDone=!showAllDone;
     if(!RM)$('#tList').animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});return}
   const w=e.target.closest('.rw');if(!w||w.classList.contains('gone'))return;
   if(e.target.closest('.cb')){if(!tbusy)hap();taskToggle(w.dataset.id)}else if(!tbusy)openTask(w.dataset.id)}
+/* xong một việc: đổi câu động lực; vòng tròn vừa đầy (hết việc đến hạn hôm nay, hoặc cả tuần khi xem Tuần) thì icon bay */
+function taskCheer(){const s=tStats();if(s.total>0&&s.doneT>=s.total)cheer(MOTS.task);else motSet(true,MOTS.task)}
 async function taskToggle(id){if(tbusy)return;const t=S.tasks.find(x=>x.id===id);if(!t)return;tbusy=true;
   const w=$(`#tcard .rw[data-id="${id}"]`),row=w.firstChild,ic=$('.ic',row),ring=$('#tRing');
   try{if(tV==='w'){t.done=!t.done;t.doneAt=t.done?Date.now():null;save();row.classList.toggle('on',t.done);if(t.done)row.classList.add('live');pop($('.cb',row),t.done?1.15:.9);
-      await wait(t.done?220:120);updateTaskHead(true);if(t.done)pop(ring,1.1);await wait(200);renderTaskList();
+      await wait(t.done?220:120);updateTaskHead(true);if(t.done){pop(ring,1.1);taskCheer()}await wait(200);renderTaskList();
       const nw=$(`#tList .rw[data-id="${id}"]`);if(nw)pop($('.ic',nw),1.08);return}
     if(!t.done){
     t.done=true;t.doneAt=Date.now();save();
@@ -585,7 +588,7 @@ async function taskToggle(id){if(tbusy)return;const t=S.tasks.find(x=>x.id===id)
     const fl=fly(center(r),()=>center(ring.getBoundingClientRect()),r.width,10,TICON,false);
     const grp=w.closest('.grp'),tgt=grp&&grp.querySelectorAll('.rw').length===1?grp:w;
     setTimeout(()=>collapse(tgt),90);
-    await fl;updateTaskHead(true);pop(ring,1.12);
+    await fl;updateTaskHead(true);pop(ring,1.12);taskCheer();
     await wait(260);renderTaskList();expand($(`#tDone .rw[data-id="${id}"]`));
   }else{
     t.done=false;t.doneAt=null;save();
@@ -1411,13 +1414,12 @@ tabsEl.addEventListener('click',e=>{if(!eatClick)return;const h=e.target.closest
 addEventListener('resize',()=>placeLens($('.tab.on',tabsEl)));
 $('#fab').innerHTML=ui('plus');$('#fab').onclick=()=>view==='task'?openTask(null,tV==='w'&&tDay?tDay:undefined):view==='cal'?openTask(null,selC):openNote(null);
 $('#srchIc').innerHTML=ui('search');
-let motSeen=false;
-function show(v){if(!VIEWS[v])v='habit';if(view!==v&&tabsEl.classList.contains('ready'))hap();const motGo=v==='habit'&&(view!=='habit'||!motSeen);view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
+function show(v){if(!VIEWS[v])v='habit';const motGo=view!==v&&tabsEl.classList.contains('ready');if(motGo)hap();view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
   $$('.tab').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   placeLens($('.tab.on',tabsEl));if(!tabsEl.classList.contains('ready'))requestAnimationFrame(()=>tabsEl.classList.add('ready'));
   $('#pageT').textContent=VIEWS[v];$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='note'?'Thêm ghi chú':'Thêm công việc');
   if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
-  if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0);if(motGo){if(motSeen)motSet(true);motSeen=true}coachMaybe(v)}
+  if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0);if(motGo&&MOTS[v])motSet(true,MOTS[v]);coachMaybe(v)}
 function renderAll(){motName();renderHabits();renderTasks();renderCal();renderNotes();drawHint()}
 
 /* ================= COACH MARKS: hướng dẫn từng bước cho mỗi tab =================
@@ -1429,10 +1431,11 @@ const kmSave=()=>{try{localStorage.setItem(KMK,JSON.stringify(kmSeen))}catch(e){
 const shown=el=>{if(!el)return null;const r=el.getBoundingClientRect();return r.width>0&&r.height>0?el:null};
 const firstOf=(...s)=>{for(const x of s){const e=shown($(x));if(e)return e}return null};
 const TSTEP={
+  mot:{el:()=>$('#motT'),t:'Lời động viên',p:'Mỗi lần mở tab và mỗi khi xong một việc sẽ có câu mới. Xong hết việc đến hạn để thấy pháo tay.'},
   seg:{el:()=>$('#tcard .tseg'),t:'Hôm nay hoặc cả tuần',p:'Chuyển sang Tuần để xem mọi việc đến hạn trong 7 ngày, kèm biểu đồ deadline.'},
   chart:{el:()=>firstOf('#tch'),t:'Biểu đồ deadline',p:'Mỗi cột là một ngày: xanh là đã xong, xám là còn lại, đỏ là quá hạn. Chạm một cột để lọc việc ngày đó, vuốt ngang để đổi tuần.'}};
 const TOURS={
- taskw:[TSTEP.seg],taskc:[TSTEP.chart],
+ taskw:[TSTEP.seg],taskc:[TSTEP.chart],taskm:[TSTEP.mot],
  habit:[
   {el:()=>$('#mot'),t:'Lời động viên',p:'Mỗi lần mở tab sẽ có một câu mới. Làm xong hết thói quen trong ngày để thấy pháo tay. Đặt tên của bạn trong Cài đặt.'},
   {el:()=>$('#hcard .hd > div'),t:'Tiến độ trong ngày',p:'Ngày đang xem và số thói quen bạn đã hoàn thành.'},
@@ -1445,7 +1448,7 @@ const TOURS={
   {el:()=>$('#gear'),t:'Cài đặt',p:'Bật đồng bộ và thông báo, sao lưu dữ liệu, hoặc xem lại các hướng dẫn này bất cứ lúc nào.'}],
  task:[
   {el:()=>$('#tcard .hd'),t:'Tiến độ công việc',p:'Vòng tròn đầy dần khi bạn hoàn thành các việc đến hạn hôm nay, hoặc trong tuần khi xem theo Tuần.'},
-  TSTEP.seg,TSTEP.chart,
+  TSTEP.mot,TSTEP.seg,TSTEP.chart,
   {el:()=>firstOf('#tList .grp .lab','#tList .empty'),t:'Nhóm theo hạn',p:'Công việc tự xếp vào các nhóm Quá hạn, Hôm nay, Ngày mai, Sắp tới và Chưa đặt hạn.'},
   {el:()=>firstOf('#tList .row .cb'),t:'Hoàn thành công việc',p:'Chạm vào vòng tròn để đánh dấu xong. Chạm vào tên việc để mở chi tiết và sửa.'},
   {el:()=>firstOf('#tList .row .meta'),t:'Thông tin nhanh',p:'Hạn, số việc con, tập tin đính kèm và giờ nhắc hiện ngay dưới tên việc.'},
@@ -1476,7 +1479,7 @@ var KM=null,kmWant=null,kmT=0;
 /* không chen ngang: chờ onboarding xong, sheet đóng và bàn phím ẩn rồi mới hiện */
 const kmBlocked=()=>!introSeen()||!!$('#ob')||sheetOpen()||!!document.activeElement?.matches?.('input,textarea,select,[contenteditable]');
 /* tab Công việc: người đã xem tour cũ chỉ thấy bước mới (nút Hôm nay/Tuần, rồi biểu đồ khi mở Tuần lần đầu) */
-const tourKey=v=>v!=='task'||!kmSeen.task?v:tV==='w'&&!kmSeen.taskc?'taskc':!kmSeen.taskw?'taskw':v;
+const tourKey=v=>v!=='task'||!kmSeen.task?v:tV==='w'&&!kmSeen.taskc?'taskc':!kmSeen.taskw?'taskw':!kmSeen.taskm?'taskm':v;
 function coachMaybe(v,delay=650){clearTimeout(kmT);kmWant=v;if(KM||kmSeen[tourKey(v)]||!TOURS[v])return;
   kmT=setTimeout(()=>{const k=tourKey(view);if(kmWant===view&&!KM&&!kmSeen[k]&&!kmBlocked())startCoach(k)},delay)}
 function coachKick(){if(kmWant&&kmWant===view)coachMaybe(view,700)}
@@ -1542,7 +1545,7 @@ function startCoach(v){const steps=TOURS[v].filter(s=>shown(s.el()));if(!steps.l
   go(0);requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('in')));try{nx.focus({preventScroll:true})}catch(e){}}
 
 /* done=true: người dùng xem xong hoặc bỏ qua, đánh dấu đã xem. false: tạm dừng (một sheet vừa mở), sẽ hiện lại sau */
-function coachEnd(done){if(!KM)return;const k=KM;KM=null;if(done){kmSeen[k.v]=1;if(k.v==='task'){kmSeen.taskw=1;if(tV==='w')kmSeen.taskc=1}if(k.v==='taskc')kmSeen.taskw=1;kmSave()}
+function coachEnd(done){if(!KM)return;const k=KM;KM=null;if(done){kmSeen[k.v]=1;if(k.v==='task'){kmSeen.taskw=kmSeen.taskm=1;if(tV==='w')kmSeen.taskc=1}if(k.v==='taskc')kmSeen.taskw=1;kmSave()}
   document.removeEventListener('keydown',k.kd,true);removeEventListener('resize',k.place);removeEventListener('scroll',k.place);
   if(VV){VV.removeEventListener('resize',k.place);VV.removeEventListener('scroll',k.place)}
   k.bg.forEach(e=>e.inert=false);k.root.classList.add('out');setTimeout(()=>k.root.remove(),RM?0:420);
@@ -1602,7 +1605,7 @@ function tick(){checkRem();if(busy||tbusy||sheetOpen())return;if(pendingRemote)a
   if(t!==TODAY){const wasT=sel===TODAY,wasC=selC===TODAY;TODAY=t;if(wasT)setSel(TODAY);if(wasC)setSelC(TODAY);renderAll()}
   else if(view==='cal'&&selC===TODAY)renderCal()}
 let hidAt=0;
-setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}if(!document.hidden){const away=hidAt?Date.now()-hidAt:0;if(away>6e5&&view!=='habit'&&!sheetOpen()&&!KM)show('habit');else if(view==='habit'&&away>3e3&&!sheetOpen())setTimeout(()=>motSet(true),250);if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();evLocal();remSync(30*60e3);if(view==='cal'||S.calN.on)refreshCals()}});
+setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}if(!document.hidden){const away=hidAt?Date.now()-hidAt:0;if(away>6e5&&view!=='habit'&&!sheetOpen()&&!KM)show('habit');else if(MOTS[view]&&away>3e3&&!sheetOpen())setTimeout(()=>motSet(true,MOTS[view]),250);if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();evLocal();remSync(30*60e3);if(view==='cal'||S.calN.on)refreshCals()}});
 document.addEventListener('focusout',()=>setTimeout(coachKick,60));
 addEventListener('online',()=>{if(cloud.key){cloudPush();cloudPull()}});
 addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S=JSON.parse(e.newValue);normalize();renderAll()}catch(err){}}});
