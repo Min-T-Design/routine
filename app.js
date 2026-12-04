@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.22.0';
+const VER='1.23.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -126,7 +126,7 @@ function hap(kind='tick'){if(!hapOn)return;
    Không rung khi cuộn hay bấm vào vùng không phải điều khiển. */
 const HSEL=['#hcard .rw>.row','#hcard .wn button','#hcard .day.can','#tcard .rw .cb','#tMore','#tWk .wn button','#tcard .tcb','.tnd','.tab','#fab','.hs','.btn.ok','#fDel','#nDel','#nPin','#cmS','#cmD',
   '.pn .cb','.pn .rm','[role=switch]','.seg button','.cseg button','.wipe','.dz',
-  '#ccard [data-cv]','#ccard [data-w]','#ccard [data-m]','#ccard .cd','#cRf','.chip','.cg .dc','.pn [data-l]','#cmC [data-c]','.ip button','.bk2','.cf-a button','#tcard .sx'].join(',');
+  '#ccard [data-cv]','#ccard [data-w]','#ccard [data-m]','#ccard .cd','#cRf','.chip','.cg .dc','.pn [data-l]','#cmC [data-c]','.ip button','.bk2','.cf-a button','#tcard .tdel'].join(',');
 function hScan(root=document){if(!HSW||!hapOn)return;
   for(const el of root.querySelectorAll(HSEL)){if(el.querySelector(':scope>.hpt')||el.type==='submit')continue;
     if(getComputedStyle(el).position==='static')el.style.position='relative';el.append(hSwitch())}}
@@ -254,9 +254,12 @@ function motSet(anim,el=MOTS.habit){const txt=motPick(),motW=$('.mw',el),old=mot
   const w0=motW.getBoundingClientRect().width,nb=mk('b','nx');nb.textContent=txt;motW.appendChild(nb);
   const pad=parseFloat(getComputedStyle(motW).paddingLeft)*2,w1=nb.getBoundingClientRect().width+pad;
   old.classList.add('out');old.style.position='absolute';old.style.left=pad/2+'px';old.style.top='0';
-  const D=760,ez='cubic-bezier(.3,1.25,.45,1)';
-  old.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-100%)',opacity:0}],{duration:D*.6,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'});
-  nb.animate([{transform:'translateY(100%)',opacity:0},{transform:'translateY(0)',opacity:1}],{duration:D,delay:120,easing:ez,fill:'backwards'});
+  /* giống số lăn ở khối chuỗi ngày: chữ cũ và mới trượt cùng một nhịp, cùng easing; chữ cũ mờ hẳn trước khi chữ mới hiện rõ */
+  const H=motW.clientHeight||34,D=1000,ez='cubic-bezier(.33,1.18,.45,1)';
+  old.animate([{transform:'translateY(0)'},{transform:`translateY(${-H}px)`}],{duration:D,easing:ez,fill:'forwards'});
+  old.animate([{opacity:1},{opacity:0}],{duration:D*.5,easing:'ease-in',fill:'forwards'});
+  nb.animate([{transform:`translateY(${H}px)`},{transform:'translateY(0)'}],{duration:D,easing:ez,fill:'backwards'});
+  nb.animate([{opacity:0},{opacity:1}],{duration:D*.5,delay:D*.2,easing:'ease-out',fill:'both'});
   const wa=motW.animate([{width:w0+'px'},{width:w1+'px'}],{duration:D,easing:E});
   wa.finished.then(()=>{if(!nb.isConnected)return;old.remove();nb.classList.remove('nx')}).catch(()=>{})}
 for(const k in MOTS){$('.mn',MOTS[k]).addEventListener('click',()=>{openSettings();setTimeout(()=>$('#sName')?.focus(),60)});motSet(false,MOTS[k])}
@@ -500,7 +503,7 @@ function taskRow(t){const w=mk('div','rw');w.dataset.id=t.id;
   if(t.rem&&!t.done)add('bell',hm(new Date(t.rem)));
   if(!m.childNodes.length&&t.d)add('',t.d.split('\n')[0]);
   if(!m.childNodes.length)add('','Chưa đặt hạn');
-  const x=mk('button','sx',ui('trash')+'<span>Xoá</span>');x.type='button';x.tabIndex=-1;x.setAttribute('aria-label','Xoá: '+t.t);
+  const x=mk('button','tdel',ui('trash')+'<span>Xoá</span>');x.type='button';x.tabIndex=-1;x.setAttribute('aria-label','Xoá: '+t.t);
   w.append(r,x);return w}
 function renderTasks(){
   if(!$('#tRing',tcard)){tcard.innerHTML=`<div class="hd"><div><div class="ttl">Việc cần làm</div><div class="sub"><span id="tDate"></span> · <span id="tSub"></span></div></div><div class="ring" id="tRing" role="img">${ringSvg()}</div></div>
@@ -565,7 +568,7 @@ function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.inn
   (showAllDone?done:done.slice(0,5)).forEach(t=>D.append(taskRow(t)));
   setT($('#tDc'),String(done.length));const mb=$('#tMore');mb.hidden=done.length<=5;mb.textContent=showAllDone?'Thu gọn':'Xem tất cả';
   showSec($('#tMid'),open.length>0&&done.length>0,false);showSec($('#tDlab'),done.length>0,false)}
-function onTaskClick(e){const sx=e.target.closest('.rw>.sx');if(sx){askDelTask(sx.parentNode.dataset.id);return}
+function onTaskClick(e){const sx=e.target.closest('.rw>.tdel');if(sx){askDelTask(sx.parentNode.dataset.id);return}
   if(Date.now()-(tcard._sx||0)<350)return;   // vừa vuốt hoặc vừa chạm để đóng nút Xoá: không mở việc
   if(sxOpen&&e.target.closest('.rw')===sxOpen){sxClose();return}
   if(e.target.closest('#tMore')){showAllDone=!showAllDone;renderTaskList();return}
@@ -731,7 +734,7 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       <div class="fr"><span class="fi">${ui('lines')}</span><textarea id="fD" rows="1" placeholder="Nội dung mô tả công việc" aria-label="Mô tả công việc"></textarea></div>
       <div class="fr"><span class="fi">${ui('cal')}</span><div class="fc"><div class="chips" id="fDue"></div></div></div>
       <div class="rx${d.due||d.rem?' on':''}" id="fRemW"${d.due||d.rem?'':' inert'}><div><div class="fr"><span class="fi">${ui('alarm')}</span><div class="fc" id="fRem"></div></div></div></div>
-      <div class="fr"><span class="fi">${ui('sub')}</span><div class="fc"><div class="subh"><span class="pl" id="fSubL">Tác vụ con</span><div class="ring" id="fRing" hidden>${ringSvg()}</div></div><div id="fSubs"></div><input class="sbn" id="fSubIn" maxlength="200" placeholder="+ Thêm tác vụ con" enterkeyhint="done" aria-label="Thêm tác vụ con"></div></div>
+      <div class="fr"><span class="fi">${ui('sub')}</span><div class="fc"><div class="subh"><span class="pl" id="fSubL">Tác vụ con</span><div class="ring" id="fRing" hidden>${ringSvg()}</div></div><div class="stree"><div id="fSubs" role="list"></div><div class="sbw"><input class="sbn" id="fSubIn" maxlength="200" placeholder="+ Thêm tác vụ con" enterkeyhint="done" aria-label="Thêm tác vụ con"></div></div></div></div>
       <div class="fr"><span class="fi">${ui('clip')}</span><div class="fc"><label class="pl" for="fFile" tabindex="0" role="button">Thêm tập tin</label><input type="file" id="fFile" multiple hidden><div class="files" id="fFiles"></div></div></div>
       <div class="ff">${ex?`<button class="btn del" id="fDel" type="button">Xoá việc</button>`:`<button class="btn ol" id="fMore" type="button">${ui('plus')}Thêm việc</button>`}<span class="sp"></span><button class="btn no" id="fCancel" type="button">Huỷ</button><button class="btn ok" id="fOk" type="button">${ex?'Lưu':'Tạo công việc'}</button></div>`;
       const T=$('#fT',pn),D=$('#fD',pn),ok=$('#fOk',pn);
@@ -741,7 +744,7 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       T.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(e.metaKey||e.ctrlKey)ok.click();else D.focus()}};
       D.oninput=()=>{d.d=D.value;grow(D)};
       D.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))ok.click()};
-      drawDue();drawRem();drawSubs();drawFiles();
+      drawDue();drawRem();drawSubs();bindSubDrag();drawFiles();
       requestAnimationFrame(()=>{grow(T);grow(D)});
       $('#fX',pn).onclick=()=>closeSheet();$('#fCancel',pn).onclick=()=>closeSheet();
       ok.onclick=()=>{if(commit()){hap('ok');closeSheet(true);afterSave(d.id)}};
@@ -770,7 +773,7 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
         $('#fIcs',pn).onclick=()=>addToCalendar(d);$('#fRemX',pn).onclick=()=>{d.rem=null;drawRem()}}};
     const drawSubs=()=>{const box=$('#fSubs',pn),ring=$('#fRing',pn);box.innerHTML='';const n=d.subs.length,k=d.subs.filter(s=>s.done).length;
       ring.hidden=!n;setRing(ring,k,n);$('#fSubL',pn).className='pl'+(n?' set':'');$('#fSubL',pn).textContent=n?`Tác vụ con · ${k}/${n}`:'Tác vụ con';
-      d.subs.forEach((s,i)=>{const r=mk('div','sb'+(s.done?' on':''));r.innerHTML=`<button class="cb" type="button" aria-label="${s.done?'Bỏ xong':'Xong'}">${CHK}</button><input maxlength="200" aria-label="Tác vụ con"><button class="rm" type="button" aria-label="Xoá tác vụ con">${ui('x')}</button>`;
+      d.subs.forEach((s,i)=>{const r=mk('div','sb'+(s.done?' on':''));r.innerHTML=`<button class="cb" type="button" aria-label="${s.done?'Bỏ xong':'Xong'}">${CHK}</button><input maxlength="200" aria-label="Tác vụ con"><button class="rm" type="button" aria-label="Xoá tác vụ con">${ui('x')}</button><button class="gr" type="button" aria-label="Kéo để sắp xếp, hoặc dùng phím mũi tên lên xuống">${ui('grip')}</button>`;r.setAttribute('role','listitem');
         const inp=$('input',r);inp.value=s.t;inp.oninput=()=>s.t=inp.value;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#fSubIn',pn).focus()}};
         $('.rm',r).onclick=()=>{d.subs.splice(i,1);drawSubs()};
         $('.cb',r).onclick=async()=>{s.done=!s.done;r.classList.toggle('on',s.done);pop($('.cb',r),s.done?1.15:.9);
@@ -778,6 +781,32 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
           if(s.done){const p=center($('.cb',r).getBoundingClientRect());await fly(p,()=>center(ring.getBoundingClientRect()),22,8,'',false);pop(ring,1.15)}
           setRing(ring,nk,n)};
         box.append(r)})};
+    /* hold the grip and drag to reorder subtasks (same feel as the habit editor) */
+    const moveSub=(from,to)=>{if(to===from||to<0||to>=d.subs.length)return false;const[m]=d.subs.splice(from,1);d.subs.splice(to,0,m);return true};
+    const bindSubDrag=()=>{const box=$('#fSubs',pn);let sg=null;
+      box.addEventListener('pointerdown',e=>{const g=e.target.closest('.gr');if(!g||sg||(e.pointerType==='mouse'&&e.button!==0))return;
+        e.preventDefault();try{g.setPointerCapture(e.pointerId)}catch(_){}
+        if(document.activeElement&&box.contains(document.activeElement)&&document.activeElement!==g)document.activeElement.blur();
+        const r=g.closest('.sb'),rows=$$('.sb',box);
+        sg={r,pid:e.pointerId,rows,rects:rows.map(x=>x.getBoundingClientRect()),from:rows.indexOf(r),to:rows.indexOf(r),y0:e.clientY};
+        r.classList.add('drag');box.classList.add('dragging');hap()});
+      box.addEventListener('pointermove',e=>{if(!sg||e.pointerId!==sg.pid)return;e.preventDefault();
+        const{r,rows,rects,from}=sg,dy=e.clientY-sg.y0,h=rects[from].height,c=rects[from].top+h/2+dy;
+        let to=from;for(let k=from+1;k<rows.length;k++)if(c>rects[k].top+rects[k].height/2)to=k;
+        for(let k=from-1;k>=0;k--)if(c<rects[k].top+rects[k].height/2)to=k;
+        if(to!==sg.to){sg.to=to;hap('sel')}
+        r.style.transform=`translateY(${dy}px) scale(1.02)`;
+        rows.forEach((x,k)=>{if(k===from)return;const s=from<k&&k<=to?-h:to<=k&&k<from?h:0;x.style.transform=s?`translateY(${s}px)`:''})});
+      const end=e=>{if(!sg||e.pointerId!==sg.pid)return;const{r,rows,rects,from,to}=sg;sg=null;
+        const off=to>from?rects[to].bottom-rects[from].bottom:to<from?rects[to].top-rects[from].top:0;
+        r.classList.add('settle');r.style.transform=`translateY(${off}px)`;
+        setTimeout(()=>{box.classList.remove('dragging');rows.forEach(x=>x.style.transform='');
+          if(moveSub(from,to))drawSubs();else r.classList.remove('drag','settle')},RM?0:180)};
+      box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
+      box.addEventListener('contextmenu',e=>{if(e.target.closest('.gr'))e.preventDefault()});
+      box.addEventListener('keydown',e=>{const g=e.target.closest('.gr');if(!g||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+        const i=$$('.sb',box).indexOf(g.closest('.sb')),j=e.key==='ArrowUp'?i-1:i+1;
+        if(moveSub(i,j)){drawSubs();hap('sel');$$('.sb .gr',box)[j]?.focus()}})};
     const drawFiles=()=>{const box=$('#fFiles',pn);box.innerHTML='';
       d.files.forEach((f,i)=>{const r=mk('div','fz');r.innerHTML=`<span class="th2">${ui('clip')}</span><button class="nm" type="button"><span></span><small></small></button><button class="rm" type="button" aria-label="Bỏ tập tin">${ui('x')}</button>`;
         $('.nm span',r).textContent=f.name;$('.nm small',r).textContent=size(f.size);
