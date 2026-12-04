@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.40.0';
+const VER='1.41.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1099,6 +1099,7 @@ function drawNotify(box,pn){const iosTab=isIOS&&!standalone(),sup=pushSupported(
     :blocked?'Đang bị chặn. Bật lại trong cài đặt của máy':'Nhắc giờ kể cả khi app đóng'+(cloud.key?'':'. Tự bật đồng bộ');
   box.innerHTML=tgl('sPush','bell','Thông báo trên máy này',sub,cloud.push)
     +(cloud.push?`<div class="si">${ui('alarm')}<div>Gửi thông báo thử<small>Kiểm tra máy này có nhận được không</small></div><button class="mb" id="cTest" type="button">Gửi thử</button></div>`:'');
+  box.insertAdjacentHTML('beforeend',`<div class="si">${ui('bell')}<div>Để có âm thanh và banner<small>Mở Cài đặt iPhone › Thông báo › Daily Routine: bật Cho phép thông báo, Âm thanh, và chọn kiểu Banner. Tắt Tập trung / Im lặng và gạt công tắc chuông về phía có âm. Trên iPhone, app phải được cài ra Màn hình chính.</small></div></div>`);
   const sw=$('#sPush',box);let busy=false;
   sw.onclick=async()=>{if(busy)return;busy=true;const on=!cloud.push;sw.classList.toggle('on',on);sw.setAttribute('aria-checked',on);sw.setAttribute('aria-busy','true');
     if(on){const had=!!cloud.key;await enablePush();if(!had&&cloud.key)drawSync($('#gSync',pn),pn)}else{await disablePush();toast('Đã tắt thông báo','bell')}
@@ -1525,13 +1526,17 @@ function evRemItems(within=14*864e5){const n=S.calN;if(!n||!n.on||!S.cals.length
 let rsT=0;function remSync(gap=0){if(!cloud.key||!cloud.push)return;if(gap&&Date.now()-(cloud.remAt||0)<gap)return;
   clearTimeout(rsT);rsT=setTimeout(async()=>{try{await api('/rems','PUT',{items:remItems()});cloud.remAt=Date.now();saveCloud()}catch(e){}},1500)}
 let evTm=[],evDone={};try{evDone=JSON.parse(localStorage.getItem('moingay-evn')||'{}')||{}}catch(e){}
+/* âm 'ting' ngắn khi app đang mở (lúc đó iOS không tự phát âm thông báo) */
+let _ac;function ding(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;_ac=_ac||new A();if(_ac.state==='suspended')_ac.resume();
+  const t=_ac.currentTime;[880,1320].forEach((f,i)=>{const o=_ac.createOscillator(),g=_ac.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(_ac.destination);
+    const s=t+i*.14;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.25,s+.02);g.gain.exponentialRampToValueAtTime(.001,s+.45);o.start(s);o.stop(s+.5)})}catch(e){}}
 function evFire(it){if(evDone[it.tid])return;evDone[it.tid]=Date.now();
   const cut=Date.now()-2*864e5;for(const k in evDone)if(evDone[k]<cut)delete evDone[k];try{localStorage.setItem('moingay-evn',JSON.stringify(evDone))}catch(e){}
   const body=evRemItems(3*864e5).find(x=>x.tid===it.tid)?.body||it.body;
   if('Notification'in window&&Notification.permission==='granted'&&'serviceWorker'in navigator&&navigator.serviceWorker.controller)
-    navigator.serviceWorker.ready.then(r=>r.showNotification(it.title,{body,tag:it.tid,icon:'icon-192.png',badge:'icon-192.png',data:{url:'./#cal'}})).catch(()=>toast(it.title+' · '+body,'bell'));
+    navigator.serviceWorker.ready.then(r=>r.showNotification(it.title,{body,tag:it.tid,renotify:true,silent:false,requireInteraction:true,vibrate:[200,100,200],timestamp:Date.now(),icon:'icon-192.png',badge:'icon-192.png',data:{url:'./#cal'}})).catch(()=>toast(it.title+' · '+body,'bell'));
   else if('Notification'in window&&Notification.permission==='granted')try{new Notification(it.title,{body,tag:it.tid,icon:'icon-192.png'})}catch(e){toast(it.title+' · '+body,'bell')}
-  if(!document.hidden)toast(it.title+' · '+body,'bell')}
+  if(!document.hidden){toast(it.title+' · '+body,'bell');ding()}}
 /* hẹn giờ trong app cho 24 giờ tới; máy chủ đã lo khi Web Push bật */
 function evLocal(){evTm.forEach(clearTimeout);evTm=[];if(cloud.push)return;const now=Date.now();
   for(const it of evRemItems(864e5)){if(evDone[it.tid])continue;evTm.push(setTimeout(()=>evFire(it),Math.max(0,it.at-now)))}}
