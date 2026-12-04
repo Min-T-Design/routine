@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.32.0';
+const VER='1.33.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1143,6 +1143,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   <div class="sl dzg"><button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button></div>
   <p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
   drawNotify($('#gNoti',pn),pn);drawCalGroup($('#gCal',pn));drawAIGroup($('#gAI',pn));drawSync($('#gSync',pn),pn);
+  if(aiKey())coachSheet('aiset',()=>!!$('#sAIY',pn)?.isConnected,520);
   {const ni=$('#sName',pn);ni.value=S.name||'';ni.oninput=()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();motName();save()};ni.onkeydown=e=>{if(e.key==='Enter')ni.blur()};ni.onblur=()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}}}
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
@@ -2058,7 +2059,8 @@ function aiChat(pn){aiVoiceStop(true);AVst='';pn.className='pn ai';aiPn=pn;delet
   /* tiêu đề nổi lên (có viền) khi nội dung cuộn xuống dưới nó */
   L.addEventListener('scroll',()=>pn.classList.toggle('scd',L.scrollTop>4),{passive:true});
   shGuard=()=>!!I.value.trim()||!!AV;
-  aiDraw(true);if(aiCfg.p==='anthropic')aiLoad().catch(()=>{});aiRefresh(aiCfg.p)}
+  aiDraw(true);if(aiCfg.p==='anthropic')aiLoad().catch(()=>{});aiRefresh(aiCfg.p);
+  coachSheet('aichat',()=>aiPn===pn&&!pn.classList.contains('aisu')&&!!pn.isConnected)}
 /* màn hướng dẫn nhập key (lần đầu, hoặc từ Cài đặt): chọn nhà cung cấp rồi làm theo các bước của nhà đó */
 const aiChip=(id,cur,attr)=>`<button type="button" class="chip pvc${cur===id?' on':''}" ${attr}="${id}" aria-pressed="${cur===id}"><span class="pvi">${AII[id]}</span>${AIP[id].n}</button>`;
 const aiChips=(cur,attr)=>[[1,`${ui('aistar')}Đề xuất · Miễn phí (có giới hạn)`],[0,'Tính phí theo dùng']].map(([f,h])=>`<div class="pvg${f?' pvf':''}"><small class="pvh">${h}</small><div class="pvr">${AIO.filter(id=>!!AIP[id].free===!!f).map(id=>aiChip(id,cur,attr)).join('')}</div></div>`).join('');
@@ -2091,9 +2093,9 @@ function aiSetup(pn,fromSettings,pv){aiVoiceStop(true);AVst='';pv=AIP[pv]?pv:aiC
     try{if(pv==='anthropic'){const r=await aiClient(k);A=r.A;await r.c.models.retrieve(aiModel('anthropic'))}
       else{if(V.chk)await aiFetch(pv,k,V.chk);list=await aiFetch(pv,k,V.mp||'/models');if(!aiPickList(pv,list).length)throw Object.assign(new Error('Key này chưa có model chat nào để dùng.'),{http:400})}
       if(aiCfg.p!==pv){aiCfg.p=pv;aiNew()}aiCfg.k[pv]=k;if(list)aiSetModels(pv,list);aiSave();hap('ok');toast(aikOn()&&cloud.key?'Đã lưu và đồng bộ API key':'Đã lưu API key trên máy này','check');
-      if(fromSettings){closeSheet(true);openSettings();return}shGuard=null;aiChat(pn);setTimeout(()=>$('#aiIn',pn)?.focus(),50)}
+      if(fromSettings){closeSheet(true);openSettings();return}shGuard=null;aiChat(pn);if(kmSeen.aichat)setTimeout(()=>$('#aiIn',pn)?.focus(),50)}
     catch(e){if(pv==='anthropic')aiCli=null;M.textContent=aiIsAuth(A,e)?'Key không đúng hoặc đã bị thu hồi. Chép lại key từ trang quản lý nhé.':pv==='anthropic'?aiErr(A,e):aiErrH(e,pv);M.classList.add('bad');hap('warn');go.disabled=false;go.textContent='Lưu và bắt đầu'}};
-  setTimeout(()=>K.focus({preventScroll:true}),RM?0:320)}
+  if(!coachSheet('aisu',()=>aiPn===pn&&pn.classList.contains('aisu')&&!!pn.isConnected))setTimeout(()=>K.focus({preventScroll:true}),RM?0:320)}
 function openAI(setup){openSheet(pn=>{if(setup||!aiKey())aiSetup(pn,setup==='settings');else aiChat(pn)},()=>{aiVoiceStop(true);AVst='';aiPn=null},'Trợ lý AI')}
 /* nhóm Trợ lý AI trong Cài đặt: nhà cung cấp, key của nhà đó, model, xoá key */
 function drawAIGroup(box){const p=aiCfg.p,V=AIP[p],k=aiKey(),L=aiCfg.l[p]||[];
@@ -2168,9 +2170,22 @@ const TSTEP={
   mot:{el:()=>$('#motT'),t:'Lời động viên',p:'Mỗi lần mở tab và mỗi khi xong một việc sẽ có câu mới. Xong hết việc đến hạn để thấy pháo tay.'},
   seg:{el:()=>$('#tcard .tseg'),t:'Hôm nay hoặc cả tuần',p:'Chuyển sang Tuần để xem mọi việc đến hạn trong 7 ngày, kèm biểu đồ deadline.'},
   chart:{el:()=>firstOf('#tch'),t:'Biểu đồ deadline',p:'Mỗi cột là một ngày: xanh là đã xong, xám là còn lại, đỏ là quá hạn. Chạm một cột để lọc việc ngày đó, vuốt ngang để đổi tuần.'}};
-const AISTEP={el:()=>$('#aiBtn'),t:'Trợ lý AI',p:'Chạm để chat: nhờ tạo thói quen hay thêm việc bằng lời bình thường, hoặc xin gợi ý nhanh. Lần đầu cần nhập API key của bạn (Claude, GPT, Gemini, DeepSeek, OpenRouter hoặc Groq; hai nhà cuối có gói miễn phí).'};
+const AISTEP={el:()=>$('#aiBtn'),t:'Trợ lý AI',p:'Chạm ngôi sao để chat: nhờ tạo thói quen, thêm việc bằng lời bình thường hoặc xin gợi ý. Lần đầu cần API key của bạn; Groq, Gemini và OpenRouter có gói miễn phí.'};
 const TOURS={
- ai:[AISTEP],taskw:[TSTEP.seg],taskc:[TSTEP.chart],taskm:[TSTEP.mot],
+ ai:[AISTEP],
+ /* ba tour nằm trong sheet (startCoach(k,true), gọi qua coachSheet): màn nhập key, màn chat, nhóm Trợ lý AI trong Cài đặt */
+ aisu:[
+  {el:()=>$('#sheet .aipv'),t:'Chọn nhà cung cấp',p:'Nhóm đầu có gói miễn phí: Groq, Gemini và OpenRouter, chỉ cần đăng ký tài khoản. Claude, GPT và DeepSeek tính phí theo lượt dùng.'},
+  {el:()=>$('#sheet .aist'),t:'Lấy API key',p:'Làm theo từng bước để tạo key trên trang của nhà cung cấp bạn chọn.'},
+  {el:()=>$('#sheet #aiK'),t:'Dán key và lưu',p:'App kiểm tra key miễn phí trước khi lưu. Key chỉ nằm trên máy này, trừ khi bạn bật Đồng bộ key trong Cài đặt.'}],
+ aichat:[
+  {el:()=>$('#sheet .aih .pvl'),t:'Đang dùng',p:'Nhà cung cấp và model hiện tại. Đổi trong Cài đặt → Trợ lý AI.'},
+  {el:()=>$('#sheet .aif'),t:'Nhắn như nói chuyện',p:'Ví dụ “thêm việc nộp báo cáo thứ Sáu” hay “tạo thói quen đọc sách”. Trợ lý làm giúp hoặc gợi ý cho bạn.'},
+  {el:()=>$('#sheet #aiMic'),t:'Nói thay vì gõ',p:'Chạm micro rồi nói, bấm ✓ khi xong. Chữ hiện vào ô để bạn xem lại, không tự gửi.'},
+  {el:()=>$('#sheet #aiNew'),t:'Cuộc trò chuyện mới',p:'Bắt đầu lại từ đầu khi muốn hỏi chuyện khác.'}],
+ aiset:[
+  {el:()=>$('#sheet #sAIY'),t:'Đồng bộ key',p:'Bật để dùng key trên điện thoại, máy tính khác mà không phải nhập lại. Key được mã hoá trên máy trước khi gửi.'}],
+ taskw:[TSTEP.seg],taskc:[TSTEP.chart],taskm:[TSTEP.mot],
  habit:[
   {el:()=>$('#mot'),t:'Lời động viên',p:'Mỗi lần mở tab sẽ có một câu mới. Làm xong hết thói quen trong ngày để thấy pháo tay. Đặt tên của bạn trong Cài đặt.'},
   {el:()=>$('#hcard .hd > div'),t:'Tiến độ trong ngày',p:'Ngày đang xem và số thói quen bạn đã hoàn thành.'},
@@ -2221,9 +2236,12 @@ const tourKey=v=>{const k=tourKey0(v);return k===v&&kmSeen[v]&&!kmSeen.ai?'ai':k
 function coachMaybe(v,delay=650){clearTimeout(kmT);kmWant=v;if(KM||kmSeen[tourKey(v)]||!TOURS[v])return;
   kmT=setTimeout(()=>{const k=tourKey(view);if(kmWant===view&&!KM&&!kmSeen[k]&&!kmBlocked())startCoach(k)},delay)}
 function coachKick(){if(kmWant&&kmWant===view)coachMaybe(view,700)}
+/* tour trong sheet: hiện một lần khi màn đó mở, nằm trên sheet. ok() kiểm tra màn vẫn còn khi hết thời gian chờ. Trả true nếu sẽ hiện */
+const kmWill=k=>!kmSeen[k]&&!KM&&introSeen()&&!$('#ob');
+function coachSheet(k,ok,delay=460){if(!kmWill(k))return false;setTimeout(()=>{if(kmWill(k)&&sheetOpen()&&ok())startCoach(k,true)},RM?80:delay);return true}
 function coachReplay(){kmSeen={};kmSave();kmWant=view;coachMaybe(view,500)}
 
-function startCoach(v){const steps=TOURS[v].filter(s=>shown(s.el()));if(!steps.length){kmSeen[v]=1;kmSave();return}
+function startCoach(v,inSheet){const steps=TOURS[v].filter(s=>shown(s.el()));if(!steps.length){kmSeen[v]=1;kmSave();return}
   const ae=document.activeElement;if(ae&&ae!==document.body)try{ae.blur()}catch(e){}
   const N=steps.length,root=mk('div','km in');root.id='coach';
   root.innerHTML=`<div class="km-h nt" aria-hidden="true"></div>
@@ -2235,17 +2253,21 @@ function startCoach(v){const steps=TOURS[v].filter(s=>shown(s.el()));if(!steps.l
   document.body.append(root);
   const bg=[...document.body.children].filter(e=>e!==root&&e.id!=='toast'&&e.tagName!=='SCRIPT'&&!e.inert);bg.forEach(e=>e.inert=true);
   const H=$('.km-h',root),B=$('.km-b',root),A=$('.km-a',root),dots=$$('.km-d i',root),bk=$('.km-bk',root),nx=$('.km-nx',root);
-  KM={v,steps,i:-1,root,last:null,bg,place:null};
+  KM={v,steps,i:-1,root,last:null,bg,place:null,sheet:!!inSheet};
   let raf=0;const req=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(place)};
   function bounds(){const cs=getComputedStyle(root),st=parseFloat(cs.paddingTop)||0,sb=parseFloat(cs.paddingBottom)||0;
     const t=VV?VV.offsetTop:0,h=VV?VV.height:innerHeight,w=VV?VV.width:innerWidth;return{t:t+Math.max(st,8),b:t+h-Math.max(sb,8),w}}
   /* đưa phần tử vào giữa vùng nhìn thấy (giữa header dính và thanh tab), chừa chỗ cho bong bóng */
-  function reveal(el){if(el.closest('.top,.tabs,.fab'))return;const r=el.getBoundingClientRect(),z=bounds();
+  function reveal(el){if(el.closest('#sheet')){sheetReveal(el);return}if(el.closest('.top,.tabs,.fab'))return;const r=el.getBoundingClientRect(),z=bounds();
     const top=$('.top').getBoundingClientRect().bottom+10,bot=Math.min(z.b,$('#tabs').getBoundingClientRect().top)-10,bh=B.offsetHeight+28;
     const inBand=r.top>=top&&r.bottom<=bot,fits=r.top-top>=bh||bot-r.bottom>=bh;if(inBand&&fits)return;
     const want=r.height+bh+16<=bot-top?top+8:top+(bot-top-r.height)/2;window.scrollTo({top:Math.max(0,scrollY+r.top-want),behavior:RM?'auto':'smooth'})}
+  /* trong sheet: cuộn khung chứa (.ail hoặc .pn) để phần tử nằm giữa nếu bị khuất hoặc không đủ chỗ cho bong bóng */
+  function sheetReveal(el){const sc=el.closest('.ail,.pn');if(!sc||sc.scrollHeight<=sc.clientHeight+1)return;const r=el.getBoundingClientRect(),c=sc.getBoundingClientRect(),z=bounds(),bh=B.offsetHeight+28;
+    if(r.top>=c.top+4&&r.bottom<=c.bottom-4&&(r.top-z.t>=bh||z.b-r.bottom>=bh))return;
+    sc.scrollTo({top:Math.max(0,sc.scrollTop+r.top-c.top-(c.height-r.height)/2),behavior:RM?'auto':'smooth'})}
   function place(){if(KM?.root!==root)return;const s=steps[KM.i];if(!s)return;const el=shown(s.el())||KM.last;if(!el)return;KM.last=el;
-    const z=bounds(),r=el.getBoundingClientRect(),pad=el.matches('#gear,#fab,.cb')?5:el.matches('#tabs')?4:8;
+    const z=bounds(),r=el.getBoundingClientRect(),pad=el.matches('#gear,#fab,.cb,#aiMic,#aiNew')?5:el.matches('#tabs')?4:8;
     let x0=Math.max(6,r.left-pad),y0=Math.max(z.t-4,r.top-pad),x1=Math.min(z.w-6,r.right+pad),y1=Math.min(z.b+4,r.bottom+pad);if(y1<y0+24)y1=y0+24;
     const w=x1-x0,h=y1-y0,rad=shapeRadius(el,r,w,h,pad);
     H.style.setProperty('--km-r',rad+'px');
@@ -2277,17 +2299,17 @@ function startCoach(v){const steps=TOURS[v].filter(s=>shown(s.el()));if(!steps.l
     if(!B.contains(e.target)&&Math.abs(dx)<10&&Math.abs(dy)<10&&!RM){B.classList.remove('nudge');void B.offsetWidth;B.classList.add('nudge')}});
   root.addEventListener('pointercancel',()=>{sx=null});
   root.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});root.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-  KM.kd=e=>{if(e.key==='Escape'){e.preventDefault();coachEnd(true)}else if(e.key==='ArrowRight')go(KM.i+1);else if(e.key==='ArrowLeft')go(KM.i-1)};
-  document.addEventListener('keydown',KM.kd,true);addEventListener('resize',req);addEventListener('scroll',req,{passive:true});
+  KM.kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();coachEnd(true)}else if(e.key==='ArrowRight')go(KM.i+1);else if(e.key==='ArrowLeft')go(KM.i-1)};
+  document.addEventListener('keydown',KM.kd,true);addEventListener('resize',req);addEventListener('scroll',req,{passive:true});document.addEventListener('scroll',req,{capture:true,passive:true});
   if(VV){VV.addEventListener('resize',req);VV.addEventListener('scroll',req)}
   go(0);requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('in')));try{nx.focus({preventScroll:true})}catch(e){}}
 
 /* done=true: người dùng xem xong hoặc bỏ qua, đánh dấu đã xem. false: tạm dừng (một sheet vừa mở), sẽ hiện lại sau */
 function coachEnd(done){if(!KM)return;const k=KM;KM=null;if(done){kmSeen[k.v]=1;if(k.v==='habit')kmSeen.ai=1;if(k.v==='task'){kmSeen.taskw=kmSeen.taskm=1;if(tV==='w')kmSeen.taskc=1}if(k.v==='taskc')kmSeen.taskw=1;kmSave()}
-  document.removeEventListener('keydown',k.kd,true);removeEventListener('resize',k.place);removeEventListener('scroll',k.place);
+  document.removeEventListener('keydown',k.kd,true);removeEventListener('resize',k.place);removeEventListener('scroll',k.place);document.removeEventListener('scroll',k.place,{capture:true});
   if(VV){VV.removeEventListener('resize',k.place);VV.removeEventListener('scroll',k.place)}
   k.bg.forEach(e=>e.inert=false);k.root.classList.add('out');setTimeout(()=>k.root.remove(),RM?0:420);
-  if(!done)kmWant=k.v}
+  if(!done&&!k.sheet)kmWant=k.v}
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.row,.day.can,label[role=button]')){e.preventDefault();e.target.click()}});
 
 /* ================= PULL TO REFRESH: kéo xuống ở đầu trang để làm mới tab đang mở =================
