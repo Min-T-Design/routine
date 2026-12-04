@@ -1066,7 +1066,12 @@ async function cloudPull(){if(!cloud.key)return;lastPull=Date.now();
     if(r.data&&r.u>S.u){if(busy||tbusy||sheetOpen())pendingRemote=r;else applyRemote(r)}
     else if(r.u<S.u)cloudSchedule()}
   catch(e){cloud.err=navigator.onLine===false?'Đang ngoại tuyến':String(e.message||e);saveCloud()}}
-function applyRemote(r){S=r.data;normalize();S.u=r.u;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}pendingRemote=null;renderAll();show(view);aikPull()}
+/* r cũ hơn bản trên máy (vd. pendingRemote chờ lúc mở sheet, trong lúc đó đã sửa) thì bỏ qua và đẩy bản này lên; force khi người dùng chọn thay thế.
+   S.aik có đồng hồ riêng (u): giữ bản mới hơn giữa hai bên, để máy chưa nhận key (hoặc bản cũ) đẩy dữ liệu lên không xoá mất S.aik trên máy chủ */
+function applyRemote(r,force){pendingRemote=null;if(!force&&r.u<=S.u){cloudSchedule();return}
+  const la=S.aik,lu=la&&la.u||0,ru=r.data&&r.data.aik&&r.data.aik.u||0;
+  S=r.data;normalize();S.u=r.u;const keep=!force&&lu>ru;if(keep)S.aik=la;
+  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}renderAll();show(view);if(keep)save();aikPull()}
 const pushSupported=()=>'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window;
 async function enablePush(){
   if(!pushSupported()){toast(isIOS&&!standalone()?'Hãy cài app lên màn hình chính trước':'Trình duyệt này không hỗ trợ thông báo');return false}
@@ -1094,6 +1099,7 @@ function drawNotify(box,pn){const iosTab=isIOS&&!standalone(),sup=pushSupported(
     :blocked?'Đang bị chặn. Bật lại trong cài đặt của máy':'Nhắc giờ kể cả khi app đóng'+(cloud.key?'':'. Tự bật đồng bộ');
   box.innerHTML=tgl('sPush','bell','Thông báo trên máy này',sub,cloud.push)
     +(cloud.push?`<div class="si">${ui('alarm')}<div>Gửi thông báo thử<small>Kiểm tra máy này có nhận được không</small></div><button class="mb" id="cTest" type="button">Gửi thử</button></div>`:'');
+  box.insertAdjacentHTML('beforeend',`<div class="si">${ui('bell')}<div>Để có âm thanh và banner<small>Mở Cài đặt iPhone › Thông báo › Daily Routine: bật Cho phép thông báo, Âm thanh, và chọn kiểu Banner. Tắt Tập trung / Im lặng và gạt công tắc chuông về phía có âm. Trên iPhone, app phải được cài ra Màn hình chính.</small></div></div>`);
   const sw=$('#sPush',box);let busy=false;
   sw.onclick=async()=>{if(busy)return;busy=true;const on=!cloud.push;sw.classList.toggle('on',on);sw.setAttribute('aria-checked',on);sw.setAttribute('aria-busy','true');
     if(on){const had=!!cloud.key;await enablePush();if(!had&&cloud.key)drawSync($('#gSync',pn),pn)}else{await disablePush();toast('Đã tắt thông báo','bell')}
@@ -1117,7 +1123,7 @@ function drawSync(box,pn){const on=!!cloud.key;
     return}
   $('#cJoin',box).onclick=()=>{$('#cJB',box).hidden=false;$('#cJI',box).focus()};
   let remote=null;$('#cJGo',box).onclick=async()=>{const k=$('#cJI',box).value.trim(),M=$('#cJM',box);if(k.length<32){M.textContent='Mã không đúng (cần ít nhất 32 ký tự).';return}
-    if(remote){cloud.key=k;saveCloud();applyRemote(remote);closeSheet(true);toast('Đã lấy dữ liệu đồng bộ','check');return}
+    if(remote){cloud.key=k;saveCloud();applyRemote(remote,true);closeSheet(true);toast('Đã lấy dữ liệu đồng bộ','check');return}
     try{const r=await api('/sync','GET',null,k);
       if(!r.data){cloud.key=k;saveCloud();await cloudPush();drawSync(box,pn);drawAIGroup($('#gAI',pn));toast('Đã kết nối','check');return}
       remote=r;M.textContent='Sẽ thay dữ liệu trên máy này bằng: '+describe(r.data)+'.';$('#cJGo',box).textContent='Thay thế dữ liệu'}
@@ -1173,7 +1179,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   $('#sCN',pn).onclick=()=>{pending=null;$('#sConfirm',pn).hidden=true};
   $('#sCY',pn).onclick=async()=>{if(!pending)return;const o=pending;pending=null;closeSheet(true);await restore(o)};
   let armed=false;$('#sWipe',pn).onclick=async e=>{const b=e.currentTarget;if(!armed){armed=true;$('small',b).textContent='Bấm lần nữa để xoá hết';return}
-    await fclear().catch(()=>{});S=SEED();aiCfg.k={};aiCfg.l={};aiSave();aiCli=null;aiNew();save();closeSheet(true);renderAll();toast('Đã xoá toàn bộ dữ liệu','trash')}},null,'Cài đặt')}
+    await fclear().catch(()=>{});const ak=aikOn();S=SEED();if(ak)S.aik={v:1,u:Date.now(),off:1};aiCfg.k={};aiCfg.l={};aiCfg.ku=0;aiSave(false);aiCli=null;aiNew();save();closeSheet(true);renderAll();toast('Đã xoá toàn bộ dữ liệu','trash')}},null,'Cài đặt')}
 $('#gear').innerHTML=ui('gear');$('#gear').onclick=openSettings;
 
 /* install hint */
@@ -1520,13 +1526,17 @@ function evRemItems(within=14*864e5){const n=S.calN;if(!n||!n.on||!S.cals.length
 let rsT=0;function remSync(gap=0){if(!cloud.key||!cloud.push)return;if(gap&&Date.now()-(cloud.remAt||0)<gap)return;
   clearTimeout(rsT);rsT=setTimeout(async()=>{try{await api('/rems','PUT',{items:remItems()});cloud.remAt=Date.now();saveCloud()}catch(e){}},1500)}
 let evTm=[],evDone={};try{evDone=JSON.parse(localStorage.getItem('moingay-evn')||'{}')||{}}catch(e){}
+/* âm 'ting' ngắn khi app đang mở (lúc đó iOS không tự phát âm thông báo) */
+let _ac;function ding(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;_ac=_ac||new A();if(_ac.state==='suspended')_ac.resume();
+  const t=_ac.currentTime;[880,1320].forEach((f,i)=>{const o=_ac.createOscillator(),g=_ac.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(_ac.destination);
+    const s=t+i*.14;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.25,s+.02);g.gain.exponentialRampToValueAtTime(.001,s+.45);o.start(s);o.stop(s+.5)})}catch(e){}}
 function evFire(it){if(evDone[it.tid])return;evDone[it.tid]=Date.now();
   const cut=Date.now()-2*864e5;for(const k in evDone)if(evDone[k]<cut)delete evDone[k];try{localStorage.setItem('moingay-evn',JSON.stringify(evDone))}catch(e){}
   const body=evRemItems(3*864e5).find(x=>x.tid===it.tid)?.body||it.body;
   if('Notification'in window&&Notification.permission==='granted'&&'serviceWorker'in navigator&&navigator.serviceWorker.controller)
-    navigator.serviceWorker.ready.then(r=>r.showNotification(it.title,{body,tag:it.tid,icon:'icon-192.png',badge:'icon-192.png',data:{url:'./#cal'}})).catch(()=>toast(it.title+' · '+body,'bell'));
+    navigator.serviceWorker.ready.then(r=>r.showNotification(it.title,{body,tag:it.tid,renotify:true,silent:false,requireInteraction:true,vibrate:[200,100,200],timestamp:Date.now(),icon:'icon-192.png',badge:'icon-192.png',data:{url:'./#cal'}})).catch(()=>toast(it.title+' · '+body,'bell'));
   else if('Notification'in window&&Notification.permission==='granted')try{new Notification(it.title,{body,tag:it.tid,icon:'icon-192.png'})}catch(e){toast(it.title+' · '+body,'bell')}
-  if(!document.hidden)toast(it.title+' · '+body,'bell')}
+  if(!document.hidden){toast(it.title+' · '+body,'bell');ding()}}
 /* hẹn giờ trong app cho 24 giờ tới; máy chủ đã lo khi Web Push bật */
 function evLocal(){evTm.forEach(clearTimeout);evTm=[];if(cloud.push)return;const now=Date.now();
   for(const it of evRemItems(864e5)){if(evDone[it.tid])continue;evTm.push(setTimeout(()=>evFire(it),Math.max(0,it.at-now)))}}
@@ -1730,8 +1740,13 @@ async function aikOpen(c){const[iv,ct]=String(c).split('.').map(b64d);
 const aikOn=()=>!!(S.aik&&S.aik.c);
 let aikT=0;const aikSoon=()=>{if(!aikOn()||!cloud.key)return;clearTimeout(aikT);aikT=setTimeout(aikPush,300)};
 async function aikPush(){if(!aikOn()||!cloud.key)return;try{const u=Date.now(),{k,m,l,p}=aiCfg;S.aik={v:1,c:await aikSeal({k,m,l,p}),u};aiCfg.ku=u;aiSave(false);save()}catch(e){}}
-async function aikEnable(){if(!cloud.key)return false;try{const u=Date.now(),{k,m,l,p}=aiCfg;S.aik={v:1,c:await aikSeal({k,m,l,p}),u};aiCfg.ku=u;aiSave(false);save();return true}catch(e){delete S.aik;return false}}
-function aikDisable(){if(!S.aik)return;delete S.aik;aiCfg.ku=0;aiSave(false);save()}
+/* bật: nếu máy chủ đã có bản đang bật (máy khác bật trước mà máy này chưa kéo về) thì nhận bản đó và gộp key của máy này vào,
+   không ghi đè (ghi đè sẽ làm máy kia mất các key chỉ có ở bên đó) */
+async function aikEnable(){if(!cloud.key)return false;
+  try{const r=await api('/sync'),ra=r.data&&r.data.aik;if(ra&&ra.c&&ra.u>(S.aik&&S.aik.u||0)){await aikOpen(ra.c);S.aik=ra;aiCfg.ku=0;await aikPull();return aikOn()}}catch(e){}
+  const was=S.aik;try{const u=Date.now(),{k,m,l,p}=aiCfg;S.aik={v:1,c:await aikSeal({k,m,l,p}),u};aiCfg.ku=u;aiSave(false);save();return true}catch(e){if(was)S.aik=was;else delete S.aik;return false}}
+/* tắt = để lại dấu {v,u,off} (không có c) với u mới, để máy khác cũng tắt theo thay vì ghi đè lại bản cũ */
+function aikDisable(){if(!aikOn())return;S.aik={v:1,u:Date.now(),off:1};aiCfg.ku=0;aiSave(false);save()}
 /* nhận bản mới hơn từ máy khác: thay key/model bằng bản đó (xoá key ở một máy thì máy khác cũng xoá). Giải mã lỗi thì giữ nguyên key trên máy */
 async function aikPull(){if(!aikOn()){if(aiCfg.ku){aiCfg.ku=0;aiSave(false)}return}if(!cloud.key||S.aik.u<=(aiCfg.ku||0))return;const u=S.aik.u;
   try{const o=await aikOpen(S.aik.c),ok=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -1739,7 +1754,7 @@ async function aikPull(){if(!aikOn()){if(aiCfg.ku){aiCfg.ku=0;aiSave(false)}retu
     const first=!aiCfg.ku,mine=Object.keys(aiCfg.k).filter(p=>!k[p]);if(first)for(const p of mine)k[p]=aiCfg.k[p];
     aiCfg.k=k;if(ok(o.m))for(const[p,v]of Object.entries(o.m))if(AIP[p]&&typeof v==='string'&&(p!=='anthropic'||AIM[v]))aiCfg.m[p]=v;
     if(ok(o.l))for(const[p,v]of Object.entries(o.l))if(AIP[p]&&Array.isArray(v))aiCfg.l[p]=v.filter(x=>typeof x==='string');
-    if(!aiKey()&&AIP[o.p]&&k[o.p])aiCfg.p=o.p;
+    if(AIP[o.p]&&k[o.p]&&aiCfg.p!==o.p){aiCfg.p=o.p;if(!aiPn)aiNew()}else if(!aiKey())aiCfg.p=AIO.find(p=>k[p])||aiCfg.p;
     aiCfg.ku=u;aiCli=null;aiSave(false);if(first&&mine.length)aikSoon();const g=$('#gAI');if(g)drawAIGroup(g)}
   catch(e){/* mã hoá bằng mã đồng bộ cũ: ghi đè bằng bản trên máy này */if(Object.keys(aiCfg.k).length)aikPush()}}
 const aiMask=k=>k?'••••'+k.slice(-4):'';
@@ -1805,7 +1820,7 @@ function aiDefault(p,L){if(!L.length)return'';
   for(const r of pref){const hit=L.find(i=>r.test(i));if(hit)return hit}
   const clean=L.filter(i=>!/preview|exp|-\d{4}-\d\d-\d\d$|-\d{3,}$|latest|lite/i.test(i));const pool=clean.length?clean:L;
   const cheap=pool.filter(i=>p==='deepseek'?/chat/.test(i):/(^|-)mini($|-)|flash/i.test(i));return(cheap[0]||pool[0])}
-function aiSetModels(p,j){const L=aiPickList(p,j);aiCfg.l[p]=L;if(!L.includes(aiCfg.m[p]))aiCfg.m[p]=aiDefault(p,L);(aiCfg.lt||(aiCfg.lt={}))[p]=Date.now();aiSave()}
+function aiSetModels(p,j){const L=aiPickList(p,j);aiCfg.l[p]=L;if(!L.includes(aiCfg.m[p]))aiCfg.m[p]=aiDefault(p,L);(aiCfg.lt||(aiCfg.lt={}))[p]=Date.now();aiSave(false)}
 /* model miễn phí của OpenRouter đổi thường xuyên: mở chat hay Cài đặt thì lặng lẽ tải lại danh sách nếu đã cũ hơn 12 giờ */
 async function aiRefresh(p,cb){if(p!=='openrouter'||!aiKey(p)||Date.now()-((aiCfg.lt||{})[p]||0)<432e5)return;
   try{const j=await aiFetch(p,aiKey(p),AIP[p].mp);if(aiPickList(p,j).length>1){aiSetModels(p,j);cb&&cb()}}catch(e){}}
@@ -2121,8 +2136,9 @@ function aiSetup(pn,fromSettings,pv){aiVoiceStop(true);AVst='';pv=AIP[pv]?pv:aiC
     <ol class="aist">${V.steps.map(x=>`<li>${x}</li>`).join('')}<li>Dán key vào ô dưới đây.</li></ol>
     <input class="pin1" id="aiK" type="password" placeholder="${V.ph}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API key ${V.co}">
     <p class="aim" id="aiKM" role="status"></p>
+    ${cloud.key&&!aikOn()?tgl('aiKS','sync','Đồng bộ key sang máy khác','Không phải nhập lại trên điện thoại, máy tính khác. Đã lưu key ở máy kia? Bật mục này ở máy đó, key sẽ tự về đây.',true):''}
     <div class="aiwarn">${ui('help')}<div><b>Đọc trước khi dùng</b><ul>
-      <li>${aikOn()&&cloud.key?'Key được mã hoá rồi đồng bộ sang các máy khác của bạn (đang bật trong Cài đặt). Không có trong file sao lưu.':'Key chỉ lưu trên máy này, không có trong file sao lưu. Muốn dùng trên máy khác: bật “Đồng bộ key giữa các máy” trong Cài đặt → Trợ lý AI.'}</li>
+      <li>${aikOn()&&cloud.key?'Key được mã hoá rồi đồng bộ sang các máy khác của bạn (đang bật trong Cài đặt). Không có trong file sao lưu.':cloud.key?'Bật “Đồng bộ key sang máy khác” ở trên thì key được mã hoá bằng mã đồng bộ ngay trên máy rồi mới gửi đi. Máy chủ không đọc được key. Không có trong file sao lưu.':'Key chỉ lưu trên máy này, không có trong file sao lưu. Muốn dùng trên máy khác: bật “Đồng bộ giữa các máy” trong Cài đặt trước.'}</li>
       <li>Ai mở được app trên máy này đều dùng được key. Đừng nhập trên máy dùng chung.</li>
       <li>${V.free?V.fn:`Mỗi tin nhắn tính phí vào tài khoản ${V.co} của bạn: thường vài trăm đồng với model nhỏ, nhiều hơn với model lớn. Đổi model trong Cài đặt.`}</li>
       <li>Khi chat, tên các thói quen và công việc của bạn được gửi tới ${V.co} để trợ lý trả lời. Ghi chú và tập tin thì không.</li>
@@ -2130,7 +2146,8 @@ function aiSetup(pn,fromSettings,pv){aiVoiceStop(true);AVst='';pv=AIP[pv]?pv:aiC
       <li>Lỡ lộ key: xoá key đó ở trang quản lý của ${V.co}, rồi tạo key mới.</li></ul></div></div>
   </div>
   <div class="aic"><button class="btn ok" id="aiKGo" type="button" disabled>Lưu và bắt đầu</button></div>`;
-  const K=$('#aiK',pn),go=$('#aiKGo',pn),M=$('#aiKM',pn);
+  const K=$('#aiK',pn),go=$('#aiKGo',pn),M=$('#aiKM',pn),KS=$('#aiKS',pn);
+  if(KS)KS.onclick=()=>{const on=!KS.classList.contains('on');KS.classList.toggle('on',on);KS.setAttribute('aria-checked',on)};
   $$('[data-p]',pn).forEach(b=>b.onclick=()=>{if(b.dataset.p!==pv)aiSetup(pn,fromSettings,b.dataset.p)});
   K.oninput=()=>{go.disabled=K.value.trim().length<20;M.textContent='';M.classList.remove('bad')};
   K.onkeydown=e=>{if(e.key==='Enter'&&!go.disabled)go.click()};
@@ -2141,7 +2158,7 @@ function aiSetup(pn,fromSettings,pv){aiVoiceStop(true);AVst='';pv=AIP[pv]?pv:aiC
     /* kiểm tra key bằng lệnh miễn phí (xem thông tin / danh sách model), không tốn token */
     try{if(pv==='anthropic'){const r=await aiClient(k);A=r.A;await r.c.models.retrieve(aiModel('anthropic'))}
       else{if(V.chk)await aiFetch(pv,k,V.chk);list=await aiFetch(pv,k,V.mp||'/models');if(!aiPickList(pv,list).length)throw Object.assign(new Error('Key này chưa có model chat nào để dùng.'),{http:400})}
-      if(aiCfg.p!==pv){aiCfg.p=pv;aiNew()}aiCfg.k[pv]=k;if(list)aiSetModels(pv,list);aiSave();hap('ok');toast(aikOn()&&cloud.key?'Đã lưu và đồng bộ API key':'Đã lưu API key trên máy này','check');
+      if(aiCfg.p!==pv){aiCfg.p=pv;aiNew()}aiCfg.k[pv]=k;if(list)aiSetModels(pv,list);aiSave();if(KS&&KS.classList.contains('on')&&cloud.key&&!aikOn())await aikEnable();hap('ok');toast(aikOn()&&cloud.key?'Đã lưu và đồng bộ API key':'Đã lưu API key trên máy này','check');
       if(fromSettings){closeSheet(true);openSettings();return}shGuard=null;aiChat(pn);if(kmSeen.aichat)setTimeout(()=>$('#aiIn',pn)?.focus(),50)}
     catch(e){if(pv==='anthropic')aiCli=null;M.textContent=aiIsAuth(A,e)?'Key không đúng hoặc đã bị thu hồi. Chép lại key từ trang quản lý nhé.':pv==='anthropic'?aiErr(A,e):aiErrH(e,pv);M.classList.add('bad');hap('warn');go.disabled=false;go.textContent='Lưu và bắt đầu'}};
   if(!coachSheet('aisu',()=>aiPn===pn&&pn.classList.contains('aisu')&&!!pn.isConnected))setTimeout(()=>K.focus({preventScroll:true}),RM?0:320)}
