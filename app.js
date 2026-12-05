@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.43.0';
+const VER='1.44.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,6 +16,7 @@ const P={
  book:'<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
  steps:'<path d="M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0z"/><path d="M20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0z"/><path d="M16 17h4M4 13h4"/>',
  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+ thauto:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
  heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
  gym:'<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
@@ -214,6 +215,11 @@ const SEED=()=>({v:2,habits:[{id:'h1',t:'Uống 2 lít nước',s:'8 ly',i:'drop
 /* màu chủ đề: [mã, tên hiện, màu mẫu sáng, màu mẫu tối]. S.acc đồng bộ giữa các máy như tên */
 const ACCS=[['neon','Neon','#c9f04a','#d4ff3a'],['aqua','Aqua Splash','#95ccce','#9fdde0']];
 function applyAcc(){const r=document.documentElement;if(S.acc&&S.acc!=='neon')r.dataset.acc=S.acc;else r.removeAttribute('data-acc')}
+/* giao diện: riêng từng máy (không đồng bộ). Mặc định tối; 'auto' theo cài đặt của máy */
+const THK='moingay-th',THS=[['dark','Tối','moon'],['light','Sáng','sun'],['auto','Theo máy','thauto']],DKQ=matchMedia('(prefers-color-scheme: dark)');
+let TH='dark';try{const t=localStorage.getItem(THK);if(t==='light'||t==='auto')TH=t}catch(e){}
+function applyTh(){const r=document.documentElement,d=TH==='dark'||(TH==='auto'&&DKQ.matches);r.style.colorScheme=TH==='auto'?'light dark':TH;const m=document.getElementById('thc');if(m)m.content=d?'#0e0e0f':'#ecebe7'}
+DKQ.addEventListener?.('change',()=>{if(TH==='auto')applyTh()});applyTh();
 let S=null;try{S=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
 function normalize(){if(!S||S.v!==2)S=SEED();for(const k of['habits','tasks','notes','cals'])if(!Array.isArray(S[k]))S[k]=[];if(!S.log||typeof S.log!=='object')S.log={};
   if(!S.calN||typeof S.calN!=='object')S.calN={on:false,lead:15};
@@ -1143,6 +1149,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   <div class="sh2">Chung</div><div class="sl">
     <label class="si nmf">${ui('habit')}<div>Tên của bạn</div><input id="sName" maxlength="24" placeholder="Nhập tên" autocomplete="given-name" enterkeyhint="done"></label>
     <div class="si sx">${svg('palette','u')}<div>Màu chủ đề<div class="accs" id="sAcc" role="radiogroup" aria-label="Màu chủ đề">${ACCS.map(a=>`<button type="button" role="radio" data-acc="${a[0]}" class="${S.acc===a[0]?'on':''}" aria-checked="${S.acc===a[0]}"><i style="background:light-dark(${a[2]},${a[3]})"></i>${a[1]}</button>`).join('')}</div></div></div>
+    <div class="si sx">${svg('thauto','u')}<div>Giao diện<div class="accs ths" id="sTh" role="radiogroup" aria-label="Giao diện">${THS.map(t=>`<button type="button" role="radio" data-th="${t[0]}" class="${TH===t[0]?'on':''}" aria-checked="${TH===t[0]}">${svg(t[2])}${t[1]}</button>`).join('')}</div></div></div>
     ${tgl('sHap','vib','Rung khi chạm',hapSub,hapOn)}</div>
   <p class="sn">Tên hiện trên lời động viên ở tab Thói quen và Công việc.</p>
   <div class="sh2">Thông báo</div><div class="sl" id="gNoti"></div>
@@ -1171,6 +1178,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   {const ni=$('#sName',pn);ni.value=S.name||'';ni.oninput=()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();motName();save()};ni.onkeydown=e=>{if(e.key==='Enter')ni.blur()};ni.onblur=()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}}}
   let pending=null;
   const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
+  $$('#sTh button',pn).forEach(b=>b.onclick=()=>{TH=b.dataset.th;try{localStorage.setItem(THK,TH)}catch(e){}applyTh();hap('tick');$$('#sTh button',pn).forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)})});
   $$('#sAcc button',pn).forEach(b=>b.onclick=()=>{S.acc=b.dataset.acc;applyAcc();save();hap('tick');$$('#sAcc button',pn).forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)})});
   $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=openCoachPick;
   $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};

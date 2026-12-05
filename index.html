@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Daily Routine</title>
 <meta name="description" content="Thói quen, việc cần làm và ghi chú mỗi ngày">
-<meta name="theme-color" content="#ecebe7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e0e0f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="thc" content="#0e0e0f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -33,7 +32,8 @@
 <meta name="twitter:title" content="Daily Routine">
 <meta name="twitter:description" content="Thói quen, việc cần làm và ghi chú mỗi ngày">
 <meta name="twitter:image" content="https://min-t-design.github.io/routine/og-image.png?v=1">
-<script>try{const a=JSON.parse(localStorage.getItem('moingay-v2')||'{}').acc;if(a&&a!=='neon')document.documentElement.dataset.acc=a}catch(e){}</script>
+<script>try{const a=JSON.parse(localStorage.getItem('moingay-v2')||'{}').acc;if(a&&a!=='neon')document.documentElement.dataset.acc=a}catch(e){}
+try{let t=localStorage.getItem('moingay-th');if(t!=='light'&&t!=='auto')t='dark';const d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.style.colorScheme=t==='auto'?'light dark':t;document.getElementById('thc').content=d?'#0e0e0f':'#ecebe7'}catch(e){}</script>
 <style>
 :root{color-scheme:light dark;
   --bg:light-dark(#ecebe7,#0e0e0f);--card:light-dark(#ffffff,#1b1b1d);--ink:light-dark(#151515,#f2f2f2);
@@ -742,6 +742,8 @@ em.tier.fr{background:var(--gsoft);color:var(--gtext)}
 .accs button{display:flex;align-items:center;gap:8px;padding:7px 13px 7px 7px;border-radius:999px;background:var(--chip);font-size:15px;font-weight:550;transition:box-shadow .2s,background .2s}
 .accs button i{width:24px;height:24px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .accs button.on{background:var(--card);box-shadow:0 0 0 2px var(--ink)}
+.ths{flex-wrap:nowrap;gap:6px}.ths button{flex:1 1 0;min-width:0;justify-content:center;gap:5px;padding:8px 6px;font-size:14px;white-space:nowrap}.ths button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:359px){.ths{flex-wrap:wrap}.ths button{flex:0 0 auto;padding:7px 12px 7px 9px}}
 .cm .si{margin-top:10px}
 /* công tắc kiểu iOS: mọi mục bật/tắt (.si.tg role=switch) */
 .sw2{width:51px;height:31px;border-radius:99px;background:var(--faint);position:relative;flex:none;transition:background .25s}
