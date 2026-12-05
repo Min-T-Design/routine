@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.42.0';
+const VER='1.43.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1863,7 +1863,7 @@ const AI_TOOLS=[
 const AI_Q=['Gợi ý 3 thói quen buổi sáng cho mình','Sắp xếp việc hôm nay giúp mình','Mai 7h đi gym, 9h họp nhóm, tối nhắc gọi mẹ','Tuần này mình giữ thói quen thế nào?'];
 
 /* dữ liệu hiện tại gửi kèm (đủ để tư vấn, không gửi ghi chú hay tập tin) */
-function aiSnap(){const d=fromKey(TODAY),L=[`Hôm nay: ${WL[d.getDay()]}, ${TODAY}, bây giờ ${hm(new Date())}.`];if(S.name)L.push('Tên người dùng: '+S.name+'.');
+function aiSnap(){const d=fromKey(TODAY),L=[`Hôm nay: ${WL[d.getDay()]}, ${TODAY}.`];if(S.name)L.push('Tên người dùng: '+S.name+'.');
   const days=[...Array(14)].map((_,i)=>key(addDays(d,-i)));
   L.push(`Thói quen (${S.habits.length}), chuỗi ngày hoàn thành hết hiện tại: ${streak()} ngày.`);
   for(const h of S.habits){const n=days.filter(k=>(S.log[k]?.done||[]).includes(h.id)).length,td=(S.log[TODAY]?.done||[]).includes(h.id);
@@ -1909,14 +1909,25 @@ function aiResults(){const last=[...AI.ui].reverse().find(m=>m.r==='a');if(!last
     if(c.ask)L.push('Câu hỏi lại đã hiện cho người dùng; câu trả lời (nếu có) nằm trong tin nhắn này. Nếu đã đủ thông tin, hãy tạo các việc còn lại bằng propose_items.');
     return{type:'tool_result',tool_use_id:c.id,content:L.join('\n')||'Đã hiện.'}})}
 /* nếu API không nhận tin nhắn hệ thống giữa hội thoại hoặc fallbacks (khác phiên bản), gửi lại bản đơn giản: dữ liệu gộp vào tin người dùng */
-function aiPlainMsgs(){const out=[];for(const m of AI.msgs){if(m.role==='system'){const u=out[out.length-1];if(u&&u.role==='user')u.content=[...u.content,{type:'text',text:'[Dữ liệu hiện tại của người dùng]\n'+m.content}];continue}
+function aiPlainMsgs(){const out=[];for(const m of aiHist()){if(m.role==='system'){const u=out[out.length-1];if(u&&u.role==='user')u.content=[...u.content,{type:'text',text:'[Dữ liệu hiện tại của người dùng]\n'+m.content}];continue}
   out.push(m.role==='user'?{...m,content:[...m.content]}:{...m,content:m.content.filter(b=>b.type!=='fallback')})}return out}
 
 /* các nhà kiểu OpenAI: lịch sử lưu theo định dạng Claude được đổi sang messages kiểu OpenAI (tool_result → role tool, tin nhắn hệ thống giữa hội thoại → gộp vào tin người dùng) */
+/* bớt token: chỉ gửi bản dữ liệu mới nhất (các bản cũ bỏ đi) và AI_KEEP lượt gần nhất;
+   lượt đầu bị cắt thì bỏ tool_result (tool_use tương ứng đã nằm ngoài). AI.msgs vẫn giữ đủ. */
+const AI_KEEP=8;
+function aiHist(){const M=AI.msgs;let ls=-1,st=0,n=0;M.forEach((m,i)=>{if(m.role==='system')ls=i});
+  for(let i=M.length-1;i>=0;i--)if(M[i].role==='user'&&++n===AI_KEEP){st=i;break}
+  const out=[];
+  for(let i=st;i<M.length;i++){const m=M[i];if(m.role==='system'&&i!==ls)continue;
+    if(i===st&&m.role==='user'){const c=m.content.filter(b=>b.type!=='tool_result');out.push({...m,content:c.length?c:[{type:'text',text:'…'}]});
+      if(ls>=0&&ls<st)out.push(M[ls]);continue}
+    out.push(m)}
+  return out}
 const AI_OTOOLS=()=>{const strip=o=>Array.isArray(o)?o.map(strip):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>k!=='additionalProperties').map(([k,v])=>[k,strip(v)])):o;
   return AI_TOOLS.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:strip(t.input_schema)}}))};
 function aiToOAI(){const out=[{role:'system',content:AI_SYS}];
-  for(const m of AI.msgs){
+  for(const m of aiHist()){
     if(m.role==='system'){const u=out[out.length-1];if(u&&u.role==='user')u.content+='\n\n[Dữ liệu hiện tại của người dùng]\n'+m.content;continue}
     if(m.role==='user'){for(const b of m.content)if(b.type==='tool_result')out.push({role:'tool',tool_call_id:b.tool_use_id,content:String(b.content)});
       const t=m.content.filter(b=>b.type==='text').map(b=>b.text).join('\n');if(t)out.push({role:'user',content:t});continue}
@@ -1933,14 +1944,15 @@ function aiFromOAI(j){const ch=j.choices&&j.choices[0];
 
 async function aiSend(text){if(AI.busy||!text.trim())return;text=text.trim();AI.busy=true;
   const n0=AI.msgs.length,snap0=AI.snap;
-  const content=[...aiResults(),{type:'text',text}];AI.msgs.push({role:'user',content});
+  const content=[...aiResults(),{type:'text',text},{type:'text',text:`(Bây giờ ${hm(new Date())})`}];AI.msgs.push({role:'user',content});
   const snap=aiSnap();if(snap!==AI.snap){AI.msgs.push({role:'system',content:'Dữ liệu hiện tại của người dùng (chỉ để tham khảo):\n'+snap});AI.snap=snap}
   AI.ui.push({r:'u',t:text});aiDraw(true);
   let A=null;const P=aiCfg.p;
   const call=async()=>{
-    if(P!=='anthropic')return aiFromOAI(await aiFetch(P,aiKey(P),'/chat/completions',{model:aiModel(P),messages:aiToOAI(),tools:AI_OTOOLS()}));
+    if(P!=='anthropic'){const md=aiModel(P),b={model:md,messages:aiToOAI(),tools:AI_OTOOLS()};if(P==='groq'&&/gpt-oss/.test(md))b.reasoning_effort='low';
+      return aiFromOAI(await aiFetch(P,aiKey(P),'/chat/completions',b))}
     const r=await aiClient();A=r.A;const m=aiModel(P);
-    const p={model:m,max_tokens:16000,system:AI_SYS,tools:AI_TOOLS,output_config:{effort:'low'},cache_control:{type:'ephemeral'},messages:AI.plain?aiPlainMsgs():AI.msgs};
+    const p={model:m,max_tokens:16000,system:AI_SYS,tools:AI_TOOLS,output_config:{effort:'low'},cache_control:{type:'ephemeral'},messages:AI.plain?aiPlainMsgs():aiHist()};
     if(!AI.plain&&m!=='claude-haiku-5-5'){p.betas=['server-side-fallback-2026-07-01'];p.fallbacks='default'}
     return AI.plain?r.c.messages.create(p):r.c.beta.messages.create(p)};
   try{let res;try{res=await call()}catch(e){if(A&&e instanceof A.BadRequestError&&!AI.plain&&!/credit|balance|billing/i.test(e.message||'')){AI.plain=true;res=await call()}else throw e}
