@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.46.1';
+const VER='1.47.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1098,8 +1098,10 @@ function googleLogin(){
   const q=new URLSearchParams({client_id:GOOGLE_CID,redirect_uri:ru,response_type:'id_token',scope:'openid email',nonce,prompt:'select_account'});
   location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q}
 async function finishLogin(token,email,provider){cloud.key=token;cloud.acct={provider,email};saveCloud();await cloudPush();await cloudPull()}
+let skipIntroOnce=false;
 async function handleAuthRedirect(){
   const h=location.hash;if(!/(^|[#&])id_token=/.test(h))return;
+  skipIntroOnce=true;
   const p=new URLSearchParams(h.slice(1));const idToken=p.get('id_token');
   history.replaceState(null,'',location.pathname+location.search);
   if(!idToken)return;
@@ -1108,7 +1110,7 @@ async function handleAuthRedirect(){
   if(!payload||!nonce||payload.nonce!==nonce){toast('Đăng nhập không hợp lệ');return}
   openSettings();
   try{const r=await api('/login/google','POST',{idToken});await finishLogin(r.token,r.email,'google');
-    const pn=$('#sheet .pn');if(pn){drawSync($('#gSync',pn),pn);drawAIGroup($('#gAI',pn))}
+    const pn=$('#sheet .pn');if(pn){drawSync($('#gSync',pn),pn);drawAIGroup($('#gAI',pn));acctChanged(pn)}
     toast('Đã đăng nhập bằng Google','check')}
   catch(e){toast('Đăng nhập lỗi: '+(e.message||e))}}
 const pushSupported=()=>'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window;
@@ -1167,6 +1169,14 @@ function bindAuthButtons(box,pn,after){
           try{const r=await api('/login/email/verify','POST',{email,code});await finishLogin(r.token,email,'email');toast('Đã đăng nhập','check');after()}
           catch(err){CM.textContent='Sai mã hoặc đã hết hạn.';$('#eVerify',b).disabled=false}}}
       catch(err){M.textContent='Gửi lỗi: '+(err.message||err);$('#eGo',b).disabled=false}}}}
+/* thẻ tài khoản ở đầu Cài đặt: nhắc/đưa thẳng tới mục Đồng bộ thay vì ẩn trong đó */
+function drawAcctCard(box,pn){
+  box.innerHTML=cloud.acct?
+    `<button class="si" id="aCard" type="button">${ui('check')}<div>Đã đăng nhập<small>${aiEsc(cloud.acct.email||'')}</small></div>${ui('chevR')}</button>`
+    :`<button class="si" id="aCard" type="button">${ui('bell')}<div>Đăng nhập để không mất dữ liệu<small>Google hoặc email, chỉ mất chút xíu</small></div>${ui('chevR')}</button>`;
+  $('#aCard',box).onclick=()=>$('#gSync',pn)?.scrollIntoView({behavior:'smooth',block:'center'})}
+/* gọi cùng lúc với mọi nơi vẽ lại Đồng bộ, để thẻ tài khoản + banner nhắc luôn khớp trạng thái đăng nhập */
+function acctChanged(pn){drawAcctCard($('#gAcct',pn),pn);drawAcctHint()}
 function drawSync(box,pn){const on=!!cloud.key;
   const st=!on?'Dùng chung dữ liệu giữa iPhone, iPad và máy tính':cloud.err?('Lỗi: '+cloud.err):(cloud.last?'Lần cuối '+fmtWhen(cloud.last).toLowerCase():'Đang đồng bộ…');
   box.innerHTML=tgl('sSync','sync','Đồng bộ giữa các máy',st,on)
@@ -1176,11 +1186,11 @@ function drawSync(box,pn){const on=!!cloud.key;
     :`<button class="si" id="cJoin" type="button">${ui('paste')}<div>Dùng mã đồng bộ có sẵn<small>Lấy dữ liệu từ máy khác của bạn</small></div></button>
     <div class="sx" id="cJB" hidden><input class="pin1" id="cJI" placeholder="Dán mã đồng bộ" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Mã đồng bộ"><p class="m" id="cJM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="cJGo" type="button">Kết nối</button></div></div>`);
   const sw=$('#sSync',box);let armed=false,busy=false;
-  bindAuthButtons(box,pn,()=>{drawSync(box,pn);drawAIGroup($('#gAI',pn))});
+  bindAuthButtons(box,pn,()=>{drawSync(box,pn);drawAIGroup($('#gAI',pn));acctChanged(pn)});
   sw.onclick=async()=>{if(busy)return;
     if(!on){busy=true;sw.classList.add('on');sw.setAttribute('aria-checked','true');cloud.key=genKey();saveCloud();await cloudPush();toast('Đã bật đồng bộ','check');drawSync(box,pn);drawAIGroup($('#gAI',pn));return}
     if(!armed){armed=true;sw.classList.add('arm');$('small',sw).textContent='Bấm lần nữa để ngắt. Hãy chép mã trước nếu muốn kết nối lại.';return}
-    busy=true;sw.classList.remove('on');sw.setAttribute('aria-checked','false');await disablePush();cloud={};saveCloud();if(S.aik){delete S.aik;aiCfg.ku=0;aiSave(false);save()}toast('Đã ngắt đồng bộ');drawSync(box,pn);drawNotify($('#gNoti',pn),pn);drawAIGroup($('#gAI',pn))};
+    busy=true;sw.classList.remove('on');sw.setAttribute('aria-checked','false');await disablePush();cloud={};saveCloud();if(S.aik){delete S.aik;aiCfg.ku=0;aiSave(false);save()}toast('Đã ngắt đồng bộ');drawSync(box,pn);drawNotify($('#gNoti',pn),pn);drawAIGroup($('#gAI',pn));acctChanged(pn)};
   if(on){$('#cSync',box).onclick=async()=>{$('small',sw).textContent='Đang đồng bộ…';await cloudPush();await cloudPull();drawSync(box,pn)};
     $('#cKey',box).onclick=async()=>{try{await navigator.clipboard.writeText(cloud.key);toast('Đã chép mã đồng bộ','check')}catch(e){const s=$('#cKey small',box);s.textContent=cloud.key;s.classList.add('key')}};
     return}
@@ -1203,6 +1213,7 @@ function drawCalGroup(box){const n=S.calN;
 function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   const hapSub=HSW?'Rung nhẹ khi đánh dấu, chuyển mục, lưu hoặc xoá. iPhone cần iOS 17.4 trở lên':HVB?'Rung nhẹ khi đánh dấu, chuyển mục, kéo làm mới, lưu hoặc xoá':'Thiết bị này không hỗ trợ rung';
   pn.innerHTML=`<h2>Cài đặt</h2><p class="m">${cloud.key?'Dữ liệu lưu trên máy và được đồng bộ lên máy chủ riêng của bạn.':'Dữ liệu chỉ lưu trên máy này. Hãy bật đồng bộ hoặc sao lưu định kỳ.'}</p>
+  <div class="sl" id="gAcct"></div>
   <div class="sh2">Chung</div><div class="sl">
     <label class="si nmf">${ui('habit')}<div>Tên của bạn</div><input id="sName" maxlength="24" placeholder="Nhập tên" autocomplete="given-name" enterkeyhint="done"></label>
     <div class="si sx">${svg('palette','u')}<div>Màu chủ đề<div class="accs" id="sAcc" role="radiogroup" aria-label="Màu chủ đề">${ACCS.map(a=>`<button type="button" role="radio" data-acc="${a[0]}" class="${S.acc===a[0]?'on':''}" aria-checked="${S.acc===a[0]}"><i style="background:light-dark(${a[2]},${a[3]})"></i>${a[1]}</button>`).join('')}</div></div></div>
@@ -1230,7 +1241,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   </div>
   <div class="sl dzg"><button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button></div>
   <p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
-  drawNotify($('#gNoti',pn),pn);drawCalGroup($('#gCal',pn));drawAIGroup($('#gAI',pn));drawSync($('#gSync',pn),pn);
+  drawNotify($('#gNoti',pn),pn);drawCalGroup($('#gCal',pn));drawAIGroup($('#gAI',pn));drawSync($('#gSync',pn),pn);drawAcctCard($('#gAcct',pn),pn);
   if(aiKey())coachSheet('aiset',()=>!!$('#sAIY',pn)?.isConnected,520);
   {const ni=$('#sName',pn);ni.value=S.name||'';ni.oninput=()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();motName();save()};ni.onkeydown=e=>{if(e.key==='Enter')ni.blur()};ni.onblur=()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}}}
   let pending=null;
@@ -1252,6 +1263,14 @@ function drawHint(){const h=$('#installHint');let off=false;try{off=localStorage
   if(!isIOS||standalone()||off){h.hidden=true;return}
   h.hidden=false;h.innerHTML=`<div>Cài lên iPhone: bấm ${ui('share')} <b>Chia sẻ</b> rồi chọn <b>Thêm vào MH chính</b>.</div><button class="x" type="button" aria-label="Ẩn">${ui('x')}</button>`;
   $('.x',h).onclick=()=>{h.hidden=true;try{localStorage.setItem('moingay-hint','off')}catch(e){}}}
+
+/* nhắc đăng nhập một lần, chỉ khi đã có dữ liệu đáng giữ (chuỗi ≥3 ngày hoặc ≥5 thói quen) và chưa đăng nhập/tắt nhắc */
+function drawAcctHint(){const h=$('#acctHint');let off=false;try{off=localStorage.getItem('moingay-ahint')==='off'}catch(e){}
+  if(cloud.acct||off||!(streak()>=3||S.habits.length>=5)){h.hidden=true;return}
+  h.innerHTML=`<button class="ahgo" type="button">${ui('check')}<span>Đừng để mất dữ liệu<small>Đăng nhập để giữ an toàn và dùng chung nhiều máy</small></span></button><button class="x" type="button" aria-label="Ẩn">${ui('x')}</button>`;
+  h.hidden=false;
+  $('.ahgo',h).onclick=()=>{openSettings();setTimeout(()=>$('#gSync')?.scrollIntoView({behavior:'smooth',block:'center'}),350)};
+  $('.x',h).onclick=()=>{h.hidden=true;try{localStorage.setItem('moingay-ahint','off')}catch(e){}}}
 
 /* ================= ONBOARDING: giới thiệu app, chỉ hiện lần đầu mở (cờ `moingay-intro` trong localStorage) ================= */
 const OBK='moingay-intro';
@@ -1278,8 +1297,8 @@ function openIntro(){if($('#ob'))return;
      ${ev('09:00','10:00','#0a84ff','Họp nhóm','Lịch công ty')}${ev('12:30','13:30','#ff9f0a','Cho Nhunhu ăn','iCloud')}${ev('18:00','19:00','#34c759','Tập gym','Google')}
      <div class="obrm">${ui('bell')}Nhắc trước 15 phút</div></div>`,
     h:'Xem lịch ngay trong app',p:'Kết nối lịch Google, iPhone hay Outlook để thấy sự kiện cạnh công việc, kèm nhắc trước khi bắt đầu.'},
-   {v:`<div class="obsy"><div class="obph" id="obA">${ln(5)}</div><div class="obw"><i></i><i></i></div><div class="obhub">${ui('sync')}</div><div class="obtb" id="obB">${ln(4)}</div></div>`,
-    h:'Đồng bộ nhiều thiết bị',p:'Bật đồng bộ trong Cài đặt để dùng chung dữ liệu trên iPhone, iPad và máy tính, kèm thông báo nhắc việc.'}];
+   {v:`<div class="obc obacct" id="obAcct">${authButtons()}</div>`,
+    h:'Lưu dữ liệu an toàn',p:'Đăng nhập để không mất dữ liệu nếu mất máy, và dùng chung trên nhiều thiết bị.'}];
   const N=P5.length,ob=mk('div','ob in');ob.id='ob';ob.setAttribute('role','dialog');ob.setAttribute('aria-modal','true');ob.setAttribute('aria-label','Giới thiệu Daily Routine');
   ob.innerHTML=`<div class="obt"><button class="obs" type="button">Bỏ qua</button></div>
    <div class="obr">${P5.map((s,k)=>s.hero?`<section class="obp hero" aria-roledescription="trang" aria-label="${s.h}">${s.hero}</section>`:`<section class="obp" aria-roledescription="trang" aria-label="${k+1} / ${N}"><div class="obv">${s.v}</div><div class="obx"><h2>${s.h}</h2><p>${s.p}</p></div></section>`).join('')}</div>
@@ -1299,11 +1318,10 @@ function openIntro(){if($('#ob'))return;
        later(()=>{roll(n,6);if(RM)return;const c=getComputedStyle(n).color;
          n.animate([{color:c},{color:'#ff7a22',offset:.25},{color:'#ff7a22',offset:.65},{color:c}],{duration:2000,easing:'ease-in-out'})},450)},1300)},
    ()=>{},
-   ()=>{const a=$$('#obA .obln',ob),b=$$('#obB .obln',ob);[...a,...b].forEach(x=>x.classList.remove('on'));
-     for(let k=0;k<3;k++){later(()=>a[k].classList.add('on'),900+k*1600);later(()=>b[k].classList.add('on'),2200+k*1600)}}];
+   ()=>{}];
   function go(i){i=Math.max(0,Math.min(N-1,i));if(i===cur)return;cur=i;tms.forEach(clearTimeout);tms=[];
     pages.forEach((p,k)=>{p.classList.toggle('act',k===i);p.inert=k!==i});dots.forEach((d,k)=>{d.classList.toggle('on',k===i);if(k===i)d.setAttribute('aria-current','step');else d.removeAttribute('aria-current')});
-    ob.classList.toggle('h',i===0);const last=i===N-1;nx.textContent=last?'Bắt đầu':'Tiếp tục';sk.classList.toggle('hide',last);play[i]()}
+    ob.classList.toggle('h',i===0);const last=i===N-1;nx.textContent=last?(cloud.acct?'Bắt đầu':'Để sau'):'Tiếp tục';sk.classList.toggle('hide',last);play[i]()}
   const to=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:RM?'auto':'smooth'});
   let st=0;tr.addEventListener('scroll',()=>{cancelAnimationFrame(st);st=requestAnimationFrame(()=>{ob.style.setProperty('--p',Math.min(1,tr.scrollLeft/tr.clientWidth).toFixed(3));go(Math.round(tr.scrollLeft/tr.clientWidth))})},{passive:true});
   /* "Khám phá" doubles as a slide-to-continue knob: drag it across the track (or just tap it) to go to the next page */
@@ -1319,6 +1337,7 @@ function openIntro(){if($('#ob'))return;
    ni.addEventListener('input',()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();pv.textContent=S.name.trim()||'Bạn';motName();save()});
    ni.addEventListener('blur',()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}});
    ni.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ni.blur();to(cur+1)}})}
+  {const acct=$('#obAcct',ob);bindAuthButtons(acct,null,()=>{acct.innerHTML=authButtons();bindAuthButtons(acct,null,()=>{});nx.textContent='Bắt đầu'})}
   const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
     removeEventListener('keydown',kd);setTimeout(()=>{ob.remove();coachKick()},RM?0:450)};
   const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);
@@ -2306,7 +2325,7 @@ function show(v){if(!VIEWS[v])v='habit';const motGo=view!==v&&tabsEl.classList.c
   $('#pageT').textContent=VIEWS[v];$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='note'?'Thêm ghi chú':'Thêm công việc');
   if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
   if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0);if(motGo&&MOTS[v])motSet(true,MOTS[v]);coachMaybe(v)}
-function renderAll(){applyAcc();motName();renderHabits();renderTasks();renderCal();renderNotes();drawHint()}
+function renderAll(){applyAcc();motName();renderHabits();renderTasks();renderCal();renderNotes();drawHint();drawAcctHint()}
 
 /* ================= COACH MARKS: hướng dẫn từng bước cho mỗi tab =================
    Mỗi tab có một tour riêng, tự hiện lần đầu mở tab (sau onboarding, khi không có sheet hay bàn phím đang mở).
@@ -2545,7 +2564,7 @@ handleAuthRedirect();
 /* mở app luôn vào tab Thói quen; chỉ link có #tab (vd. bấm thông báo) mới mở thẳng tab đó
    (handleAuthRedirect() đã dọn #id_token=... khỏi hash ở trên, trước khi đọc hash làm tên tab) */
 let start='habit';try{start=location.hash.slice(1)||'habit';localStorage.removeItem('moingay-tab')}catch(e){}
-show(start);if(!introSeen())openIntro();checkRem();if(cloud.key){cloudPull();aikPull()}evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
+show(start);if(!introSeen()&&!skipIntroOnce)openIntro();checkRem();if(cloud.key){cloudPull();aikPull()}evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
 
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   navigator.serviceWorker.register('sw.js').then(reg=>{reg.onupdatefound=()=>{const w=reg.installing;if(!w)return;
