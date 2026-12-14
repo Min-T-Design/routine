@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.44.0';
+const VER='1.45.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -492,7 +492,9 @@ function renderHabits(slide){if(sel>TODAY||sel<minDay())setSel(TODAY);
     c.innerHTML=`<div class="l${k===TODAY?' td':''}">${WD[d.getDay()]}</div><div class="day${fut?' future nodv':' can'}" data-key="${k}" ${fut?'':`role="button" tabindex="0" aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}"`}>${fut?pieSvg(1):''}</div>`;
     wk.appendChild(c);const de=$('.day',c);if(!fut)paintDay(de)}
   if(!S.habits.length)$('#todo').innerHTML='<div class="empty">Chưa có thói quen nào. Bấm “Sửa danh sách” để thêm.</div>';
-  for(const h of S.habits)(info.done.includes(h.id)?$('#done'):$('#todo')).appendChild(rowEl(h,info.done.includes(h.id)));
+  const snap=sel<TODAY?S.log[sel]?.snap:null;
+  for(const h of S.habits){const done=info.done.includes(h.id),hv=(done&&snap&&snap[h.id])?{...h,...snap[h.id]}:h;
+    (done?$('#done'):$('#todo')).appendChild(rowEl(hv,done))}
   hSections(false);
   if(slide&&!RM){const o={duration:420,easing:E};
     wk.animate([{transform:`translateX(${slide*36}px)`,opacity:0},{transform:'none',opacity:1}],o);
@@ -512,10 +514,12 @@ function updateHead(){const i=dayInfo(sel);swap($('#ttl'),titleOf());swap($('#cn
   if(!(s1>s0||(ch&&lit))){if(s1<s0||ch)fizzle(fl);roll(sk,s1);return}
   ignite(fl);setTimeout(()=>hap('ok'),RM?0:350);setTimeout(()=>{roll(sk,streak());if(RM)return;const c=getComputedStyle(sk).color;
     sk.animate([{color:c},{color:'#ff7a22',offset:.25},{color:'#ff7a22',offset:.65},{color:c}],{duration:2000,easing:'ease-in-out'})},RM?0:450)}
-function setLog(k,done){const t=k===TODAY?S.habits.length:(S.log[k]?.total||S.habits.length);S.log[k]={done,total:t};if(!done.length)delete S.log[k]}
+function setLog(k,done){const t=k===TODAY?S.habits.length:(S.log[k]?.total||S.habits.length),snap=S.log[k]?.snap;S.log[k]={done,total:t};if(snap)S.log[k].snap=snap;if(!done.length)delete S.log[k]}
+/* ghi lại tên/ghi chú/icon thói quen tại thời điểm đánh dấu, để sửa thói quen sau này không đổi lịch sử các ngày đã qua */
+function snapHabit(k,h){if(k>=TODAY||!S.log[k])return;S.log[k].snap=S.log[k].snap||{};S.log[k].snap[h.id]={t:h.t,s:h.s||'',i:h.i}}
 async function hCheck(id){busy=true;const w=$(`#todo .rw[data-id="${id}"]`),row=w.firstChild,ic=$('.ic',row),h=hab(id);
   const k=sel,dayEl=$(`.day[data-key="${k}"]`),i0=dayInfo(k),idx=i0.done.length,n=Math.max(i0.total,1);
-  setLog(k,[...i0.done,id]);save();
+  setLog(k,[...i0.done,id]);snapHabit(k,h);save();
   row.classList.add('on','live');pop($('.cb',row),1.15);
   await wait(170);
   const r=ic.getBoundingClientRect();ic.classList.add('ghost');
@@ -646,7 +650,7 @@ function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON
 $('#editBtn').onclick=()=>{if(!busy&&!q.length)openHabitEditor()};
 
 /* ================= TASKS ================= */
-const tcard=$('#tcard');let showAllDone=false,tbusy=false;
+const tcard=$('#tcard');let showAllDone=false,tbusy=false,doneOpen=false,doneAutoT=0;
 /* chế độ xem: 'd' = Hôm nay (nhóm theo hạn), 'w' = Tuần (biểu đồ deadline + việc theo từng ngày) */
 let tV='d';try{if(localStorage.getItem('moingay-tv')==='w')tV='w'}catch(e){}
 const setTV=v=>{tV=v;try{localStorage.setItem('moingay-tv',v)}catch(e){}};
@@ -680,7 +684,7 @@ function renderTasks(){
     <div class="seg cseg tseg" role="group" aria-label="Chế độ xem công việc"><button type="button" data-tv="d"><span>Hôm nay</span></button><button type="button" data-tv="w"><span>Tuần</span></button></div>
     <div id="tWk"></div>
     <div class="mid" style="margin-top:16px"></div><div id="tList"></div><div class="mid" id="tMid"></div>
-    <div class="lab" id="tDlab"><span>Đã xong (<span id="tDc"></span>)</span><button id="tMore" type="button"></button></div><div class="sec" id="tDone"></div>`;
+    <button class="lab exp" id="tDlab" type="button" aria-expanded="false"><span>Đã hoàn thành (<span id="tDc"></span>)</span>${ui('chevR')}</button><div class="sec" id="tDone"></div>`;
     tcard.addEventListener('click',onTaskClick)}
   for(const b of $$('[data-tv]',tcard)){const on=b.dataset.tv===tV;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   if(tV==='w'&&(twOff()<-TW_MAX||twOff()>TW_MAX)){tMon=key(monOf(TODAY));tDay=null}
@@ -735,13 +739,16 @@ function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.inn
     items.forEach(t=>$('.gl',gr).append(taskRow(t)));L.append(gr)}
   if(!open.length)L.innerHTML=`<div class="empty">${S.tasks.length?'Không còn việc nào. Tuyệt!':'Chưa có công việc. Bấm + để tạo.'}</div>`;
   const done=S.tasks.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
-  (showAllDone?done:done.slice(0,5)).forEach(t=>D.append(taskRow(t)));
-  setT($('#tDc'),String(done.length));const mb=$('#tMore');mb.hidden=done.length<=5;mb.textContent=showAllDone?'Thu gọn':'Xem tất cả';
+  setT($('#tDc'),String(done.length));
+  const lab=$('#tDlab');lab.classList.toggle('open',doneOpen);lab.setAttribute('aria-expanded',String(doneOpen));
+  if(doneOpen){(showAllDone?done:done.slice(0,5)).forEach(t=>D.append(taskRow(t)));
+    if(done.length>5){const mb=mk('button','tmore');mb.type='button';mb.id='tMore';mb.textContent=showAllDone?'Thu gọn':`Xem tất cả (${done.length})`;D.append(mb)}}
   showSec($('#tMid'),open.length>0&&done.length>0,false);showSec($('#tDlab'),done.length>0,false)}
 function onTaskClick(e){const sx=e.target.closest('.rw>.tdel');if(sx){askDelTask(sx.parentNode.dataset.id);return}
   if(Date.now()-(tcard._sx||0)<350)return;   // vừa vuốt hoặc vừa chạm để đóng nút Xoá: không mở việc
   if(sxOpen&&e.target.closest('.rw')===sxOpen){sxClose();return}
   if(e.target.closest('#tMore')){showAllDone=!showAllDone;renderTaskList();return}
+  if(e.target.closest('#tDlab')){clearTimeout(doneAutoT);doneOpen=!doneOpen;if(!doneOpen)showAllDone=false;renderTaskList();return}
   const tv=e.target.closest('[data-tv]');if(tv){if(tbusy||tv.dataset.tv===tV)return;setTV(tv.dataset.tv);tDay=null;if(tV==='w')tMon=key(monOf(TODAY));tBuilt='';renderTasks();
     if(!RM)$('#tList').animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:320,easing:E});if(tV==='w')coachMaybe('task',600);return}
   if(e.target.closest('.tnd')){setTV('d');tDay=null;tBuilt='';renderTasks();window.scrollTo({top:0,behavior:RM?'auto':'smooth'});return}
@@ -817,7 +824,8 @@ async function taskToggle(id){if(tbusy)return;const t=S.tasks.find(x=>x.id===id)
     const grp=w.closest('.grp'),tgt=grp&&grp.querySelectorAll('.rw').length===1?grp:w;
     setTimeout(()=>collapse(tgt),90);
     await fl;updateTaskHead(true);pop(ring,1.12);taskCheer();
-    await wait(260);renderTaskList();expand($(`#tDone .rw[data-id="${id}"]`));
+    await wait(260);clearTimeout(doneAutoT);const wasOpen=doneOpen;doneOpen=true;renderTaskList();expand($(`#tDone .rw[data-id="${id}"]`));
+    if(!wasOpen)doneAutoT=setTimeout(()=>{doneOpen=false;renderTaskList()},2600);
   }else{
     t.done=false;t.doneAt=null;save();
     row.classList.remove('on');pop($('.cb',row),.9);updateTaskHead(true);
