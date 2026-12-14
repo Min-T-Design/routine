@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.52.0';
+const VER='1.53.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -734,6 +734,15 @@ function renderWeekList(L){const days=twDays(),cur=twOff()===0;let any=false;
   if(nd&&!tDay){const b=mk('button','tnd');b.type='button';b.textContent=`${nd} việc chưa đặt hạn · xem ở Hôm nay`;L.append(b)}}
 function subText(s){if(s.week)return s.total?`${s.doneT}/${s.total} việc xong`:'Chưa có việc đến hạn';return s.total?`${s.doneT}/${s.total} việc hôm nay`:(s.open?`${s.open} việc đang mở`:'Không có việc nào')}
 function updateTaskHead(anim){const s=tStats(),r=$('#tRing');(anim?swap:setT)($('#tSub'),subText(s));setPieRing(r,s.doneT,s.total);r.setAttribute('aria-label',`Đã xong ${s.doneT} trên ${s.total} việc ${s.week?'trong tuần':'hôm nay'}`);if(tV==='w')updWeek()}
+/* màn trống tab Công việc: minh hoạ + nút tạo lớn + vài việc mẫu bấm là thêm luôn */
+const QADD=['Họp','Mua đồ','Gọi điện'];
+function taskEmptyState(){const e=mk('div','tempty');
+  e.innerHTML=`<div class="ti">${ui('task')}</div><b>Chưa có công việc nào</b><span>Thêm việc đầu tiên để bắt đầu quản lý ngày của bạn.</span>
+    <button class="btn ok" id="tAddFirst" type="button">${ui('plus')}Tạo công việc đầu tiên</button>
+    <div class="tqal">Hoặc thêm nhanh</div>
+    <div class="tqr">${QADD.map(t=>`<button class="chip" type="button" data-qt="${t}">${t}</button>`).join('')}</div>`;
+  return e}
+function addQuickTask(title){const d=blankTask(TODAY);d.t=title;S.tasks.push(d);save();hap('ok');toast('Đã thêm: '+title,'check');afterSave(d.id)}
 function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.innerHTML='';sxOpen=null;
   if(tV==='w'){renderWeekList(L);showSec($('#tMid'),false,false);showSec($('#tDlab'),false,false);return}
   const open=S.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.c-b.c);
@@ -742,7 +751,7 @@ function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.inn
   for(const[g,label,f]of G){const items=open.filter(f);if(!items.length)continue;
     const gr=mk('div','grp');gr.dataset.g=g;gr.innerHTML=`<div class="lab"><span class="${g==='over'?'over':''}">${label}</span><span>${items.length}</span></div><div class="gl"></div>`;
     items.forEach(t=>$('.gl',gr).append(taskRow(t)));L.append(gr)}
-  if(!open.length)L.innerHTML=`<div class="empty">${S.tasks.length?'Không còn việc nào. Tuyệt!':'Chưa có công việc. Bấm + để tạo.'}</div>`;
+  if(!open.length){if(S.tasks.length)L.innerHTML='<div class="empty">Không còn việc nào. Tuyệt!</div>';else L.append(taskEmptyState())}
   const done=S.tasks.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   setT($('#tDc'),String(done.length));
   const lab=$('#tDlab');lab.classList.toggle('open',doneOpen);lab.setAttribute('aria-expanded',String(doneOpen));
@@ -754,6 +763,8 @@ function onTaskClick(e){const sx=e.target.closest('.rw>.tdel');if(sx){askDelTask
   if(sxOpen&&e.target.closest('.rw')===sxOpen){sxClose();return}
   if(e.target.closest('#tMore')){showAllDone=!showAllDone;renderTaskList();return}
   if(e.target.closest('#tDlab')){clearTimeout(doneAutoT);doneOpen=!doneOpen;if(!doneOpen)showAllDone=false;renderTaskList();return}
+  if(e.target.closest('#tAddFirst')){openTask();return}
+  const qc=e.target.closest('.tqr [data-qt]');if(qc){addQuickTask(qc.dataset.qt);return}
   const tv=e.target.closest('[data-tv]');if(tv){if(tbusy||tv.dataset.tv===tV)return;setTV(tv.dataset.tv);tDay=null;if(tV==='w')tMon=key(monOf(TODAY));tBuilt='';renderTasks();
     if(!RM)$('#tList').animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:320,easing:E});if(tV==='w')coachMaybe('task',600);return}
   if(e.target.closest('.tnd')){setTV('d');tDay=null;tBuilt='';renderTasks();window.scrollTo({top:0,behavior:RM?'auto':'smooth'});return}
