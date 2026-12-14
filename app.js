@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.46.1';
+const VER='1.47.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -223,6 +223,7 @@ DKQ.addEventListener?.('change',()=>{if(TH==='auto')applyTh()});applyTh();
 let S=null;try{S=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
 function normalize(){if(!S||S.v!==2)S=SEED();for(const k of['habits','tasks','notes','cals'])if(!Array.isArray(S[k]))S[k]=[];if(!S.log||typeof S.log!=='object')S.log={};
   if(!S.calN||typeof S.calN!=='object')S.calN={on:false,lead:15};
+  if(!S.motN||typeof S.motN!=='object')S.motN={on:false,m:1,n:0,e:1};
   if(typeof S.name!=='string')S.name='';
   if(!ACCS.some(a=>a[0]===S.acc))S.acc='neon';
   for(const t of S.tasks){t.subs=Array.isArray(t.subs)?t.subs:[];t.files=Array.isArray(t.files)?t.files:[];t.d=t.d||'';t.t=t.t||''}}
@@ -1067,7 +1068,7 @@ const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';r
 async function api(path,method='GET',body,key){const r=await fetch(API+path,{method,headers:{Authorization:'Bearer '+(key||cloud.key),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 const remItems=()=>{const now=Date.now();return S.tasks.filter(t=>!t.done&&t.rem).map(t=>({tid:t.id,at:new Date(t.rem).getTime(),title:t.t,
-  body:t.d?t.d.split('\n')[0]:(t.due?'Hạn: '+dueLabel(t.due):'Đến giờ làm việc này')})).filter(x=>x.at>now-60e3).concat(evRemItems())};
+  body:t.d?t.d.split('\n')[0]:(t.due?'Hạn: '+dueLabel(t.due):'Đến giờ làm việc này')})).filter(x=>x.at>now-60e3).concat(evRemItems()).concat(motRemItems())};
 let cT=0,cBusy=false,pendingRemote=null,lastPull=0;
 function cloudSchedule(){if(!cloud.key)return;clearTimeout(cT);cT=setTimeout(cloudPush,2000)}
 async function cloudPush(){if(!cloud.key)return;if(cBusy){cloudSchedule();return}cBusy=true;
@@ -1119,10 +1120,10 @@ async function enablePush(){
     const reg=await navigator.serviceWorker.ready;const{key}=await(await fetch(API+'/vapid')).json();
     let sub=await reg.pushManager.getSubscription();if(sub&&cloud.vapid&&cloud.vapid!==key){await sub.unsubscribe();sub=null}
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64d(key)});
-    await api('/push','PUT',{sub:sub.toJSON()});cloud.push=true;cloud.vapid=key;saveCloud();await cloudPush();evLocal();toast('Đã bật thông báo','bell');return true}
+    await api('/push','PUT',{sub:sub.toJSON()});cloud.push=true;cloud.vapid=key;saveCloud();await cloudPush();evLocal();motLocal();toast('Đã bật thông báo','bell');return true}
   catch(e){toast('Không bật được thông báo: '+(e.message||e));return false}}
 async function disablePush(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
-  if(sub){await api('/push','DELETE',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){}cloud.push=false;saveCloud();evLocal()}
+  if(sub){await api('/push','DELETE',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){}cloud.push=false;saveCloud();evLocal();motLocal()}
 /* ================= CÀI ĐẶT =================
    Nhóm theo chủ đề: Chung · Thông báo · Lịch · Đồng bộ · Sao lưu & khôi phục · Hướng dẫn · Xoá dữ liệu.
    Mọi mục bật/tắt là công tắc .sw2 (button role=switch → có rung qua HSEL). tgl() vẽ một dòng công tắc. */
@@ -1210,6 +1211,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
     ${tgl('sHap','vib','Rung khi chạm',hapSub,hapOn)}</div>
   <p class="sn">Tên hiện trên lời động viên ở tab Thói quen và Công việc.</p>
   <div class="sh2">Thông báo</div><div class="sl" id="gNoti"></div>
+  <div class="sh2">Nhắc động lực</div><div class="sl" id="gMot"></div>
   <div class="sh2">Lịch</div><div class="sl" id="gCal"></div>
   <div class="sh2">Trợ lý AI</div><div class="sl" id="gAI"></div>
   <p class="sn">Key không có trong file sao lưu. Đồng bộ key là tuỳ chọn: bản mã hoá nằm trên máy chủ đồng bộ, ai có mã đồng bộ của bạn sẽ mở được.</p>
@@ -1230,7 +1232,7 @@ function openSettings(){openSheet(pn=>{pn.classList.add('stg');
   </div>
   <div class="sl dzg"><button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button></div>
   <p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
-  drawNotify($('#gNoti',pn),pn);drawCalGroup($('#gCal',pn));drawAIGroup($('#gAI',pn));drawSync($('#gSync',pn),pn);
+  drawNotify($('#gNoti',pn),pn);drawMotGroup($('#gMot',pn));drawCalGroup($('#gCal',pn));drawAIGroup($('#gAI',pn));drawSync($('#gSync',pn),pn);
   if(aiKey())coachSheet('aiset',()=>!!$('#sAIY',pn)?.isConnected,520);
   {const ni=$('#sName',pn);ni.value=S.name||'';ni.oninput=()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();motName();save()};ni.onkeydown=e=>{if(e.key==='Enter')ni.blur()};ni.onblur=()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}}}
   let pending=null;
@@ -1605,6 +1607,46 @@ function evFire(it){if(evDone[it.tid])return;evDone[it.tid]=Date.now();
 /* hẹn giờ trong app cho 24 giờ tới; máy chủ đã lo khi Web Push bật */
 function evLocal(){evTm.forEach(clearTimeout);evTm=[];if(cloud.push)return;const now=Date.now();
   for(const it of evRemItems(864e5)){if(evDone[it.tid])continue;evTm.push(setTimeout(()=>evFire(it),Math.max(0,it.at-now)))}}
+/* ---- nhắc động lực theo khung giờ ----
+   S.motN={on,m,n,e}: bật/tắt chung + 3 khung giờ cố định (Sáng/Trưa/Tối). Cùng cơ chế với nhắc sự kiện:
+   bật Web Push thì gửi lên Worker cho 14 ngày tới; chưa bật thì chỉ hẹn giờ trong 24h khi app đang mở.
+   Câu động lực lấy ngẫu nhiên từ MOTQ (tái dùng tính từ MOT đã có cho tab Thói quen/Công việc), kèm
+   số thói quen hôm nay chưa xong nếu còn (chỉ cho khung giờ của hôm nay). */
+const MOTSL={m:{h:8,mi:0,lb:'Sáng · 8:00'},n:{h:12,mi:30,lb:'Trưa · 12:30'},e:{h:20,mi:0,lb:'Tối · 20:00'}};
+const MOTQ={
+  m:['Chào buổi sáng! Hôm nay {n} sẽ {mot} 🌞','Dậy rồi thì bắt đầu thôi, {n} ơi 💪','Buổi sáng mới, năng lượng mới cho {n} 🌱','Ngày mới bắt đầu, {n} làm một việc nhỏ trước đã nhé ☀️'],
+  n:['Giữa ngày rồi, {n} đã làm được gì chưa? Cố lên 🔥','Nghỉ trưa xong quay lại thói quen nhé, {n} 😊','Một chút thời gian lúc này cũng đủ để {n} tiến thêm một bước 🚀'],
+  e:['Một ngày sắp qua, {n} đã {mot} chưa? Khép lại thật đẹp nhé 🌙','Buổi tối rồi, dành chút thời gian cho thói quen của {n} 💚','Trước khi nghỉ ngơi, {n} xem lại hôm nay đã làm được gì nào ✨']};
+function motBody(sk,d){const name=(S.name||'').trim()||'Bạn',pool=MOTQ[sk]||MOTQ.m;
+  let t=pool[Math.floor(Math.random()*pool.length)].replace('{n}',name).replace('{mot}',MOT[Math.floor(Math.random()*MOT.length)]);
+  if(d===0){const i=dayInfo(TODAY),left=i.total-i.done.length;if(left>0)t+=` Còn ${left} thói quen chưa xong hôm nay.`}
+  return t}
+function motRemItems(within=14*864e5){const n=S.motN;if(!n||!n.on)return[];
+  const now=Date.now(),out=[],d0=fromKey(TODAY);
+  for(let d=0;d*864e5<=within+864e5;d++){const day=addDays(d0,d);
+    for(const sk in MOTSL){if(!n[sk])continue;const sl=MOTSL[sk];
+      const at=new Date(day.getFullYear(),day.getMonth(),day.getDate(),sl.h,sl.mi,0,0).getTime();
+      if(at<now-60e3||at>now+within)continue;
+      out.push({tid:'mot-'+key(day)+'-'+sk,at,title:'Daily Routine',body:motBody(sk,d)})}}
+  return out.sort((a,b)=>a.at-b.at)}
+let motTm=[],motDone={};try{motDone=JSON.parse(localStorage.getItem('moingay-moln')||'{}')||{}}catch(e){}
+function motFire(it){if(motDone[it.tid])return;motDone[it.tid]=Date.now();
+  const cut=Date.now()-2*864e5;for(const k in motDone)if(motDone[k]<cut)delete motDone[k];try{localStorage.setItem('moingay-moln',JSON.stringify(motDone))}catch(e){}
+  const body=it.body;
+  if('Notification'in window&&Notification.permission==='granted'&&'serviceWorker'in navigator&&navigator.serviceWorker.controller)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(it.title,{body,tag:it.tid,renotify:true,silent:false,requireInteraction:true,vibrate:[200,100,200],timestamp:Date.now(),icon:'icon-192.png',badge:'icon-192.png',data:{url:'./'}})).catch(()=>toast(it.title+' · '+body,'bell'));
+  else if('Notification'in window&&Notification.permission==='granted')try{new Notification(it.title,{body,tag:it.tid,icon:'icon-192.png'})}catch(e){toast(it.title+' · '+body,'bell')}
+  if(!document.hidden){toast(it.title+' · '+body,'bell');ding()}}
+function motLocal(){motTm.forEach(clearTimeout);motTm=[];if(cloud.push)return;const now=Date.now();
+  for(const it of motRemItems(864e5)){if(motDone[it.tid])continue;motTm.push(setTimeout(()=>motFire(it),Math.max(0,it.at-now)))}}
+async function setMotN(on){S.motN.on=on;
+  if(on&&'Notification'in window&&Notification.permission==='default'&&!(isIOS&&!standalone()))try{await Notification.requestPermission()}catch(e){}
+  save();motLocal();toast(on?'Đã bật nhắc động lực':'Đã tắt nhắc động lực','bell')}
+function drawMotGroup(box){const n=S.motN;
+  box.innerHTML=tgl('sMotN','bell','Nhắc động lực trong ngày',n.on?'Câu động lực theo khung giờ bạn chọn':'Nhắn câu động lực theo khung giờ bạn chọn',n.on)
+    +(n.on?`<div class="si sx"><div>Khung giờ<div class="chips" id="sMs">${Object.entries(MOTSL).map(([k,sl])=>`<button type="button" class="chip${n[k]?' on':''}" data-ms="${k}" aria-pressed="${!!n[k]}">${sl.lb}</button>`).join('')}</div></div></div>`:'');
+  $('#sMotN',box).onclick=async e=>{const b=e.currentTarget,on=!S.motN.on;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);await setMotN(on);drawMotGroup(box)};
+  $$('[data-ms]',box).forEach(b=>b.onclick=()=>{const k=b.dataset.ms;S.motN[k]=S.motN[k]?0:1;b.classList.toggle('on',!!S.motN[k]);b.setAttribute('aria-pressed',!!S.motN[k]);save();motLocal();drawMotGroup(box)})}
 function openCalN(){openSheet(pn=>{
   const draw=()=>{const n=S.calN,canN='Notification'in window,perm=canN?Notification.permission:'denied',iosTab=isIOS&&!standalone();
     const how=cloud.push?'Thông báo được gửi đến máy kể cả khi app đóng.'
@@ -2339,6 +2381,7 @@ const TOURS={
   {el:()=>$('#sheet #sName'),t:'Tên của bạn',p:'Tên hiện trên lời động viên ở tab Thói quen và Công việc.'},
   {el:()=>$('#sheet #sHap'),t:'Rung khi chạm',p:'Bật hoặc tắt rung nhẹ khi đánh dấu, chuyển mục và kéo làm mới.'},
   {el:()=>$('#sheet #gNoti'),t:'Thông báo',p:'Nhắc thói quen và việc đến hạn đúng giờ bạn chọn.'},
+  {el:()=>$('#sheet #gMot'),t:'Nhắc động lực',p:'Bật để nhận câu động lực vào các khung giờ Sáng, Trưa, Tối trong ngày.'},
   {el:()=>$('#sheet #gCal'),t:'Lịch',p:'Kết nối lịch Google, iPhone hay Outlook và chọn nhắc trước sự kiện.'},
   {el:()=>$('#sheet #gAI'),t:'Trợ lý AI',p:'Chọn nhà cung cấp, nhập key và đồng bộ key giữa các máy.'},
   {el:()=>$('#sheet #gSync'),t:'Đồng bộ',p:'Dùng chung dữ liệu giữa điện thoại và máy tính bằng một mã đồng bộ.'},
@@ -2535,7 +2578,7 @@ function tick(){checkRem();if(busy||tbusy||sheetOpen())return;if(pendingRemote)a
   if(t!==TODAY){const wasT=sel===TODAY,wasC=selC===TODAY;TODAY=t;if(wasT)setSel(TODAY);if(wasC)setSelC(TODAY);renderAll()}
   else if(view==='cal'&&selC===TODAY)renderCal()}
 let hidAt=0;
-setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}if(!document.hidden){const away=hidAt?Date.now()-hidAt:0;if(away>6e5&&view!=='habit'&&!sheetOpen()&&!KM)show('habit');else if(MOTS[view]&&away>3e3&&!sheetOpen())setTimeout(()=>motSet(true,MOTS[view]),250);if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();evLocal();remSync(30*60e3);if(view==='cal'||S.calN.on)refreshCals()}});
+setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}if(!document.hidden){const away=hidAt?Date.now()-hidAt:0;if(away>6e5&&view!=='habit'&&!sheetOpen()&&!KM)show('habit');else if(MOTS[view]&&away>3e3&&!sheetOpen())setTimeout(()=>motSet(true,MOTS[view]),250);if(cloud.key&&Date.now()-lastPull>15e3)cloudPull();tick();evLocal();motLocal();remSync(30*60e3);if(view==='cal'||S.calN.on)refreshCals()}});
 document.addEventListener('focusout',()=>setTimeout(coachKick,60));
 addEventListener('online',()=>{if(cloud.key){cloudPush();cloudPull()}});
 addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S=JSON.parse(e.newValue);normalize();renderAll()}catch(err){}}});
@@ -2545,7 +2588,7 @@ handleAuthRedirect();
 /* mở app luôn vào tab Thói quen; chỉ link có #tab (vd. bấm thông báo) mới mở thẳng tab đó
    (handleAuthRedirect() đã dọn #id_token=... khỏi hash ở trên, trước khi đọc hash làm tên tab) */
 let start='habit';try{start=location.hash.slice(1)||'habit';localStorage.removeItem('moingay-tab')}catch(e){}
-show(start);if(!introSeen())openIntro();checkRem();if(cloud.key){cloudPull();aikPull()}evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
+show(start);if(!introSeen())openIntro();checkRem();if(cloud.key){cloudPull();aikPull()}evLocal();motLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
 
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   navigator.serviceWorker.register('sw.js').then(reg=>{reg.onupdatefound=()=>{const w=reg.installing;if(!w)return;
