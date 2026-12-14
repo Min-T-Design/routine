@@ -817,8 +817,10 @@ p.m.bad{color:var(--red);margin:12px 0 0}
 .ob{position:fixed;top:0;bottom:0;left:50%;width:min(100%,430px);transform:translateX(-50%);z-index:100;background:var(--bg);overscroll-behavior:contain;opacity:1;transition:opacity .45s var(--E),transform .45s var(--E)}
 .ob.in{opacity:0}
 .ob.out{opacity:0;transform:translateX(-50%) scale(1.03);pointer-events:none}
-.obt{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;justify-content:flex-end;padding:calc(env(safe-area-inset-top) + 8px) 14px 0;min-height:calc(env(safe-area-inset-top) + 52px)}
-.obs{min-height:36px;display:inline-flex;align-items:center;padding:0 16px;border-radius:99px;font-size:14.5px;font-weight:650;color:var(--ink);background:var(--chip);transition:opacity .3s,color .3s,background .3s}
+.obt{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 14px 0;min-height:calc(env(safe-area-inset-top) + 52px)}
+.obt .obd{position:absolute;left:0;right:0;justify-content:center;pointer-events:none}
+.obt .obd button{pointer-events:auto}
+.obs{margin-left:auto;min-height:36px;display:inline-flex;align-items:center;padding:0 16px;border-radius:99px;font-size:14.5px;font-weight:650;color:var(--ink);background:var(--chip);transition:opacity .3s,color .3s,background .3s}
 .obs.hide{opacity:0;pointer-events:none}
 .obr{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .obr::-webkit-scrollbar{display:none}
@@ -828,19 +830,22 @@ p.m.bad{color:var(--red);margin:12px 0 0}
 .obp.act .obx{opacity:1;transform:none}
 .obx h2{margin:0 0 10px;font-size:clamp(24px,7vw,28px);font-weight:700;letter-spacing:-.02em;line-height:1.15;text-wrap:balance}
 .obx p{margin:0;font-size:16px;line-height:1.5;color:var(--mute);text-wrap:pretty}
-.obf{position:absolute;left:0;right:0;bottom:0;z-index:3;opacity:var(--p,0);display:flex;flex-direction:column;align-items:center;gap:22px;padding:14px 24px calc(env(safe-area-inset-bottom) + 22px)}
+.obhint{margin:16px 0 0;text-align:center;font-size:13px;font-weight:600;color:var(--mute)}
+.obf{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;flex-direction:column;align-items:center;gap:22px;padding:14px 24px calc(env(safe-area-inset-bottom) + 22px);pointer-events:none}
 .obd{display:flex;gap:4px}
 .obd button{position:relative;width:8px;height:8px;border-radius:99px;background:var(--faint);transition:width .45s var(--E),background .3s}
 .obd button::before{content:"";position:absolute;inset:-12px -4px}
 .obd button.on{width:24px;background:var(--gtext)}
-.obn{width:min(100%,340px);min-height:54px;border-radius:999px;font-size:17px;font-weight:650;background:var(--green);color:var(--on-g);box-shadow:0 8px 22px light-dark(rgba(var(--gsh),.35),rgba(var(--gsh2),.18));transition:transform .2s var(--E)}
+.obn{width:min(100%,340px);min-height:54px;border-radius:999px;font-size:17px;font-weight:650;background:var(--green);color:var(--on-g);box-shadow:0 8px 22px light-dark(rgba(var(--gsh),.35),rgba(var(--gsh2),.18));transition:opacity .3s,transform .2s var(--E);pointer-events:auto}
 .obn:active{transform:scale(.97)}
+.obn.hide{opacity:0;pointer-events:none}
 .ob:focus{outline:none}
-.ob.h .obf{pointer-events:none}
 /* hero (first page): blurred drifting-colour backdrop + soft out-of-focus cards, big title with one accent word, slide-to-continue track */
 .obp.hero{--hf:light-dark(#151515,#fff);--hs:light-dark(rgba(21,21,21,.82),rgba(255,255,255,.9));--ov:light-dark(#ecebe7,#080a05);--hgl:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.10));--hge:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.22));--hln:var(--gtext);
   padding:0;gap:0;justify-content:flex-end;align-items:stretch;position:relative;overflow:hidden;text-align:left;background:light-dark(#ecebe7,#0a0c07);color:var(--hf)}
 .ob.h .obs{color:light-dark(#151515,#fff);background:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.16));-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border:.5px solid light-dark(rgba(255,255,255,.8),rgba(255,255,255,.22))}
+.ob.h .obd button{background:light-dark(rgba(21,21,21,.3),rgba(255,255,255,.3))}
+.ob.h .obd button.on{background:var(--hln)}
 .obhb{position:absolute;inset:0;overflow:hidden}
 .obbl{position:absolute;inset:-20%;filter:blur(54px) saturate(1.25);transform:translateZ(0)}
 .obb{position:absolute;border-radius:50%;will-change:transform;animation:obdr 9s ease-in-out infinite alternate}

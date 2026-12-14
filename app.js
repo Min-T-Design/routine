@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.53.0';
+const VER='1.54.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1336,9 +1336,9 @@ function openIntro(){if($('#ob'))return;
    {v:`<div class="obc obacct" id="obAcct"><div class="sl" id="lgBtns"></div></div>`,
     h:'Lưu dữ liệu an toàn',p:'Đăng nhập để không mất dữ liệu nếu mất máy, và dùng chung trên nhiều thiết bị.'}];
   const N=P5.length,ob=mk('div','ob in');ob.id='ob';ob.setAttribute('role','dialog');ob.setAttribute('aria-modal','true');ob.setAttribute('aria-label','Giới thiệu Daily Routine');
-  ob.innerHTML=`<div class="obt"><button class="obs" type="button">Bỏ qua</button></div>
-   <div class="obr">${P5.map((s,k)=>s.hero?`<section class="obp hero" aria-roledescription="trang" aria-label="${s.h}">${s.hero}</section>`:`<section class="obp" aria-roledescription="trang" aria-label="${k+1} / ${N}"><div class="obv">${s.v}</div><div class="obx"><h2>${s.h}</h2><p>${s.p}</p></div></section>`).join('')}</div>
-   <div class="obf"><div class="obd">${P5.map((_,k)=>`<button type="button" aria-label="Trang ${k+1}"></button>`).join('')}</div><button class="obn" type="button">Tiếp tục</button></div>`;
+  ob.innerHTML=`<div class="obt"><div class="obd">${P5.map((_,k)=>`<button type="button" aria-label="Trang ${k+1}"></button>`).join('')}</div><button class="obs" type="button">Bỏ qua</button></div>
+   <div class="obr">${P5.map((s,k)=>s.hero?`<section class="obp hero" aria-roledescription="trang" aria-label="${s.h}">${s.hero}</section>`:`<section class="obp" aria-roledescription="trang" aria-label="${k+1} / ${N}"><div class="obv">${s.v}</div><div class="obx"><h2>${s.h}</h2><p>${s.p}</p>${k<N-1?'<div class="obhint">Vuốt để tiếp tục</div>':''}</div></section>`).join('')}</div>
+   <div class="obf"><button class="obn hide" type="button">Tiếp tục</button></div>`;
   document.body.appendChild(ob);document.documentElement.style.overflow='hidden';
   const tr=$('.obr',ob),pages=$$('.obp',ob),dots=$$('.obd button',ob),nx=$('.obn',ob),sk=$('.obs',ob);
   let cur=-1,tms=[];const later=(f,ms)=>tms.push(setTimeout(f,RM?0:ms));
@@ -1357,16 +1357,16 @@ function openIntro(){if($('#ob'))return;
    ()=>{}];
   function go(i){i=Math.max(0,Math.min(N-1,i));if(i===cur)return;cur=i;tms.forEach(clearTimeout);tms=[];
     pages.forEach((p,k)=>{p.classList.toggle('act',k===i);p.inert=k!==i});dots.forEach((d,k)=>{d.classList.toggle('on',k===i);if(k===i)d.setAttribute('aria-current','step');else d.removeAttribute('aria-current')});
-    ob.classList.toggle('h',i===0);const last=i===N-1;nx.textContent=last?(cloud.acct?'Bắt đầu':'Để sau'):'Tiếp tục';sk.classList.toggle('hide',last);play[i]()}
+    ob.classList.toggle('h',i===0);const last=i===N-1;nx.textContent=last?(cloud.acct?'Bắt đầu':'Để sau'):'';nx.classList.toggle('hide',!last);sk.classList.toggle('hide',last);play[i]()}
   const to=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:RM?'auto':'smooth'});
-  let st=0;tr.addEventListener('scroll',()=>{cancelAnimationFrame(st);st=requestAnimationFrame(()=>{ob.style.setProperty('--p',Math.min(1,tr.scrollLeft/tr.clientWidth).toFixed(3));go(Math.round(tr.scrollLeft/tr.clientWidth))})},{passive:true});
+  let st=0;tr.addEventListener('scroll',()=>{cancelAnimationFrame(st);st=requestAnimationFrame(()=>go(Math.round(tr.scrollLeft/tr.clientWidth)))},{passive:true});
   /* "Khám phá" doubles as a slide-to-continue knob: drag it across the track (or just tap it) to go to the next page */
   {const kn=$('.go',ob),trk=$('.obtr',ob),chv=$('.ch',trk);let g=null;const cl=(v,m)=>Math.max(0,Math.min(m,v));
    const setX=x=>{kn.style.transform=x?`translateX(${x}px)`:'';chv.style.opacity=g&&g.max>0?Math.max(0,1-x/g.max*1.6).toFixed(2):''};
    const fin=()=>{kn.style.transition='transform .45s var(--E)';setX(g.max);g=null;to(1);setTimeout(()=>{kn.style.transition='transform .5s var(--E)';chv.style.opacity='';setX(0);setTimeout(()=>trk.classList.remove('dr'),520)},700)};
    kn.addEventListener('pointerdown',e=>{if(e.button)return;trk.classList.add('dr');g={id:e.pointerId,x0:e.clientX,max:trk.clientWidth-kn.offsetWidth-14,dx:0};kn.style.transition='none';try{kn.setPointerCapture(e.pointerId)}catch(err){}});
    kn.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;g.dx=cl(e.clientX-g.x0,g.max);setX(g.dx)});
-   kn.addEventListener('pointerup',e=>{if(!g||e.pointerId!==g.id)return;if(g.dx<8||g.dx>g.max*.6)fin();else{kn.style.transition='transform .4s var(--E)';g=null;setX(0);setTimeout(()=>trk.classList.remove('dr'),420)}});
+   kn.addEventListener('pointerup',e=>{if(!g||e.pointerId!==g.id)return;if(g.dx>g.max*.6)fin();else{kn.style.transition='transform .4s var(--E)';g=null;setX(0);setTimeout(()=>trk.classList.remove('dr'),420)}});
    kn.addEventListener('pointercancel',()=>{if(!g)return;kn.style.transition='transform .4s var(--E)';g=null;setX(0);setTimeout(()=>trk.classList.remove('dr'),420)});
    kn.addEventListener('click',e=>{if(e.detail===0){g={max:trk.clientWidth-kn.offsetWidth-14};fin()}})}
   {const ni=$('#obName',ob),pv=$('#obPv',ob);ni.value=S.name||'';pv.textContent=(S.name||'').trim()||'Bạn';
@@ -1377,7 +1377,7 @@ function openIntro(){if($('#ob'))return;
   const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
     removeEventListener('keydown',kd);setTimeout(()=>{ob.remove();coachKick()},RM?0:450)};
   const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);
-  nx.onclick=()=>cur===N-1?done():to(cur+1);sk.onclick=done;dots.forEach((d,k)=>d.onclick=()=>to(k));
+  nx.onclick=()=>{if(cur===N-1)done()};sk.onclick=done;dots.forEach((d,k)=>d.onclick=()=>to(k));
   addEventListener('resize',()=>{if(ob.isConnected)tr.scrollLeft=cur*tr.clientWidth});
   go(0);requestAnimationFrame(()=>requestAnimationFrame(()=>ob.classList.remove('in')));ob.tabIndex=-1;ob.focus({preventScroll:true})}
 
