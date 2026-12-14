@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.50.0';
+const VER='1.51.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -377,6 +377,10 @@ VV?.addEventListener('resize',fitVV);VV?.addEventListener('scroll',fitVV);
 const C2=2*Math.PI*15.75,C1=2*Math.PI*8.4;
 const ringSvg=()=>`<svg viewBox="0 0 38 38" aria-hidden="true"><circle class="bgc" cx="19" cy="19" r="19"/><circle class="tr" cx="19" cy="19" r="15.75"/><circle class="ar" cx="19" cy="19" r="15.75" stroke-dasharray="${C2.toFixed(2)}" stroke-dashoffset="${C2.toFixed(2)}"/><path class="chk" d="M12.5 19.5l4.5 4.5 8.5-9"/></svg>`;
 function setRing(r,done,total){if(!r)return;const p=total?Math.min(1,done/total):0;$('.ar',r).style.strokeDashoffset=(C2*(1-p)).toFixed(2);r.classList.toggle('complete',total>0&&done>=total)}
+function setPieRing(r,done,total){if(!r)return;const n=Math.max(total,1);
+  if(+r.dataset.n!==n){r.innerHTML=pieSvg(n);r.dataset.n=n}
+  r.querySelectorAll('.w').forEach((p,j)=>p.classList.toggle('on',j<done));
+  r.classList.toggle('complete',total>0&&done>=total)}
 const miniRing=t=>{const n=t.subs.length,d=t.subs.filter(s=>s.done).length;return`<svg viewBox="0 0 22 22" class="mr" aria-hidden="true"><circle class="tr" cx="11" cy="11" r="8.4"/><circle class="ar" cx="11" cy="11" r="8.4" stroke-dasharray="${C1.toFixed(2)}" stroke-dashoffset="${(C1*(1-(n?d/n:0))).toFixed(2)}"/></svg>`};
 
 /* ================= CÂU ĐỘNG LỰC + ICON BAY =================
@@ -681,7 +685,7 @@ function taskRow(t){const w=mk('div','rw');w.dataset.id=t.id;
   const x=mk('button','tdel',ui('trash')+'<span>Xoá</span>');x.type='button';x.tabIndex=-1;x.setAttribute('aria-label','Xoá: '+t.t);
   w.append(r,x);return w}
 function renderTasks(){
-  if(!$('#tRing',tcard)){tcard.innerHTML=`<div class="hd"><div><div class="ttl">Việc cần làm</div><div class="sub"><span id="tDate"></span> · <span id="tSub"></span></div></div><div class="ring" id="tRing" role="img">${ringSvg()}</div></div>
+  if(!$('#tRing',tcard)){tcard.innerHTML=`<div class="hd"><div><div class="ttl">Việc cần làm</div><div class="sub"><span id="tDate"></span> · <span id="tSub"></span></div></div><div class="ring pie" id="tRing" role="img">${pieSvg(1)}</div></div>
     <div class="seg cseg tseg" role="group" aria-label="Chế độ xem công việc"><button type="button" data-tv="d"><span>Hôm nay</span></button><button type="button" data-tv="w"><span>Tuần</span></button></div>
     <div id="tWk"></div>
     <div class="mid" style="margin-top:16px"></div><div id="tList"></div><div class="mid" id="tMid"></div>
@@ -729,7 +733,7 @@ function renderWeekList(L){const days=twDays(),cur=twOff()===0;let any=false;
   const nd=S.tasks.filter(t=>!t.done&&!t.due).length;
   if(nd&&!tDay){const b=mk('button','tnd');b.type='button';b.textContent=`${nd} việc chưa đặt hạn · xem ở Hôm nay`;L.append(b)}}
 function subText(s){if(s.week)return s.total?`${s.doneT}/${s.total} việc xong`:'Chưa có việc đến hạn';return s.total?`${s.doneT}/${s.total} việc hôm nay`:(s.open?`${s.open} việc đang mở`:'Không có việc nào')}
-function updateTaskHead(anim){const s=tStats(),r=$('#tRing');(anim?swap:setT)($('#tSub'),subText(s));setRing(r,s.doneT,s.total);r.setAttribute('aria-label',`Đã xong ${s.doneT} trên ${s.total} việc ${s.week?'trong tuần':'hôm nay'}`);if(tV==='w')updWeek()}
+function updateTaskHead(anim){const s=tStats(),r=$('#tRing');(anim?swap:setT)($('#tSub'),subText(s));setPieRing(r,s.doneT,s.total);r.setAttribute('aria-label',`Đã xong ${s.doneT} trên ${s.total} việc ${s.week?'trong tuần':'hôm nay'}`);if(tV==='w')updWeek()}
 function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.innerHTML='';sxOpen=null;
   if(tV==='w'){renderWeekList(L);showSec($('#tMid'),false,false);showSec($('#tDlab'),false,false);return}
   const open=S.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.c-b.c);
