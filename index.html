@@ -392,6 +392,13 @@ em.tier.fr{background:var(--gsoft);color:var(--gtext)}
 .ring .bgc{fill:var(--green);opacity:0;transition:opacity .25s}
 .ring.complete .bgc{opacity:1}
 .ring .chk{transform-origin:19px 19px}
+.ring.pie .bg{fill:var(--chip);transition:fill .25s}
+.ring.pie .w{fill:transparent;transition:fill .22s}
+.ring.pie .w.on{fill:var(--green)}
+.ring.pie .dv{stroke:var(--card);stroke-width:1.6;transition:opacity .2s}
+.ring.pie.complete .bg{fill:var(--green)}
+.ring.pie.complete .dv{opacity:0}
+.ring.pie .chk{transform-origin:18px 18px}
 
 /* sheets */
 /* one motion for every sheet: the backdrop dims in while the panel rises from below the screen (iOS-like curve);
