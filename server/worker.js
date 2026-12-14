@@ -102,6 +102,66 @@ async function ics(raw, cors) {
   return new Response(t, { headers: { ...cors, 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
+/* ---------- đăng nhập tài khoản ----------
+   idents(provider,subject) -> token: token là chính "mã đồng bộ" dùng ở mọi endpoint khác (Bearer), sinh ngẫu nhiên lần đầu.
+   Có Authorization hợp lệ khi đăng nhập thì coi là "liên kết": gắn danh tính mới vào mã đồng bộ hiện có thay vì tạo mã mới. */
+const genToken = () => b64u.enc(crypto.getRandomValues(new Uint8Array(24)));
+async function identToken(env, req, provider, subject, email) {
+  const row = await env.DB.prepare('SELECT token FROM idents WHERE provider=? AND subject=?').bind(provider, subject).first();
+  if (row) return row.token;
+  const linkTok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  const token = (linkTok.length >= 32 && linkTok.length <= 128) ? linkTok : genToken();
+  await env.DB.prepare('INSERT OR IGNORE INTO idents(provider,subject,token,email,created) VALUES(?,?,?,?,?)').bind(provider, subject, token, email || null, Date.now()).run();
+  return token;
+}
+async function loginGoogle(env, req, cors, json, body) {
+  if (!env.GOOGLE_CLIENT_ID) return json({ error: 'google_not_configured' }, 501);
+  const b = await body(); const idToken = String(b.idToken || '');
+  if (!idToken) return json({ error: 'missing_token' }, 400);
+  let info;
+  try { const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken)); info = await r.json(); if (!r.ok) return json({ error: 'invalid_token' }, 401); }
+  catch (e) { return json({ error: 'verify_failed' }, 502); }
+  if (info.aud !== env.GOOGLE_CLIENT_ID) return json({ error: 'bad_audience' }, 401);
+  if (!/^(https:\/\/)?accounts\.google\.com$/.test(info.iss || '')) return json({ error: 'bad_issuer' }, 401);
+  if (Number(info.exp) * 1000 < Date.now()) return json({ error: 'expired' }, 401);
+  const token = await identToken(env, req, 'google', info.sub, info.email);
+  return json({ token, email: info.email });
+}
+async function sendOtpEmail(env, email, code) {
+  if (!env.RESEND_API_KEY) return false;
+  try {
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'Daily Routine <onboarding@resend.dev>', to: [email], subject: 'Mã đăng nhập Daily Routine',
+        text: `Mã đăng nhập của bạn là ${code}. Mã có hiệu lực trong 5 phút. Nếu không phải bạn yêu cầu, hãy bỏ qua email này.` }) });
+    return r.ok;
+  } catch (e) { return false; }
+}
+function normEmail(s) { return String(s || '').trim().toLowerCase(); }
+async function loginEmailStart(env, req, cors, json, body) {
+  const b = await body(); const email = normEmail(b.email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'bad_email' }, 400);
+  const prev = await env.DB.prepare('SELECT sentAt FROM otps WHERE email=?').bind(email).first();
+  if (prev && Date.now() - prev.sentAt < 45000) return json({ error: 'too_soon' }, 429);
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const exp = Date.now() + 5 * 60000, now = Date.now();
+  await env.DB.prepare('INSERT INTO otps(email,code,exp,attempts,sentAt) VALUES(?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET code=?,exp=?,attempts=0,sentAt=?')
+    .bind(email, code, exp, now, code, exp, now).run();
+  const sent = await sendOtpEmail(env, email, code);
+  if (!sent) return json({ error: 'send_failed' }, 502);
+  return json({ ok: true });
+}
+async function loginEmailVerify(env, req, cors, json, body) {
+  const b = await body(); const email = normEmail(b.email), code = String(b.code || '').trim();
+  const row = await env.DB.prepare('SELECT * FROM otps WHERE email=?').bind(email).first();
+  if (!row) return json({ error: 'not_found' }, 400);
+  if (row.attempts >= 5) return json({ error: 'too_many' }, 429);
+  if (row.exp < Date.now()) return json({ error: 'expired' }, 400);
+  if (row.code !== code) { await env.DB.prepare('UPDATE otps SET attempts=attempts+1 WHERE email=?').bind(email).run(); return json({ error: 'bad_code' }, 400); }
+  await env.DB.prepare('DELETE FROM otps WHERE email=?').bind(email).run();
+  const token = await identToken(env, req, 'email', email, email);
+  return json({ token, email });
+}
+
 /* ---------- HTTP API ---------- */
 export default {
   async fetch(req, env) {
@@ -115,10 +175,18 @@ export default {
       if (pathname === '/' ) return json({ ok: true, app: 'routine-api' });
       if (pathname === '/vapid' && req.method === 'GET') return json({ key: (await vapid(env)).pub });
       if (pathname === '/ics' && req.method === 'GET') return await ics(new URL(req.url).searchParams.get('u'), cors);
+      const body = async () => { const t = await req.text(); if (t.length > 3e6) throw new Error('too_large'); return t ? JSON.parse(t) : {}; };
+
+      /* ---------- đăng nhập: gắn một danh tính (Google/email) vào một "mã đồng bộ".
+         Nếu đã có Authorization hợp lệ (máy đang dùng mã đồng bộ cũ) thì liên kết danh tính vào đúng mã đó,
+         không tạo mã mới — nhờ vậy nhiều cách đăng nhập có thể trỏ về cùng một tài khoản. */
+      if (pathname === '/login/google' && req.method === 'POST') return await loginGoogle(env, req, cors, json, body);
+      if (pathname === '/login/email/start' && req.method === 'POST') return await loginEmailStart(env, req, cors, json, body);
+      if (pathname === '/login/email/verify' && req.method === 'POST') return await loginEmailVerify(env, req, cors, json, body);
+
       const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
       if (tok.length < 32 || tok.length > 128) return json({ error: 'unauthorized' }, 401);
       const uid = hex(await crypto.subtle.digest('SHA-256', te.encode(tok)));
-      const body = async () => { const t = await req.text(); if (t.length > 3e6) throw new Error('too_large'); return t ? JSON.parse(t) : {}; };
 
       if (pathname === '/sync') {
         if (req.method === 'GET') { const r = await env.DB.prepare('SELECT data,u FROM users WHERE id=?').bind(uid).first();

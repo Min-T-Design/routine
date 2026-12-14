@@ -4,3 +4,6 @@ CREATE TABLE IF NOT EXISTS subs(endpoint TEXT PRIMARY KEY, uid TEXT, json TEXT, 
 CREATE TABLE IF NOT EXISTS rems(uid TEXT, tid TEXT, at INTEGER, title TEXT, body TEXT, sent INTEGER DEFAULT 0, PRIMARY KEY(uid,tid,at));
 CREATE INDEX IF NOT EXISTS rems_due ON rems(sent,at);
 CREATE INDEX IF NOT EXISTS subs_uid ON subs(uid);
+CREATE TABLE IF NOT EXISTS idents(provider TEXT, subject TEXT, token TEXT, email TEXT, created INTEGER, PRIMARY KEY(provider,subject));
+CREATE INDEX IF NOT EXISTS idents_token ON idents(token);
+CREATE TABLE IF NOT EXISTS otps(email TEXT PRIMARY KEY, code TEXT, exp INTEGER, attempts INTEGER DEFAULT 0, sentAt INTEGER);

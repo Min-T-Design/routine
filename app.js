@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.45.0';
+const VER='1.46.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1059,6 +1059,7 @@ async function restore(o){if(o.v===1){S.habits=o.habits.filter(h=>h&&h.id&&h.t);
   save();renderAll();toast('Đã khôi phục dữ liệu','check')}
 /* ================= CLOUD: đồng bộ + thông báo ================= */
 const API='https://routine-api.minhtuandesign.workers.dev',CK='moingay-cloud';
+const GOOGLE_CID='YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
 let cloud={};try{cloud=JSON.parse(localStorage.getItem(CK)||'{}')||{}}catch(e){}
 const saveCloud=()=>{try{localStorage.setItem(CK,JSON.stringify(cloud))}catch(e){}};
 const genKey=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -1086,6 +1087,30 @@ function applyRemote(r,force){pendingRemote=null;if(!force&&r.u<=S.u){cloudSched
   const la=S.aik,lu=la&&la.u||0,ru=r.data&&r.data.aik&&r.data.aik.u||0;
   S=r.data;normalize();S.u=r.u;const keep=!force&&lu>ru;if(keep)S.aik=la;
   try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}renderAll();show(view);if(keep)save();aikPull()}
+/* đăng nhập tài khoản: Google (redirect id_token) + email (mã OTP). Thành công trả về cùng một "mã đồng bộ" như trước,
+   chỉ là lấy tự động thay vì chép tay; cloud.key vẫn là token duy nhất quyết định dữ liệu trên máy chủ. */
+const GNK='moingay-gnonce';
+function b64uJSON(s){try{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null}}
+function googleLogin(){
+  if(GOOGLE_CID.startsWith('YOUR_')){toast('Chưa cấu hình đăng nhập Google');return}
+  const nonce=genKey();try{sessionStorage.setItem(GNK,nonce)}catch(e){}
+  const ru=location.origin+location.pathname;
+  const q=new URLSearchParams({client_id:GOOGLE_CID,redirect_uri:ru,response_type:'id_token',scope:'openid email',nonce,prompt:'select_account'});
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q}
+async function finishLogin(token,email,provider){cloud.key=token;cloud.acct={provider,email};saveCloud();await cloudPush();await cloudPull()}
+async function handleAuthRedirect(){
+  const h=location.hash;if(!/(^|[#&])id_token=/.test(h))return;
+  const p=new URLSearchParams(h.slice(1));const idToken=p.get('id_token');
+  history.replaceState(null,'',location.pathname+location.search);
+  if(!idToken)return;
+  let nonce='';try{nonce=sessionStorage.getItem(GNK)||'';sessionStorage.removeItem(GNK)}catch(e){}
+  const payload=b64uJSON(idToken.split('.')[1]||'');
+  if(!payload||!nonce||payload.nonce!==nonce){toast('Đăng nhập không hợp lệ');return}
+  openSettings();
+  try{const r=await api('/login/google','POST',{idToken});await finishLogin(r.token,r.email,'google');
+    const pn=$('#sheet .pn');if(pn){drawSync($('#gSync',pn),pn);drawAIGroup($('#gAI',pn))}
+    toast('Đã đăng nhập bằng Google','check')}
+  catch(e){toast('Đăng nhập lỗi: '+(e.message||e))}}
 const pushSupported=()=>'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window;
 async function enablePush(){
   if(!pushSupported()){toast(isIOS&&!standalone()?'Hãy cài app lên màn hình chính trước':'Trình duyệt này không hỗ trợ thông báo');return false}
@@ -1119,15 +1144,39 @@ function drawNotify(box,pn){const iosTab=isIOS&&!standalone(),sup=pushSupported(
     if(on){const had=!!cloud.key;await enablePush();if(!had&&cloud.key)drawSync($('#gSync',pn),pn)}else{await disablePush();toast('Đã tắt thông báo','bell')}
     drawNotify(box,pn)};
   const t=$('#cTest',box);if(t)t.onclick=async()=>{t.disabled=true;try{const r=await api('/test','POST');toast(r.results.some(x=>x===201||x===200)?'Đã gửi, chờ vài giây…':'Gửi lỗi: '+r.results.join(', '),'bell')}catch(e){toast('Gửi lỗi: '+(e.message||e))}t.disabled=false}}
-/* nhóm Đồng bộ: công tắc bật/ngắt đồng bộ (ngắt cần bấm hai lần), mã đồng bộ, dùng mã có sẵn */
+/* nhóm Đồng bộ: công tắc bật/ngắt đồng bộ (ngắt cần bấm hai lần), đăng nhập Google/email, mã đồng bộ, dùng mã có sẵn */
+function authButtons(){const g=!cloud.acct||cloud.acct.provider!=='google',e=!cloud.acct||cloud.acct.provider!=='email';
+  return(cloud.acct?`<div class="si">${ui('check')}<div>Đã đăng nhập bằng ${cloud.acct.provider==='google'?'Google':'email'}<small>${aiEsc(cloud.acct.email||'')}</small></div></div>`:'')
+    +(g?`<button class="si" id="gLogin" type="button">${ui('check')}<div>${cloud.acct?'Liên kết đăng nhập Google':'Đăng nhập với Google'}<small>Đăng nhập nhanh lần sau, không cần nhớ mã</small></div></button>`:'')
+    +(e?`<button class="si" id="eLogin" type="button">${ui('check')}<div>${cloud.acct?'Liên kết đăng nhập email':'Đăng nhập bằng email'}<small>Nhận mã 6 số qua email</small></div></button><div class="sx" id="eLB" hidden></div>`:'')}
+function bindAuthButtons(box,pn,after){
+  const g=$('#gLogin',box);if(g)g.onclick=googleLogin;
+  const e=$('#eLogin',box);if(!e)return;
+  e.onclick=()=>{const b=$('#eLB',box);b.hidden=false;
+    b.innerHTML=`<input class="pin1" id="eEmail" placeholder="you@example.com" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-label="Email"><p class="m" id="eEM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="eGo" type="button">Gửi mã</button></div>`;
+    $('#eEmail',b).focus();
+    $('#eGo',b).onclick=async()=>{const email=$('#eEmail',b).value.trim(),M=$('#eEM',b);
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){M.textContent='Email không hợp lệ.';return}
+      $('#eGo',b).disabled=true;M.textContent='Đang gửi…';
+      try{await api('/login/email/start','POST',{email});
+        b.innerHTML=`<p class="m" style="margin:0 0 8px">Đã gửi mã đến ${aiEsc(email)}</p><input class="pin1" id="eCode" placeholder="Mã 6 số" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Mã xác nhận"><p class="m" id="eCM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="eVerify" type="button">Xác nhận</button></div>`;
+        $('#eCode',b).focus();
+        $('#eVerify',b).onclick=async()=>{const code=$('#eCode',b).value.trim(),CM=$('#eCM',b);
+          if(code.length!==6){CM.textContent='Nhập đủ 6 số.';return}
+          $('#eVerify',b).disabled=true;CM.textContent='Đang kiểm tra…';
+          try{const r=await api('/login/email/verify','POST',{email,code});await finishLogin(r.token,email,'email');toast('Đã đăng nhập','check');after()}
+          catch(err){CM.textContent='Sai mã hoặc đã hết hạn.';$('#eVerify',b).disabled=false}}}
+      catch(err){M.textContent='Gửi lỗi: '+(err.message||err);$('#eGo',b).disabled=false}}}}
 function drawSync(box,pn){const on=!!cloud.key;
   const st=!on?'Dùng chung dữ liệu giữa iPhone, iPad và máy tính':cloud.err?('Lỗi: '+cloud.err):(cloud.last?'Lần cuối '+fmtWhen(cloud.last).toLowerCase():'Đang đồng bộ…');
   box.innerHTML=tgl('sSync','sync','Đồng bộ giữa các máy',st,on)
+    +authButtons()
     +(on?`<button class="si" id="cSync" type="button">${ui('up')}<div>Đồng bộ ngay<small>Tập tin đính kèm chỉ lưu trên máy</small></div></button>
     <button class="si" id="cKey" type="button">${ui('paste')}<div>Sao chép mã đồng bộ<small>Dán mã này vào máy khác để dùng chung dữ liệu. Giữ bí mật.</small></div></button>`
     :`<button class="si" id="cJoin" type="button">${ui('paste')}<div>Dùng mã đồng bộ có sẵn<small>Lấy dữ liệu từ máy khác của bạn</small></div></button>
     <div class="sx" id="cJB" hidden><input class="pin1" id="cJI" placeholder="Dán mã đồng bộ" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Mã đồng bộ"><p class="m" id="cJM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="cJGo" type="button">Kết nối</button></div></div>`);
   const sw=$('#sSync',box);let armed=false,busy=false;
+  bindAuthButtons(box,pn,()=>{drawSync(box,pn);drawAIGroup($('#gAI',pn))});
   sw.onclick=async()=>{if(busy)return;
     if(!on){busy=true;sw.classList.add('on');sw.setAttribute('aria-checked','true');cloud.key=genKey();saveCloud();await cloudPush();toast('Đã bật đồng bộ','check');drawSync(box,pn);drawAIGroup($('#gAI',pn));return}
     if(!armed){armed=true;sw.classList.add('arm');$('small',sw).textContent='Bấm lần nữa để ngắt. Hãy chép mã trước nếu muốn kết nối lại.';return}
@@ -2492,7 +2541,9 @@ addEventListener('online',()=>{if(cloud.key){cloudPush();cloudPull()}});
 addEventListener('storage',e=>{if(e.key===LS&&!busy&&!tbusy&&!sheetOpen()){try{S=JSON.parse(e.newValue);normalize();renderAll()}catch(err){}}});
 
 renderAll();
-/* mở app luôn vào tab Thói quen; chỉ link có #tab (vd. bấm thông báo) mới mở thẳng tab đó */
+handleAuthRedirect();
+/* mở app luôn vào tab Thói quen; chỉ link có #tab (vd. bấm thông báo) mới mở thẳng tab đó
+   (handleAuthRedirect() đã dọn #id_token=... khỏi hash ở trên, trước khi đọc hash làm tên tab) */
 let start='habit';try{start=location.hash.slice(1)||'habit';localStorage.removeItem('moingay-tab')}catch(e){}
 show(start);if(!introSeen())openIntro();checkRem();if(cloud.key){cloudPull();aikPull()}evLocal();remSync(30*60e3);if(S.calN.on&&view!=='cal')refreshCals();
 
