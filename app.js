@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.49.0';
+const VER='1.50.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1115,10 +1115,10 @@ async function handleAuthRedirect(){
   let nonce='';try{nonce=sessionStorage.getItem(GNK)||'';sessionStorage.removeItem(GNK)}catch(e){}
   const payload=b64uJSON(idToken.split('.')[1]||'');
   if(!payload||!nonce||payload.nonce!==nonce){toast('Đăng nhập không hợp lệ');return}
-  openSettings();
+  openLogin();
   try{const r=await api('/login/google','POST',{idToken});await finishLogin(r.token,r.email,'google');
-    const pn=$('#sheet .pn');if(pn){drawSync($('#gSync',pn),pn);drawAIGroup($('#gAI',pn));acctChanged(pn)}
-    toast('Đã đăng nhập bằng Google','check')}
+    const pn=$('#sheet .pn');if(pn)drawLoginBtns(pn);drawAcctHint();
+    toast('Đã đăng nhập bằng Google','check');setTimeout(()=>{if(sheetOpen())closeSheet()},900)}
   catch(e){toast('Đăng nhập lỗi: '+(e.message||e))}}
 const pushSupported=()=>'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window;
 async function enablePush(){
@@ -1181,9 +1181,22 @@ function drawAcctCard(box,pn){
   box.innerHTML=cloud.acct?
     `<button class="si" id="aCard" type="button">${ui('check')}<div>Đã đăng nhập<small>${aiEsc(cloud.acct.email||'')}</small></div>${ui('chevR')}</button>`
     :`<button class="si" id="aCard" type="button">${ui('bell')}<div>Đăng nhập để không mất dữ liệu<small>Google hoặc email, chỉ mất chút xíu</small></div>${ui('chevR')}</button>`;
-  $('#aCard',box).onclick=()=>$('#gSync',pn)?.scrollIntoView({behavior:'smooth',block:'center'})}
+  $('#aCard',box).onclick=()=>cloud.acct?$('#gSync',pn)?.scrollIntoView({behavior:'smooth',block:'center'}):openLogin()}
 /* gọi cùng lúc với mọi nơi vẽ lại Đồng bộ, để thẻ tài khoản + banner nhắc luôn khớp trạng thái đăng nhập */
 function acctChanged(pn){drawAcctCard($('#gAcct',pn),pn);drawAcctHint()}
+/* trang đăng nhập riêng (giống mockup): đích đến khi bấm nút đăng nhập từ onboarding, thẻ tài khoản, banner nhắc.
+   Apple/Facebook chưa làm nên chỉ ghi chú "sắp có", không hiện nút để khỏi gây nhầm lẫn. */
+function loginPageHTML(){return `<div class="lgw">
+  <img src="icon-192.png" class="lglogo" alt="">
+  <h2>Đăng nhập hoặc đăng ký</h2>
+  <p class="m">Lưu dữ liệu an toàn và dùng chung trên nhiều thiết bị</p>
+  <div class="sl" id="lgBtns"></div>
+  <p class="m lgsoon">Đăng nhập bằng Apple và Facebook sẽ có trong bản cập nhật sau</p>
+</div>`}
+function drawLoginBtns(root,onDone){const box=$('#lgBtns',root);if(!box)return;box.innerHTML=authButtons();
+  bindAuthButtons(box,null,()=>{drawLoginBtns(root,onDone);drawAcctHint();onDone&&onDone()})}
+function openLogin(){openSheet(pn=>{pn.classList.add('login');pn.innerHTML=loginPageHTML();
+  drawLoginBtns(pn,()=>{setTimeout(()=>{if($('#sheet .pn')===pn)closeSheet()},700)})},null,'Đăng nhập')}
 function drawSync(box,pn){const on=!!cloud.key;
   const st=!on?'Dùng chung dữ liệu giữa iPhone, iPad và máy tính':cloud.err?('Lỗi: '+cloud.err):(cloud.last?'Lần cuối '+fmtWhen(cloud.last).toLowerCase():'Đang đồng bộ…');
   box.innerHTML=tgl('sSync','sync','Đồng bộ giữa các máy',st,on)
@@ -1277,7 +1290,7 @@ function drawAcctHint(){const h=$('#acctHint');let off=false;try{off=localStorag
   if(cloud.acct||off||!(streak()>=3||S.habits.length>=5)){h.hidden=true;return}
   h.innerHTML=`<button class="ahgo" type="button">${ui('check')}<span>Đừng để mất dữ liệu<small>Đăng nhập để giữ an toàn và dùng chung nhiều máy</small></span></button><button class="x" type="button" aria-label="Ẩn">${ui('x')}</button>`;
   h.hidden=false;
-  $('.ahgo',h).onclick=()=>{openSettings();setTimeout(()=>$('#gSync')?.scrollIntoView({behavior:'smooth',block:'center'}),350)};
+  $('.ahgo',h).onclick=openLogin;
   $('.x',h).onclick=()=>{h.hidden=true;try{localStorage.setItem('moingay-ahint','off')}catch(e){}}}
 
 /* ================= ONBOARDING: giới thiệu app, chỉ hiện lần đầu mở (cờ `moingay-intro` trong localStorage) ================= */
@@ -1305,7 +1318,7 @@ function openIntro(){if($('#ob'))return;
      ${ev('09:00','10:00','#0a84ff','Họp nhóm','Lịch công ty')}${ev('12:30','13:30','#ff9f0a','Cho Nhunhu ăn','iCloud')}${ev('18:00','19:00','#34c759','Tập gym','Google')}
      <div class="obrm">${ui('bell')}Nhắc trước 15 phút</div></div>`,
     h:'Xem lịch ngay trong app',p:'Kết nối lịch Google, iPhone hay Outlook để thấy sự kiện cạnh công việc, kèm nhắc trước khi bắt đầu.'},
-   {v:`<div class="obc obacct" id="obAcct">${authButtons()}</div>`,
+   {v:`<div class="obc obacct" id="obAcct"><div class="sl" id="lgBtns"></div></div>`,
     h:'Lưu dữ liệu an toàn',p:'Đăng nhập để không mất dữ liệu nếu mất máy, và dùng chung trên nhiều thiết bị.'}];
   const N=P5.length,ob=mk('div','ob in');ob.id='ob';ob.setAttribute('role','dialog');ob.setAttribute('aria-modal','true');ob.setAttribute('aria-label','Giới thiệu Daily Routine');
   ob.innerHTML=`<div class="obt"><button class="obs" type="button">Bỏ qua</button></div>
@@ -1345,7 +1358,7 @@ function openIntro(){if($('#ob'))return;
    ni.addEventListener('input',()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();pv.textContent=S.name.trim()||'Bạn';motName();save()});
    ni.addEventListener('blur',()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}});
    ni.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ni.blur();to(cur+1)}})}
-  {const acct=$('#obAcct',ob);bindAuthButtons(acct,null,()=>{acct.innerHTML=authButtons();bindAuthButtons(acct,null,()=>{});nx.textContent='Bắt đầu'})}
+  {const acct=$('#obAcct',ob);drawLoginBtns(acct,()=>{nx.textContent='Bắt đầu'})}
   const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
     removeEventListener('keydown',kd);setTimeout(()=>{ob.remove();coachKick()},RM?0:450)};
   const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);
