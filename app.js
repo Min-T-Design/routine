@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.48.0';
+const VER='1.49.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -903,7 +903,7 @@ function pick({mode,value,due}){return new Promise(resolve=>{
   drawCal(0);setTimeout(()=>$('.sel,.td',cg)?.focus({preventScroll:true}),50)})}
 
 /* ---- task form ---- */
-const blankTask=due=>({id:uid(),t:'',d:'',due:due||null,rem:null,subs:[],files:[],done:false,doneAt:null,c:Date.now()});
+const blankTask=due=>({id:uid(),t:'',d:'',due:due||null,rem:null,col:null,subs:[],files:[],done:false,doneAt:null,c:Date.now()});
 function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex)return;
   let d=ex?JSON.parse(JSON.stringify(ex)):blankTask(due),added=[],removed=[],committed=false;
   openSheet(pn=>{pn.classList.add('tf');
@@ -913,6 +913,7 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       <div class="fr"><span class="fi">${ui('lines')}</span><textarea id="fD" rows="1" placeholder="Nội dung mô tả công việc" aria-label="Mô tả công việc"></textarea></div>
       <div class="fr"><span class="fi">${ui('cal')}</span><div class="fc"><div class="chips" id="fDue"></div></div></div>
       <div class="rx${d.due||d.rem?' on':''}" id="fRemW"${d.due||d.rem?'':' inert'}><div><div class="fr"><span class="fi">${ui('alarm')}</span><div class="fc" id="fRem"></div></div></div></div>
+      <div class="fr"><span class="fi">${ui('spark')}</span><div class="fc"><div class="cols" id="fCol"></div></div></div>
       <div class="fr"><span class="fi">${ui('sub')}</span><div class="fc"><div class="subh"><span class="pl" id="fSubL">Tác vụ con</span><div class="ring" id="fRing" hidden>${ringSvg()}</div></div><div class="stree"><div id="fSubs" role="list"></div><div class="sbw"><input class="sbn" id="fSubIn" maxlength="200" placeholder="+ Thêm tác vụ con" enterkeyhint="done" aria-label="Thêm tác vụ con"></div></div></div></div>
       <div class="fr"><span class="fi">${ui('clip')}</span><div class="fc"><label class="pl" for="fFile" tabindex="0" role="button">Thêm tập tin</label><input type="file" id="fFile" multiple hidden><div class="files" id="fFiles"></div></div></div>
       <div class="ff">${ex?`<button class="btn del" id="fDel" type="button">Xoá việc</button>`:`<button class="btn ol" id="fMore" type="button">${ui('plus')}Thêm việc</button>`}<span class="sp"></span><button class="btn no" id="fCancel" type="button">Huỷ</button><button class="btn ok" id="fOk" type="button">${ex?'Lưu':'Tạo công việc'}</button></div>`;
@@ -923,7 +924,7 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       T.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(e.metaKey||e.ctrlKey)ok.click();else D.focus()}};
       D.oninput=()=>{d.d=D.value;grow(D)};
       D.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))ok.click()};
-      drawDue();drawRem();drawSubs();bindSubDrag();drawFiles();
+      drawDue();drawRem();drawCol();drawSubs();bindSubDrag();drawFiles();
       requestAnimationFrame(()=>{grow(T);grow(D)});
       $('#fX',pn).onclick=()=>closeSheet();$('#fCancel',pn).onclick=()=>closeSheet();
       ok.onclick=()=>{if(commit()){hap('ok');closeSheet(true);afterSave(d.id)}};
@@ -950,6 +951,11 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       lab.onclick=async()=>{const v=await pick({mode:'datetime',value:d.rem,due:d.due});if(v!==undefined){d.rem=v;d.remN=false;drawRem()}};box.append(lab);
       if(d.rem){const m=mk('div','mini');m.innerHTML=`<button type="button" id="fIcs">${ui('cal')}Thêm vào Lịch iPhone</button><button type="button" class="g" id="fRemX">${ui('x')}Bỏ nhắc</button>`;box.append(m);
         $('#fIcs',pn).onclick=()=>addToCalendar(d);$('#fRemX',pn).onclick=()=>{d.rem=null;drawRem()}}};
+    /* màu riêng cho việc này trên tab Lịch; để trống = màu mặc định */
+    const drawCol=()=>{const box=$('#fCol',pn);
+      box.innerHTML=`<button type="button" class="dft${d.col?'':' on'}" data-c="" aria-label="Màu mặc định"></button>`+
+        CCOL.map(c=>`<button type="button" data-c="${c}" style="background:${c}" class="${c===d.col?'on':''}" aria-label="Màu ${c}"></button>`).join('');
+      box.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;d.col=b.dataset.c||null;drawCol()}};
     const drawSubs=()=>{const box=$('#fSubs',pn),ring=$('#fRing',pn);box.innerHTML='';const n=d.subs.length,k=d.subs.filter(s=>s.done).length;
       ring.hidden=!n;setRing(ring,k,n);$('#fSubL',pn).className='pl'+(n?' set':'');$('#fSubL',pn).textContent=n?`Tác vụ con · ${k}/${n}`:'Tác vụ con';
       d.subs.forEach((s,i)=>{const r=mk('div','sb'+(s.done?' on':''));r.innerHTML=`<button class="cb" type="button" aria-label="${s.done?'Bỏ xong':'Xong'}">${CHK}</button><input maxlength="200" aria-label="Tác vụ con"><button class="rm" type="button" aria-label="Xoá tác vụ con">${ui('x')}</button><button class="gr" type="button" aria-label="Kéo để sắp xếp, hoặc dùng phím mũi tên lên xuống">${ui('grip')}</button>`;r.setAttribute('role','listitem');
@@ -1515,7 +1521,7 @@ const setCalV=v=>{calV=v;try{localStorage.setItem('moingay-calv',v)}catch(e){}};
 const onDay=(x,f,t)=>x.s<t&&(x.e>f||(x.s>=f&&x.e===x.s));
 function dayCols(list,d){const f=d.getTime(),t=addDays(d,1).getTime(),k=key(d);
   const cols=[...new Set(list.filter(x=>onDay(x,f,t)).map(x=>x.cal.c))];
-  if(taskItems(k).some(x=>!x.task.done))cols.push('var(--gtext)');return cols}
+  cols.push(...new Set(taskItems(k).filter(x=>!x.task.done).map(x=>x.task.col||'var(--gtext)')));return cols}
 const calLo=()=>key(addDays(monOf(TODAY),-7*CMAX)),calHi=()=>key(addDays(monOf(TODAY),7*CMAX+6));
 function monthGrid(k){const d=fromKey(k),m0=new Date(d.getFullYear(),d.getMonth(),1),off=(m0.getDay()+6)%7,
     dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return{m0,g0:addDays(m0,-off),rows:Math.ceil((off+dim)/7)}}
@@ -1554,7 +1560,7 @@ function renderCal(slide){if(selC<calLo()||selC>calHi())setSelC(TODAY);
   const all=[...items.map(x=>({...x,ad:x.ev.ad||(x.s<=dayFrom&&x.e>=dayTo)})),...tasks];
   const ad=all.filter(x=>x.ad),tm=all.filter(x=>!x.ad).sort((a,b)=>a.s-b.s);
   if(ad.length){const box=mk('div','cad');for(const x of ad){const b=mk('button','adc'+(x.task?.done?' dn':''));b.type='button';
-      if(x.task){b.dataset.task=x.task.id;b.style.setProperty('--c','var(--gtext)');b.innerHTML=`${ui('task')}<span></span>`;$('span',b).textContent=x.task.t||'Công việc'}
+      if(x.task){b.dataset.task=x.task.id;b.style.setProperty('--c',x.task.col||'var(--gtext)');b.innerHTML=`${ui('task')}<span></span>`;$('span',b).textContent=x.task.t||'Công việc'}
       else{b.dataset.ev=all.indexOf(x);b.style.setProperty('--c',x.cal.c);b.innerHTML='<span></span>';$('span',b).textContent=x.ev.t}
       box.append(b)}L.append(box)}
   if(S.cals.length&&!all.length)L.append(mk('div','empty','Không có sự kiện nào trong ngày này'));
@@ -1564,7 +1570,7 @@ function renderCal(slide){if(selC<calLo()||selC>calHi())setSelC(TODAY);
     const b=mk('button','ev');b.type='button';const end=x.task?null:x.e,live=!x.task&&x.s<=now&&end>now;
     if((end??x.s)<now&&!live)b.classList.add('past');if(live)b.classList.add('live');
     const sT=x.s<dayFrom?'…':hm(new Date(x.s)),eT=end&&end!==x.s?(end>=dayTo?'…':hm(new Date(end))):'';
-    if(x.task){b.dataset.task=x.task.id;b.classList.add('tk');if(x.task.done)b.classList.add('dn');b.style.setProperty('--c','var(--green)');
+    if(x.task){b.dataset.task=x.task.id;b.classList.add('tk');if(x.task.done)b.classList.add('dn');b.style.setProperty('--c',x.task.col||'var(--green)');
       b.innerHTML=`<div class="tm2"><b>${sT}</b><small>Nhắc</small></div><i class="bar"></i><div class="tx"><div class="t"></div><div class="s">${ui('task')}Công việc</div></div>`;$('.t',b).textContent=x.task.t||'Công việc'}
     else{b.dataset.ev=all.indexOf(x);b.style.setProperty('--c',x.cal.c);
       b.innerHTML=`<div class="tm2"><b>${sT}</b><small>${eT}</small></div><i class="bar"></i><div class="tx"><div class="t"></div><div class="s"></div></div>${live?'<span class="lv">Đang diễn ra</span>':''}`;
