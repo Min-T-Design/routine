@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.46.0';
+const VER='1.46.1';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1059,7 +1059,7 @@ async function restore(o){if(o.v===1){S.habits=o.habits.filter(h=>h&&h.id&&h.t);
   save();renderAll();toast('Đã khôi phục dữ liệu','check')}
 /* ================= CLOUD: đồng bộ + thông báo ================= */
 const API='https://routine-api.minhtuandesign.workers.dev',CK='moingay-cloud';
-const GOOGLE_CID='YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+const GOOGLE_CID='584629741993-3udl7kvih3esgihfckqgfbepf2g5hj9v.apps.googleusercontent.com';
 let cloud={};try{cloud=JSON.parse(localStorage.getItem(CK)||'{}')||{}}catch(e){}
 const saveCloud=()=>{try{localStorage.setItem(CK,JSON.stringify(cloud))}catch(e){}};
 const genKey=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
