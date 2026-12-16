@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.54.0';
+const VER='1.55.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -144,6 +144,7 @@ const ICAT=[
  ['Gia đình',{home:'nhà',users:'gia đình bạn bè',gift:'quà tặng',chat:'trò chuyện nhắn tin',call:'gọi điện bố mẹ',baby:'con em bé',paw:'thú cưng chó mèo',plane:'du lịch máy bay'}],
  ['Thiên nhiên',{leaf:'lá xanh',tree:'cây',sprout:'mầm',flower:'hoa',plant:'tưới cây chậu',cloud:'mây trời',wave:'biển sóng'}],
  ['Khác',{star:'sao',flag:'cờ',check:'hoàn thành',hglass:'đồng hồ cát',bell:'chuông nhắc',shirt:'áo giặt quần áo',clean:'dọn dẹp quét nhà',wrench:'sửa chữa'}]];
+const ICAT_EN=['Health','Sports','Study','Work','Food & drink','Finance','Sleep','Creative','Family','Nature','Other'];
 const ICONS=ICAT.flatMap(([,m])=>Object.keys(m));
 const fold=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
 const IKW=Object.fromEntries(ICAT.flatMap(([c,m])=>Object.entries(m).map(([k,w])=>[k,fold(c+' '+w+' '+k)])));
@@ -197,21 +198,28 @@ const pad=n=>String(n).padStart(2,'0');
 const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const fromKey=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
-const WD=['CN','T2','T3','T4','T5','T6','T7'],WL=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
+const WD_VI=['CN','T2','T3','T4','T5','T6','T7'],WL_VI=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
+const WD_EN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],WL_EN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MN_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MOT_VI=['là nhất','mãi đỉnh','tuyệt vời','xuất sắc','quá chất','đỉnh nóc','kịch trần','bá đạo','vô địch','siêu sao',
+  'chiến thôi','cố lên','bứt phá','tỏa sáng','rực rỡ','đáng nể','ngầu quá','phong độ','bền bỉ','giỏi lắm'];
+const MOT_EN=['the best','always on top','amazing','brilliant','so cool','off the charts','next level','unstoppable','a champion','a superstar',
+  'let’s go','keep going','breaking through','shining bright','glowing','impressive','so cool','in top form','relentless','doing great'];
+let WD=WD_VI,WL=WL_VI,MOT=MOT_VI;
 let TODAY=key(new Date());
 const tomorrow=()=>key(addDays(fromKey(TODAY),1));
 const nextMon=()=>{const d=fromKey(TODAY);return key(addDays(d,((8-d.getDay())%7)||7))};
-const fmtShort=k=>{const d=fromKey(k);return`${WD[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}`};
-const fmtLong=k=>{const d=fromKey(k);return`${WD[d.getDay()]}, ${d.getDate()} thg ${d.getMonth()+1}`};
+const fmtShort=k=>{const d=fromKey(k);return CL==='en'?`${WD[d.getDay()]}, ${MN_EN[d.getMonth()]} ${d.getDate()}`:`${WD[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}`};
+const fmtLong=k=>{const d=fromKey(k);return CL==='en'?`${WD[d.getDay()]}, ${MN_EN[d.getMonth()]} ${d.getDate()}`:`${WD[d.getDay()]}, ${d.getDate()} thg ${d.getMonth()+1}`};
 function dueLabel(k){if(!k)return'';const n=Math.round((fromKey(k)-fromKey(TODAY))/864e5);
-  if(n===0)return'Hôm nay';if(n===1)return'Ngày mai';if(n===-1)return'Hôm qua';if(n<0)return`Trễ ${-n} ngày`;if(n<7)return WL[fromKey(k).getDay()];return fmtShort(k)}
+  if(n===0)return t('today');if(n===1)return t('tomorrow');if(n===-1)return t('yesterday');if(n<0)return t('overdueN',-n);if(n<7)return WL[fromKey(k).getDay()];return fmtShort(k)}
 const hm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
-function fmtWhen(ts){const d=new Date(ts),k=key(d);if(k===TODAY)return'Hôm nay, '+hm(d);if(k===key(addDays(fromKey(TODAY),-1)))return'Hôm qua, '+hm(d);return`${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`}
+function fmtWhen(ts){const d=new Date(ts),k=key(d);if(k===TODAY)return t('today')+', '+hm(d);if(k===key(addDays(fromKey(TODAY),-1)))return t('yesterday')+', '+hm(d);return CL==='en'?`${MN_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`:`${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`}
 const remText=r=>{const d=new Date(r);return`${hm(d)}, ${dueLabel(key(d))}`};
 
 /* ================= state ================= */
 const LS='moingay-v2';
-const SEED=()=>({v:2,habits:[{id:'h1',t:'Uống 2 lít nước',s:'8 ly',i:'drop'},{id:'h2',t:'Đọc sách 20 phút',s:'Lúc nào cũng được',i:'book'},{id:'h3',t:'Đi bộ 8.000 bước',s:'Theo điện thoại',i:'steps'},{id:'h4',t:'Không dùng điện thoại sau 22h',s:'Tối qua',i:'moon'}],log:{},tasks:[],notes:[],u:0});
+const SEED=()=>({v:2,habits:CL==='en'?[{id:'h1',t:'Drink 2 liters of water',s:'8 glasses',i:'drop'},{id:'h2',t:'Read for 20 minutes',s:'Any time',i:'book'},{id:'h3',t:'Walk 8,000 steps',s:'Per phone',i:'steps'},{id:'h4',t:'No phone after 10pm',s:'Last night',i:'moon'}]:[{id:'h1',t:'Uống 2 lít nước',s:'8 ly',i:'drop'},{id:'h2',t:'Đọc sách 20 phút',s:'Lúc nào cũng được',i:'book'},{id:'h3',t:'Đi bộ 8.000 bước',s:'Theo điện thoại',i:'steps'},{id:'h4',t:'Không dùng điện thoại sau 22h',s:'Tối qua',i:'moon'}],log:{},tasks:[],notes:[],u:0});
 /* màu chủ đề: [mã, tên hiện, màu mẫu sáng, màu mẫu tối]. S.acc đồng bộ giữa các máy như tên */
 const ACCS=[['neon','Neon','#c9f04a','#d4ff3a'],['aqua','Aqua Splash','#95ccce','#9fdde0']];
 function applyAcc(){const r=document.documentElement;if(S.acc&&S.acc!=='neon')r.dataset.acc=S.acc;else r.removeAttribute('data-acc')}
@@ -220,6 +228,371 @@ const THK='moingay-th',THS=[['dark','Tối','moon'],['light','Sáng','sun'],['au
 let TH='dark';try{const t=localStorage.getItem(THK);if(t==='light'||t==='auto')TH=t}catch(e){}
 function applyTh(){const r=document.documentElement,d=TH==='dark'||(TH==='auto'&&DKQ.matches);r.style.colorScheme=TH==='auto'?'light dark':TH;const m=document.getElementById('thc');if(m)m.content=d?'#0e0e0f':'#ecebe7'}
 DKQ.addEventListener?.('change',()=>{if(TH==='auto')applyTh()});applyTh();
+/* ngôn ngữ: riêng từng máy (không đồng bộ, như giao diện). 'auto' theo ngôn ngữ trình duyệt */
+const LGK='moingay-lang',LGS=[['vi','Tiếng Việt'],['en','English'],['auto','Theo máy']];
+let LG='auto';try{const l=localStorage.getItem(LGK);if(l==='vi'||l==='en')LG=l}catch(e){}
+const resolveLang=()=>LG==='auto'?((navigator.language||'').toLowerCase().startsWith('vi')?'vi':'en'):LG;
+let CL=resolveLang();
+const STR={
+ today:{vi:'Hôm nay',en:'Today'},tomorrow:{vi:'Ngày mai',en:'Tomorrow'},yesterday:{vi:'Hôm qua',en:'Yesterday'},
+ overdueN:{vi:n=>`Trễ ${n} ngày`,en:n=>`${n}d overdue`},
+ tabHabit:{vi:'Thói quen',en:'Habits'},tabTask:{vi:'Công việc',en:'Tasks'},tabCal:{vi:'Lịch',en:'Calendar'},tabNote:{vi:'Ghi chú',en:'Notes'},tabAI:{vi:'Trợ lý AI',en:'AI Assistant'},tabSet:{vi:'Cài đặt',en:'Settings'},
+ addTask:{vi:'Thêm công việc',en:'Add task'},addNote:{vi:'Thêm ghi chú',en:'Add note'},
+ editList:{vi:'Sửa danh sách',en:'Edit list'},manageCal:{vi:'Quản lý lịch',en:'Manage calendars'},
+ searchNotes:{vi:'Tìm ghi chú',en:'Search notes'},
+ btnCancel:{vi:'Huỷ',en:'Cancel'},btnSave:{vi:'Lưu',en:'Save'},btnDelete:{vi:'Xoá',en:'Delete'},btnAdd:{vi:'Thêm',en:'Add'},btnEdit:{vi:'Sửa',en:'Edit'},btnClose:{vi:'Đóng',en:'Close'},btnDone:{vi:'Xong',en:'Done'},btnStart:{vi:'Bắt đầu',en:'Start'},btnLater:{vi:'Để sau',en:'Later'},btnContinue:{vi:'Tiếp tục',en:'Continue'},btnReplace:{vi:'Thay thế dữ liệu',en:'Replace data'},
+ settings:{vi:'Cài đặt',en:'Settings'},general:{vi:'Chung',en:'General'},yourName:{vi:'Tên của bạn',en:'Your name'},enterName:{vi:'Nhập tên',en:'Enter name'},
+ theme:{vi:'Giao diện',en:'Theme'},thDark:{vi:'Tối',en:'Dark'},thLight:{vi:'Sáng',en:'Light'},thAuto:{vi:'Theo máy',en:'System'},
+ accentColor:{vi:'Màu chủ đề',en:'Accent color'},
+ language:{vi:'Ngôn ngữ',en:'Language'},langVi:{vi:'Tiếng Việt',en:'Vietnamese'},langEn:{vi:'Tiếng Anh',en:'English'},langAuto:{vi:'Theo máy',en:'System'},
+ vibrate:{vi:'Rung khi chạm',en:'Haptics'},
+ settingsSub:{vi:'Tên hiện trên lời động viên ở tab Thói quen và Công việc.',en:'Your name shows in the motivational line on the Habits and Tasks tabs.'},
+ dataSynced:{vi:'Dữ liệu lưu trên máy và được đồng bộ lên máy chủ riêng của bạn.',en:'Data is stored on this device and synced to your own server.'},
+ dataLocalOnly:{vi:'Dữ liệu chỉ lưu trên máy này. Hãy bật đồng bộ hoặc sao lưu định kỳ.',en:'Data is stored on this device only. Turn on sync or back up regularly.'},
+ notifications:{vi:'Thông báo',en:'Notifications'},motivationReminders:{vi:'Nhắc động lực',en:'Motivation reminders'},calendar:{vi:'Lịch',en:'Calendar'},aiAssistant:{vi:'Trợ lý AI',en:'AI Assistant'},
+ aiKeyNote:{vi:'Key không có trong file sao lưu. Đồng bộ key là tuỳ chọn: bản mã hoá nằm trên máy chủ đồng bộ, ai có mã đồng bộ của bạn sẽ mở được.',en:'Your API key is never included in backups. Key sync is optional: an encrypted copy sits on the sync server, readable by anyone with your sync code.'},
+ sync:{vi:'Đồng bộ',en:'Sync'},backupRestore:{vi:'Sao lưu & khôi phục',en:'Backup & restore'},
+ backupData:{vi:'Sao lưu dữ liệu',en:'Back up data'},backupSub:{vi:'Tạo file .json, lưu vào Tệp hoặc gửi đi',en:'Create a .json file, save to Files or share it'},
+ restoreFile:{vi:'Khôi phục từ file sao lưu',en:'Restore from backup file'},restoreSub:{vi:'Thay thế toàn bộ dữ liệu hiện tại',en:'Replaces all current data'},
+ pasteData:{vi:'Dán dữ liệu',en:'Paste data'},pasteSub:{vi:'Từ trang thói quen cũ trên Claude hoặc nội dung file sao lưu',en:'From the old Claude habit page, or the contents of a backup file'},
+ pasteHere:{vi:'Dán dữ liệu vào đây',en:'Paste data here'},
+ guide:{vi:'Hướng dẫn',en:'Help'},reviewIntro:{vi:'Xem lại giới thiệu',en:'Replay intro'},reviewIntroSub:{vi:'Các tính năng chính của Daily Routine',en:'Daily Routine’s main features'},
+ reviewCoach:{vi:'Xem lại hướng dẫn',en:'Replay coach marks'},reviewCoachSub:{vi:'Chọn mục muốn xem: Thói quen, Công việc, Lịch, Ghi chú, Trợ lý AI hay Cài đặt',en:'Pick what to review: Habits, Tasks, Calendar, Notes, AI Assistant or Settings'},
+ installHome:{vi:'Cài lên màn hình chính',en:'Install to Home Screen'},runningAsApp:{vi:'Đang chạy như ứng dụng',en:'Already running as an app'},openSafari:{vi:'Mở bằng Safari → Chia sẻ → Thêm vào MH chính',en:'Open in Safari → Share → Add to Home Screen'},
+ wipeData:{vi:'Xoá toàn bộ dữ liệu',en:'Erase all data'},wipeSub:{vi:'Không thể hoàn tác',en:'This cannot be undone'},wipeConfirm:{vi:'Bấm lần nữa để xoá hết',en:'Tap again to erase everything'},
+ version:{vi:n=>`Daily Routine · phiên bản ${n}`,en:n=>`Daily Routine · version ${n}`},madeBy:{vi:'Made by',en:'Made by'},
+ pkChooseDate:{vi:'Chọn ngày',en:'Choose date'},pkRemindAt:{vi:'Nhắc tôi lúc',en:'Remind me at'},pkHour:{vi:'Giờ',en:'Hour'},pkMinute:{vi:'Phút',en:'Minute'},
+ pkClearDate:{vi:'Bỏ ngày',en:'Clear date'},pkClearRem:{vi:'Bỏ nhắc',en:'Clear reminder'},pkTapDate:{vi:'Chạm vào một ngày để chọn',en:'Tap a date to pick it'},
+ pkPickDateTime:{vi:'Chọn ngày và giờ',en:'Pick a date and time'},pkNoDate:{vi:'Chưa chọn ngày',en:'No date chosen'},pkPast:{vi:' · đã qua',en:' · in the past'},
+ pkIn1h:{vi:'Sau 1 giờ',en:'In 1 hour'},pkTonight:{vi:'Tối nay 20:00',en:'Tonight 8:00 PM'},pkTomorrowAM:{vi:'Sáng mai 08:00',en:'Tomorrow 8:00 AM'},pkMonAM:{vi:'Thứ Hai 08:00',en:'Monday 8:00 AM'},
+ pkWeekend:{vi:'Cuối tuần',en:'Weekend'},pkNextWeek:{vi:'Tuần tới',en:'Next week'},pkPrevMonth:{vi:'Tháng trước',en:'Previous month'},pkNextMonth:{vi:'Tháng sau',en:'Next month'},
+ pkMonthYear:{vi:(m,y)=>`Tháng ${m}, ${y}`,en:(m,y)=>`${MN_EN[m-1]} ${y}`},
+ pkChooseTime:{vi:'Chọn giờ nhắc',en:'Choose reminder time'},pkClose:{vi:'Đóng',en:'Close'},
+ switchView:{vi:'Chuyển mục',en:'Switch view'},
+ hapSubIos:{vi:'Rung nhẹ khi đánh dấu, chuyển mục, lưu hoặc xoá. iPhone cần iOS 17.4 trở lên',en:'A light tap when you check off, switch tabs, save or delete. Needs iOS 17.4+'},
+ hapSubAndroid:{vi:'Rung nhẹ khi đánh dấu, chuyển mục, kéo làm mới, lưu hoặc xoá',en:'A light tap when you check off, switch tabs, pull to refresh, save or delete'},
+ hapSubNone:{vi:'Thiết bị này không hỗ trợ rung',en:'This device doesn’t support haptics'},
+ invalidData:{vi:'Dữ liệu không hợp lệ',en:'Invalid data'},
+ willImport:{vi:(dsc,habitsOnly)=>`Sẽ nhập: ${dsc}. Dữ liệu hiện tại${habitsOnly?' của phần thói quen':''} sẽ bị thay thế.`,en:(dsc,habitsOnly)=>`Will import: ${dsc}. Your current${habitsOnly?' habits':''} data will be replaced.`},
+ fileUnreadable:{vi:'File không đọc được',en:'Couldn’t read the file'},
+ wipedAll:{vi:'Đã xoá toàn bộ dữ liệu',en:'All data erased'},
+ installFirst:{vi:'Hãy cài app lên màn hình chính trước',en:'Install the app to your Home Screen first'},
+ noNotifSupport:{vi:'Trình duyệt này không hỗ trợ thông báo',en:'This browser doesn’t support notifications'},
+ noNotifPerm:{vi:'Bạn chưa cho phép thông báo',en:'You haven’t allowed notifications'},
+ notifEnabled:{vi:'Đã bật thông báo',en:'Notifications turned on'},
+ notifEnableErr:{vi:e=>'Không bật được thông báo: '+e,en:e=>'Couldn’t turn on notifications: '+e},
+ notifDisabled:{vi:'Đã tắt thông báo',en:'Notifications turned off'},
+ eventReminderOn:{vi:'Đã bật nhắc sự kiện',en:'Event reminders turned on'},eventReminderOff:{vi:'Đã tắt nhắc sự kiện',en:'Event reminders turned off'},
+ notifyThisDevice:{vi:'Thông báo trên máy này',en:'Notifications on this device'},
+ notifSubPush:{vi:'Nhắc giờ được gửi kể cả khi app đóng',en:'Reminders arrive even when the app is closed'},
+ notifSubIosInstall:{vi:'Cần cài app lên màn hình chính trước',en:'Install to Home Screen first'},
+ notifSubNoSupport:{vi:'Trình duyệt này không hỗ trợ thông báo',en:'This browser doesn’t support notifications'},
+ notifSubBlocked:{vi:'Đang bị chặn. Bật lại trong cài đặt của máy',en:'Blocked. Turn it back on in your device settings'},
+ notifSubOn:{vi:syncOn=>'Nhắc giờ kể cả khi app đóng'+(syncOn?'':'. Tự bật đồng bộ'),en:syncOn=>'Reminders arrive even when the app is closed'+(syncOn?'':'. Sync turns on automatically')},
+ sendTestNotif:{vi:'Gửi thông báo thử',en:'Send a test notification'},sendTestSub:{vi:'Kiểm tra máy này có nhận được không',en:'Check whether this device receives it'},sendTestBtn:{vi:'Gửi thử',en:'Send test'},
+ notifSoundTitle:{vi:'Để có âm thanh và banner',en:'For sound and banners'},
+ notifSoundBody:{vi:'Mở Cài đặt iPhone › Thông báo › Daily Routine: bật Cho phép thông báo, Âm thanh, và chọn kiểu Banner. Tắt Tập trung / Im lặng và gạt công tắc chuông về phía có âm. Trên iPhone, app phải được cài ra Màn hình chính.',en:'Open iPhone Settings › Notifications › Daily Routine: turn on Allow Notifications, Sounds, and pick a Banner style. Turn off Focus/Silent and flip the ring switch to sound. On iPhone, the app must be installed to the Home Screen.'},
+ sentWait:{vi:'Đã gửi, chờ vài giây…',en:'Sent, wait a few seconds…'},sendErr:{vi:e=>'Gửi lỗi: '+e,en:e=>'Send error: '+e},
+ loggedInAs:{vi:provider=>`Đã đăng nhập bằng ${provider}`,en:provider=>`Signed in with ${provider}`},
+ linkGoogle:{vi:'Liên kết đăng nhập Google',en:'Link Google sign-in'},signInGoogle:{vi:'Đăng nhập với Google',en:'Sign in with Google'},
+ authFastNote:{vi:'Đăng nhập nhanh lần sau, không cần nhớ mã',en:'Quick sign-in next time, no code to remember'},
+ linkEmail:{vi:'Liên kết đăng nhập email',en:'Link email sign-in'},signInEmail:{vi:'Đăng nhập bằng email',en:'Sign in with email'},
+ authEmailNote:{vi:'Nhận mã 6 số qua email',en:'Get a 6-digit code by email'},
+ emailLabel:{vi:'Email',en:'Email'},emailInvalid:{vi:'Email không hợp lệ.',en:'Invalid email.'},sendCode:{vi:'Gửi mã',en:'Send code'},sending:{vi:'Đang gửi…',en:'Sending…'},
+ codeSentTo:{vi:email=>`Đã gửi mã đến ${email}`,en:email=>`Code sent to ${email}`},codePlaceholder:{vi:'Mã 6 số',en:'6-digit code'},confirmCodeAria:{vi:'Mã xác nhận',en:'Confirmation code'},confirmCode:{vi:'Xác nhận',en:'Confirm'},
+ enterAllDigits:{vi:'Nhập đủ 6 số.',en:'Enter all 6 digits.'},checking:{vi:'Đang kiểm tra…',en:'Checking…'},loggedIn:{vi:'Đã đăng nhập',en:'Signed in'},wrongOrExpiredCode:{vi:'Sai mã hoặc đã hết hạn.',en:'Wrong or expired code.'},
+ sendFailed:{vi:e=>'Gửi lỗi: '+e,en:e=>'Send failed: '+e},
+ loggedInSub:{vi:'Đã đăng nhập',en:'Signed in'},loginPromptTitle:{vi:'Đăng nhập để không mất dữ liệu',en:'Sign in so you never lose your data'},loginPromptSub:{vi:'Google hoặc email, chỉ mất chút xíu',en:'Google or email, takes a moment'},
+ loginHeading:{vi:'Đăng nhập hoặc đăng ký',en:'Sign in or sign up'},loginSub:{vi:'Lưu dữ liệu an toàn và dùng chung trên nhiều thiết bị',en:'Keep your data safe and shared across devices'},
+ loginSoon:{vi:'Đăng nhập bằng Apple và Facebook sẽ có trong bản cập nhật sau',en:'Apple and Facebook sign-in are coming in a future update'},
+ loginSheetTitle:{vi:'Đăng nhập',en:'Sign in'},
+ syncBetweenDevices:{vi:'Đồng bộ giữa các máy',en:'Sync between devices'},
+ syncSubOff:{vi:'Dùng chung dữ liệu giữa iPhone, iPad và máy tính',en:'Share data between your iPhone, iPad and computer'},
+ syncErr:{vi:e=>'Lỗi: '+e,en:e=>'Error: '+e},syncLast:{vi:when=>'Lần cuối '+when,en:when=>'Last synced '+when},syncingNow:{vi:'Đang đồng bộ…',en:'Syncing…'},
+ syncNowBtn:{vi:'Đồng bộ ngay',en:'Sync now'},syncNowSub:{vi:'Tập tin đính kèm chỉ lưu trên máy',en:'Attachments are kept on this device only'},
+ copyCodeBtn:{vi:'Sao chép mã đồng bộ',en:'Copy sync code'},copyCodeSub:{vi:'Dán mã này vào máy khác để dùng chung dữ liệu. Giữ bí mật.',en:'Paste this code on another device to share data. Keep it secret.'},
+ useCodeBtn:{vi:'Dùng mã đồng bộ có sẵn',en:'Use an existing sync code'},useCodeSub:{vi:'Lấy dữ liệu từ máy khác của bạn',en:'Get data from your other device'},
+ pasteCodePlaceholder:{vi:'Dán mã đồng bộ',en:'Paste sync code'},syncCodeAria:{vi:'Mã đồng bộ',en:'Sync code'},connectBtn:{vi:'Kết nối',en:'Connect'},
+ syncOnToast:{vi:'Đã bật đồng bộ',en:'Sync turned on'},syncArmDisable:{vi:'Bấm lần nữa để ngắt. Hãy chép mã trước nếu muốn kết nối lại.',en:'Tap again to disconnect. Copy your code first if you want to reconnect.'},
+ syncOffToast:{vi:'Đã ngắt đồng bộ',en:'Sync disconnected'},codeCopied:{vi:'Đã chép mã đồng bộ',en:'Sync code copied'},
+ codeInvalid:{vi:'Mã không đúng (cần ít nhất 32 ký tự).',en:'Invalid code (needs at least 32 characters).'},
+ dataFetched:{vi:'Đã lấy dữ liệu đồng bộ',en:'Synced data retrieved'},connectedToast:{vi:'Đã kết nối',en:'Connected'},
+ willReplaceWith:{vi:dsc=>`Sẽ thay dữ liệu trên máy này bằng: ${dsc}.`,en:dsc=>`This device’s data will be replaced with: ${dsc}.`},
+ cantConnect:{vi:e=>'Không kết nối được: '+e,en:e=>'Couldn’t connect: '+e},
+ describeV2:{vi:(h,ts,n)=>`${h} thói quen, ${ts} công việc, ${n} ghi chú`,en:(h,ts,n)=>`${h} habits, ${ts} tasks, ${n} notes`},
+ describeV1:{vi:h=>`${h} thói quen và lịch sử đánh dấu (bản cũ trên Claude)`,en:h=>`${h} habits and check-off history (old Claude version)`},
+ backupCreated:{vi:'Đã tạo file sao lưu',en:'Backup file created'},deleteQ:{vi:'Xoá?',en:'Delete?'},noteDeleted:{vi:'Đã xoá ghi chú',en:'Note deleted'},
+ installHintBody:{vi:n=>`Cài lên iPhone: bấm ${n} <b>Chia sẻ</b> rồi chọn <b>Thêm vào MH chính</b>.`,en:n=>`Install on iPhone: tap ${n} <b>Share</b> then pick <b>Add to Home Screen</b>.`},
+ hide:{vi:'Ẩn',en:'Dismiss'},dontLoseData:{vi:'Đừng để mất dữ liệu',en:'Don’t lose your data'},dontLoseDataSub:{vi:'Đăng nhập để giữ an toàn và dùng chung nhiều máy',en:'Sign in to keep it safe and share across devices'},
+ calConnected:{vi:'Lịch đã kết nối',en:'Connected calendars'},calConnectedEmpty:{vi:'Xem lịch Google, iPhone/Mac ngay trong app',en:'View Google, iPhone/Mac calendars right in the app'},
+ calUpcomingReminder:{vi:'Nhắc sự kiện sắp đến',en:'Upcoming event reminders'},
+ calLeadBefore:{vi:(lead,noCals)=>`Trước ${lead}`+(noCals?' · chưa có lịch nào':''),en:(lead,noCals)=>`${lead} before`+(noCals?' · no calendars yet':'')},
+ off:{vi:'Đang tắt',en:'Off'},calLeadTime:{vi:'Nhắc trước',en:'Remind before'},
+ motOnToast:{vi:'Đã bật nhắc động lực',en:'Motivation reminders on'},motOffToast:{vi:'Đã tắt nhắc động lực',en:'Motivation reminders off'},
+ motToday:{vi:'Nhắc động lực trong ngày',en:'Daily motivation reminders'},
+ motSubOn:{vi:'Câu động lực theo khung giờ bạn chọn',en:'A motivational line at the times you pick'},motSubOff:{vi:'Nhắn câu động lực theo khung giờ bạn chọn',en:'Send a motivational line at the times you pick'},
+ motSlots:{vi:'Khung giờ',en:'Time slots'},
+ eventReminders:{vi:'Nhắc sự kiện',en:'Event reminders'},eventRemindersSub:{vi:'Báo trước khi sự kiện trong các lịch đã kết nối bắt đầu. Sự kiện cả ngày không được nhắc.',en:'Alerts before events in your connected calendars start. All-day events aren’t reminded.'},
+ calHowPush:{vi:'Thông báo được gửi đến máy kể cả khi app đóng.',en:'Notifications are delivered even when the app is closed.'},
+ calHowIosInstall:{vi:'Trên iPhone, cần cài app lên màn hình chính để nhận thông báo. Hiện chỉ nhắc khi app đang mở.',en:'On iPhone, install the app to the Home Screen to get notifications. For now, reminders only show while the app is open.'},
+ calHowBlocked:{vi:'Thông báo đang bị chặn. Bật lại trong Cài đặt của máy cho Daily Routine. Hiện chỉ nhắc khi app đang mở.',en:'Notifications are blocked. Turn them back on in your device settings for Daily Routine. For now, reminders only show while the app is open.'},
+ calHowAppOpen:{vi:'Hiện chỉ nhắc khi app đang mở. Bật thông báo để nhận cả khi app đóng.',en:'For now, reminders only show while the app is open. Turn on notifications to get them when it’s closed too.'},
+ enablePushClosed:{vi:'Bật thông báo khi app đóng',en:'Enable notifications when closed'},enablePushClosedSub:{vi:'Bật cùng đồng bộ dữ liệu lên máy chủ riêng của bạn',en:'Also turns on sync to your own server'},
+ upcoming:{vi:'Sắp nhắc',en:'Coming up'},
+ yourHabits:{vi:'Thói quen của bạn',en:'Your habits'},editHabits:{vi:'Sửa thói quen',en:'Edit habits'},
+ dragHint:{vi:n=>`Giữ ${n} và kéo để sắp xếp, bấm icon để đổi. Thay đổi áp dụng từ hôm nay.`,en:n=>`Hold ${n} and drag to reorder, tap the icon to change it. Changes apply from today onward.`},
+ addHabit:{vi:'Thêm thói quen',en:'Add habit'},wipeHistory:{vi:'Xoá toàn bộ lịch sử đánh dấu',en:'Erase all check-off history'},
+ dragHandleAria:{vi:'Kéo để sắp xếp, hoặc dùng phím mũi tên lên xuống',en:'Drag to reorder, or use the up/down arrow keys'},
+ changeIconAria:{vi:'Đổi icon',en:'Change icon'},habitNamePh:{vi:'Tên thói quen',en:'Habit name'},habitNoteOptPh:{vi:'Ghi chú (tuỳ chọn)',en:'Note (optional)'},habitNoteAria:{vi:'Ghi chú',en:'Note'},
+ deleteHabitAria:{vi:'Xoá thói quen',en:'Delete habit'},
+ wipeHistoryConfirm:{vi:'Bấm lần nữa để xác nhận xoá lịch sử',en:'Tap again to confirm erasing history'},
+ nSubtasks:{vi:n=>`${n} tác vụ con`,en:n=>`${n} subtask${n===1?'':'s'}`},nFiles:{vi:n=>`${n} tệp đính kèm`,en:n=>`${n} attachment${n===1?'':'s'}`},
+ deleteTaskQ:{vi:'Xoá công việc này?',en:'Delete this task?'},
+ deleteTaskMsg:{vi:(title,extra)=>`“${title}”${extra?' cùng '+extra:''} sẽ bị xoá và không thể khôi phục.`,en:(title,extra)=>`“${title}”${extra?' and '+extra:''} will be deleted and can’t be recovered.`},
+ taskDeleted:{vi:'Đã xoá công việc',en:'Task deleted'},
+ taskTitleAria:{vi:'Tiêu đề công việc',en:'Task title'},taskTitlePh:{vi:'Tiêu đề công việc',en:'Task title'},
+ taskDescPh:{vi:'Nội dung mô tả công việc',en:'Task description'},taskDescAria:{vi:'Mô tả công việc',en:'Task description'},
+ subtasks:{vi:'Tác vụ con',en:'Subtasks'},subtasksProgress:{vi:(k,n)=>`Tác vụ con · ${k}/${n}`,en:(k,n)=>`Subtasks · ${k}/${n}`},
+ addSubtaskPh:{vi:'+ Thêm tác vụ con',en:'+ Add subtask'},addSubtaskAria:{vi:'Thêm tác vụ con',en:'Add subtask'},
+ addFile:{vi:'Thêm tập tin',en:'Add file'},
+ deleteTask:{vi:'Xoá việc',en:'Delete task'},addTaskBtn:{vi:'Thêm việc',en:'Add task'},
+ createTask:{vi:'Tạo công việc',en:'Create task'},
+ enterTitleFirst:{vi:'Nhập tiêu đề công việc trước',en:'Enter a task title first'},
+ addedQuoted:{vi:name=>`Đã thêm “${name}”`,en:name=>`Added “${name}”`},
+ tapAgainDelete:{vi:'Bấm lần nữa để xoá',en:'Tap again to delete'},
+ fileTooLarge:{vi:name=>`“${name}” lớn hơn 25 MB`,en:name=>`“${name}” is larger than 25 MB`},
+ fileSaveErr:{vi:'Không lưu được tập tin',en:'Couldn’t save the file'},
+ custom:{vi:'Tùy chỉnh',en:'Custom'},defaultColorAria:{vi:'Màu mặc định',en:'Default color'},colorAria:{vi:c=>`Màu ${c}`,en:c=>`Color ${c}`},
+ remindAtSet:{vi:when=>'Nhắc lúc '+when,en:when=>'Reminder at '+when},remindAtUnset:{vi:'Nhắc tôi lúc',en:'Remind me at'},
+ addToCalIphone:{vi:'Thêm vào Lịch iPhone',en:'Add to iPhone Calendar'},removeReminder:{vi:'Bỏ nhắc',en:'Remove reminder'},
+ undoDone:{vi:'Bỏ xong',en:'Mark not done'},doneAria:{vi:'Xong',en:'Done'},removeSubtaskAria:{vi:'Xoá tác vụ con',en:'Remove subtask'},
+ removeFileAria:{vi:'Bỏ tập tin',en:'Remove file'},
+ editTask:{vi:'Sửa công việc',en:'Edit task'},fileNotFound:{vi:'Không tìm thấy tập tin',en:'File not found'},
+ undoComplete:{vi:'Bỏ hoàn thành',en:'Mark incomplete'},complete:{vi:'Hoàn thành',en:'Complete'},openTaskAria:{vi:title=>'Mở: '+title,en:title=>'Open: '+title},
+ doneAtToday:{vi:when=>'Xong '+when,en:when=>'Done '+when},doneNoTime:{vi:'Đã xong',en:'Done'},noDueDate:{vi:'Chưa đặt hạn',en:'No due date'},
+ deleteTaskAria:{vi:title=>'Xoá: '+title,en:title=>'Delete: '+title},
+ todoHeader:{vi:'Việc cần làm',en:'To-do'},viewModeAria:{vi:'Chế độ xem công việc',en:'Task view mode'},thisWeek:{vi:'Tuần',en:'Week'},
+ doneGroup:{vi:'Đã hoàn thành',en:'Completed'},
+ prevWeek:{vi:'Tuần trước',en:'Previous week'},nextWeek:{vi:'Tuần sau',en:'Next week'},weekChartAria:{vi:'Biểu đồ hạn công việc trong tuần',en:'Chart of task due dates this week'},
+ doneLegend:{vi:'Đã xong',en:'Done'},leftLegend:{vi:'Còn lại',en:'Left'},overdueLegend:{vi:'Quá hạn',en:'Overdue'},
+ nTasks:{vi:n=>`${n} việc`,en:n=>`${n} task${n===1?'':'s'}`},nDone:{vi:n=>`${n} đã xong`,en:n=>`${n} done`},nLeft:{vi:n=>`${n} còn lại`,en:n=>`${n} left`},nOverdue:{vi:n=>`${n} quá hạn`,en:n=>`${n} overdue`},
+ noDueToday:{vi:'không có việc đến hạn',en:'nothing due'},wholeWeek:{vi:'Cả tuần',en:'Whole week'},
+ overdueFromLastWeek:{vi:'Trễ từ tuần trước',en:'Overdue from last week'},
+ noDueThisDay:{vi:'Không có việc nào đến hạn ngày này.',en:'Nothing due this day.'},noDueThisWeek:{vi:'Không có việc nào đến hạn trong tuần này.',en:'Nothing due this week.'},
+ nUnscheduled:{vi:n=>`${n} việc chưa đặt hạn · xem ở Hôm nay`,en:n=>`${n} task${n===1?'':'s'} with no due date · see in Today`},
+ nDoneOfTotal:{vi:(d,n)=>`${d}/${n} việc xong`,en:(d,n)=>`${d}/${n} tasks done`},noDueYet:{vi:'Chưa có việc đến hạn',en:'Nothing due yet'},
+ nDoneToday:{vi:(d,n)=>`${d}/${n} việc hôm nay`,en:(d,n)=>`${d}/${n} tasks today`},nOpen:{vi:n=>`${n} việc đang mở`,en:n=>`${n} open task${n===1?'':'s'}`},noTasks:{vi:'Không có việc nào',en:'No tasks'},
+ doneOfTotalAria:{vi:(d,n,week)=>`Đã xong ${d} trên ${n} việc ${week?'trong tuần':'hôm nay'}`,en:(d,n,week)=>`${d} of ${n} tasks done ${week?'this week':'today'}`},
+ noTasksYet:{vi:'Chưa có công việc nào',en:'No tasks yet'},noTasksYetSub:{vi:'Thêm việc đầu tiên để bắt đầu quản lý ngày của bạn.',en:'Add your first task to start organizing your day.'},
+ createFirstTask:{vi:'Tạo công việc đầu tiên',en:'Create your first task'},orQuickAdd:{vi:'Hoặc thêm nhanh',en:'Or quick add'},
+ quickAddedToast:{vi:title=>'Đã thêm: '+title,en:title=>'Added: '+title},
+ allTasksDone:{vi:'Không còn việc nào. Tuyệt!',en:'All clear. Nice work!'},
+ collapse:{vi:'Thu gọn',en:'Collapse'},viewAllN:{vi:n=>`Xem tất cả (${n})`,en:n=>`View all (${n})`},
+ later:{vi:'Sắp tới',en:'Upcoming'},
+ allDone:{vi:'Xong hết',en:'All done'},nCompleted:{vi:(d,n)=>`${d}/${n} hoàn thành`,en:(d,n)=>`${d}/${n} completed`},
+ daysUnit:{vi:'ngày',en:'days'},streakLabel:{vi:'Chuỗi',en:'Streak'},
+ noHabitsYet:{vi:'Chưa có thói quen nào. Bấm “Sửa danh sách” để thêm.',en:'No habits yet. Tap “Edit list” to add one.'},
+ doneOpen:{vi:'Đã xong',en:'Done'},
+ unmarkAria:{vi:'Bỏ đánh dấu: ',en:'Unmark: '},markDoneAria:{vi:'Đánh dấu xong: ',en:'Mark done: '},
+ youFallback:{vi:'Bạn',en:'You'},
+ nEvents:{vi:n=>`${n} sự kiện`,en:n=>`${n} event${n===1?'':'s'}`},calEmpty:{vi:'Trống lịch',en:'Nothing scheduled'},
+ remindEventAria:{vi:on=>`Nhắc sự kiện: ${on}`,en:on=>`Event reminder: ${on}`},remindBefore:{vi:lead=>'trước '+lead,en:lead=>lead+' before'},
+ refreshCalAria:{vi:'Cập nhật lịch',en:'Refresh calendar'},viewModeAria2:{vi:'Chế độ xem',en:'View mode'},
+ noCalConnected:{vi:'Chưa kết nối lịch nào',en:'No calendars connected'},
+ noCalConnectedSub:{vi:'Thêm lịch Google hoặc lịch iPhone/Mac để xem lịch trình ngay trong app.',en:'Add a Google or iPhone/Mac calendar to see your schedule right in the app.'},
+ connectCal:{vi:'Kết nối lịch',en:'Connect calendar'},
+ noEventsThisDay:{vi:'Không có sự kiện nào trong ngày này',en:'No events on this day'},
+ rightNow:{vi:when=>'Bây giờ '+when,en:when=>'Right now '+when},
+ reminderLabel:{vi:'Nhắc',en:'Reminder'},happeningNow:{vi:'Đang diễn ra',en:'Happening now'},
+ taskFallback:{vi:'Công việc',en:'Task'},calMonth:{vi:'Tháng',en:'Month'},hasEvents:{vi:'có lịch',en:'has events'},thisWeek2:{vi:'Tuần này',en:'This week'},
+ calUpdating:{vi:'Đang cập nhật lịch…',en:'Refreshing calendar…'},calErr:{vi:(names,err)=>`Lỗi ${names}: ${err}`,en:(names,err)=>`Error ${names}: ${err}`},calUpdated:{vi:when=>'Cập nhật '+when,en:when=>'Updated '+when},
+ calThisMonth:{vi:'Tháng này',en:'This month'},
+ noMatchingNotes:{vi:'Không tìm thấy ghi chú phù hợp.',en:'No matching notes found.'},noNotesYet:{vi:'Chưa có ghi chú. Bấm + để viết.',en:'No notes yet. Tap + to write one.'},
+ untitledNote:{vi:'Ghi chú không tên',en:'Untitled note'},
+ pinNoteAria:{vi:'Ghim ghi chú',en:'Pin note'},deleteNoteAria:{vi:'Xoá ghi chú',en:'Delete note'},
+ noteTitlePh:{vi:'Tiêu đề',en:'Title'},noteBodyPh:{vi:'Viết ghi chú…',en:'Write a note…'},noteBodyAria:{vi:'Nội dung ghi chú',en:'Note content'},
+ newNote:{vi:'Ghi chú mới',en:'New note'},lastEdited:{vi:when=>'Sửa lần cuối: '+when,en:when=>'Last edited: '+when},savedAt:{vi:when=>'Đã lưu · '+when,en:when=>'Saved · '+when},
+ backDone:{vi:'Xong',en:'Done'},
+ obHeroTitle:{vi:'<i>Xây dựng</i> thói quen<br>hợp với bạn',en:'<i>Build</i> habits<br>that fit you'},
+ obHeroSub:{vi:'Nhịp sống tốt bắt đầu từ những thói quen nhỏ mỗi ngày.',en:'A good rhythm starts with small habits every day.'},
+ obExplore:{vi:'Khám phá',en:'Explore'},obSwipe:{vi:'Vuốt để tiếp tục',en:'Swipe to continue'},obWelcome:{vi:'Chào mừng đến Daily Routine',en:'Welcome to Daily Routine'},
+ obNameLabel:{vi:'Tên của bạn',en:'Your name'},obNamePh:{vi:'Nhập tên của bạn',en:'Enter your name'},
+ obNameH:{vi:'Chúng ta gọi bạn là gì?',en:'What should we call you?'},
+ obNameP:{vi:'Tên sẽ hiện trong lời động viên mỗi ngày. Bạn có thể đổi lại bất cứ lúc nào trong Cài đặt.',en:'Your name shows in the daily motivational line. You can change it anytime in Settings.'},
+ obHabit1:{vi:'Uống 2 lít nước',en:'Drink 2 liters of water'},obHabit1s:{vi:'8 ly',en:'8 glasses'},
+ obHabit2:{vi:'Đọc sách 20 phút',en:'Read for 20 minutes'},obHabit2s:{vi:'Lúc nào cũng được',en:'Anytime'},
+ obHabit3:{vi:'Đi bộ 8.000 bước',en:'Walk 8,000 steps'},obHabit3s:{vi:'Theo đồng hồ',en:'By your watch'},
+ obHabitsH:{vi:'Theo dõi thói quen',en:'Track your habits'},
+ obHabitsP:{vi:'Chạm để đánh dấu mỗi thói quen đã xong. Tự tạo danh sách riêng, đổi biểu tượng và kéo để sắp xếp.',en:'Tap to check off each habit. Build your own list, change icons and drag to reorder.'},
+ obStreakH:{vi:'Giữ chuỗi ngày',en:'Keep your streak'},
+ obStreakP:{vi:'Hoàn thành đủ thói quen trong ngày để thắp lửa. Càng nhiều ngày liên tiếp, chuỗi càng dài.',en:'Finish all your habits for the day to light the flame. The more days in a row, the longer the streak.'},
+ obEv1:{vi:'Họp nhóm',en:'Team meeting'},obEv1s:{vi:'Lịch công ty',en:'Work calendar'},
+ obEv2:{vi:'Cho Nhunhu ăn',en:'Feed Nhunhu'},obEv3:{vi:'Tập gym',en:'Gym workout'},
+ obRemindBefore:{vi:'Nhắc trước 15 phút',en:'Remind 15 minutes before'},
+ obCalH:{vi:'Xem lịch ngay trong app',en:'See your calendar in the app'},
+ obCalP:{vi:'Kết nối lịch Google, iPhone hay Outlook để thấy sự kiện cạnh công việc, kèm nhắc trước khi bắt đầu.',en:'Connect Google, iPhone or Outlook calendars to see events alongside tasks, with reminders before they start.'},
+ obAcctH:{vi:'Lưu dữ liệu an toàn',en:'Keep your data safe'},
+ obAcctP:{vi:'Đăng nhập để không mất dữ liệu nếu mất máy, và dùng chung trên nhiều thiết bị.',en:'Sign in so you never lose your data, and share it across devices.'},
+ obAriaLabel:{vi:'Giới thiệu Daily Routine',en:'Daily Routine introduction'},obPageAria:{vi:n=>`Trang ${n}`,en:n=>`Page ${n}`},
+ obSkip:{vi:'Bỏ qua',en:'Skip'},
+ connectedCals:{vi:'Lịch đã kết nối',en:'Connected calendars'},connectedCalsSub:{vi:'Chỉ đọc. Sự kiện được tải lại mỗi 15 phút khi mở tab Lịch.',en:'Read-only. Events refresh every 15 minutes while the Calendar tab is open.'},
+ addCalBtn:{vi:'Thêm lịch',en:'Add calendar'},noCalsYet:{vi:'Chưa có lịch nào.',en:'No calendars yet.'},
+ calHidden:{vi:'Đang ẩn',en:'Hidden'},calErrShort:{vi:e=>'Lỗi: '+e,en:e=>'Error: '+e},
+ calEventsUpdated:{vi:(n,when)=>`${n} sự kiện · cập nhật ${when}`,en:(n,when)=>`${n} event${n===1?'':'s'} · updated ${when}`},calNotLoaded:{vi:'Chưa tải',en:'Not loaded'},
+ calBackBtn:{vi:'Lịch',en:'Calendars'},editCal:{vi:'Sửa lịch',en:'Edit calendar'},addCal:{vi:'Thêm lịch',en:'Add calendar'},
+ calOther:{vi:'Khác',en:'Other'},icalLink:{vi:'Link lịch (iCal)',en:'Calendar link (iCal)'},pasteFromClipboard:{vi:'Dán từ bộ nhớ',en:'Paste from clipboard'},
+ displayName:{vi:'Tên hiển thị',en:'Display name'},displayNamePh:{vi:'Tự lấy từ lịch nếu để trống',en:'Auto-filled from the calendar if left blank'},
+ colorLabel:{vi:'Màu',en:'Color'},showInApp:{vi:'Hiện trong app',en:'Show in app'},
+ deleteCal:{vi:'Xoá lịch',en:'Delete calendar'},
+ calHiddenEvents:{vi:'Đang ẩn sự kiện của lịch này',en:'Events from this calendar are hidden'},calShownEvents:{vi:'Sự kiện hiện trong tab Lịch',en:'Events show in the Calendar tab'},
+ tapAgainDeleteCal:{vi:'Bấm lần nữa để xoá',en:'Tap again to delete'},calDeleted:{vi:'Đã xoá lịch',en:'Calendar deleted'},
+ invalidLink:{vi:'Link không hợp lệ. Link lịch bắt đầu bằng https:// hoặc webcal://',en:'Invalid link. A calendar link starts with https:// or webcal://'},
+ pasteLinkFirst:{vi:'Hãy dán link lịch vào ô trên',en:'Paste a calendar link in the box above'},
+ calAlreadyAdded:{vi:'Lịch này đã được thêm rồi',en:'This calendar has already been added'},
+ checking2:{vi:'Đang kiểm tra…',en:'Checking…'},
+ calAddedToast:{vi:(n,ev)=>`Đã thêm “${n}” · ${ev} sự kiện`,en:(n,ev)=>`Added “${n}” · ${ev} event${ev===1?'':'s'}`},
+ calNameFallback:{vi:'Lịch',en:'Calendar'},recurringEvent:{vi:'Sự kiện lặp lại',en:'Recurring event'},openLink:{vi:'Mở liên kết',en:'Open link'},eventDetails:{vi:'Chi tiết sự kiện',en:'Event details'},allDay:{vi:'Cả ngày',en:'All day'},
+ eventFallback:{vi:'Sự kiện',en:'Event'},inLead:{vi:lead=>'Sau '+lead,en:lead=>'In '+lead},startingNow:{vi:'Bắt đầu ngay',en:'Starting now'},
+ leftHabitsToday:{vi:n=>` Còn ${n} thói quen chưa xong hôm nay.`,en:n=>` ${n} habit${n===1?'':'s'} left to finish today.`},
+ dueColon:{vi:'Hạn: ',en:'Due: '},workTimeDefault:{vi:'Đến giờ làm việc này',en:'Time to do this'},youFallback:{vi:'Bạn',en:'You'},
+ morningSlot:{vi:'Sáng · 8:00',en:'Morning · 8:00'},noonSlot:{vi:'Trưa · 12:30',en:'Noon · 12:30'},eveningSlot:{vi:'Tối · 20:00',en:'Evening · 8:00 PM'},
+ renameTitle:{vi:'Đổi tên',en:'Edit name'},tapNameTitle:{vi:'Chạm để đặt tên của bạn',en:'Tap to set your name'},
+ storageFull:{vi:'Không lưu được: bộ nhớ đầy',en:'Couldn’t save: storage full'},
+ searchIconPh:{vi:'Tìm icon: nước, chạy, sách…',en:'Search icons: water, run, book…'},searchIconLbl:{vi:'Tìm icon',en:'Search icons'},
+ catAll:{vi:'Tất cả',en:'All'},noIconFound:{vi:'Không tìm thấy icon phù hợp',en:'No matching icons found'},
+ taskReminderToast:{vi:t=>'Nhắc: '+t,en:t=>'Reminder: '+t},
+ dataRestored:{vi:'Đã khôi phục dữ liệu',en:'Data restored'},
+ googleLoginNotConfigured:{vi:'Chưa cấu hình đăng nhập Google',en:'Google sign-in isn’t set up yet'},
+ loginInvalid:{vi:'Đăng nhập không hợp lệ',en:'Sign-in failed'},
+ loggedInGoogle:{vi:'Đã đăng nhập bằng Google',en:'Signed in with Google'},
+ loginError:{vi:e=>'Đăng nhập lỗi: '+e,en:e=>'Sign-in error: '+e},
+ offlineNow:{vi:'Đang ngoại tuyến',en:'Offline'},serverUnreachable:{vi:'Không kết nối được máy chủ',en:'Couldn’t reach the server'},
+ icsNotIcal:{vi:'Link này không phải lịch iCal',en:'This link isn’t an iCal calendar'},
+ icsBadUrl:{vi:'Link không hợp lệ',en:'Invalid link'},
+ icsFetchFailed:{vi:'Không tải được lịch, thử lại sau',en:'Couldn’t load the calendar, try again later'},
+ icsTooLarge:{vi:'Lịch quá lớn',en:'Calendar is too large'},
+ icsNotFound404:{vi:'Không tìm thấy lịch: link sai hoặc đã bị thu hồi',en:'Calendar not found: the link is wrong or was revoked'},
+ icsPrivate:{vi:'Lịch này đang để riêng tư: hãy dùng địa chỉ bí mật hoặc bật chia sẻ công khai',en:'This calendar is private: use the secret address or turn on public sharing'},
+ icsWorkerOld:{vi:'Máy chủ chưa hỗ trợ lịch (cần cập nhật Worker)',en:'The server doesn’t support calendars yet (Worker needs an update)'},
+ icsUpstreamErr:{vi:e=>'Máy chủ lịch báo lỗi '+e,en:e=>'Calendar server returned error '+e},
+ icsGenericErr:{vi:s=>'Lỗi '+s,en:s=>'Error '+s},
+ habitDefaultNote:{vi:'Thói quen hằng ngày',en:'A daily habit'},noDueYet:{vi:'Chưa đặt hạn',en:'No due date yet'},
+ newHabitLabel:{vi:'Thói quen mới',en:'New habit'},newTaskLabel:{vi:'Công việc mới',en:'New task'},
+ addedCheck:{vi:'Đã thêm',en:'Added'},skippedLabel:{vi:'Đã bỏ qua',en:'Skipped'},skipBtn:{vi:'Bỏ qua',en:'Skip'},
+ addedHabitToast:{vi:t=>'Đã thêm thói quen: '+t,en:t=>'Habit added: '+t},
+ addedTaskToast:{vi:t=>'Đã thêm công việc: '+t,en:t=>'Task added: '+t},
+ aiHeaderTitle:{vi:'Trợ lý AI',en:'AI Assistant'},newConvo:{vi:'Cuộc trò chuyện mới',en:'New conversation'},
+ aiInputPh:{vi:'Nhắn cho trợ lý…',en:'Message the assistant…'},aiInputLbl:{vi:'Tin nhắn cho trợ lý',en:'Message to the assistant'},
+ sendLbl:{vi:'Gửi',en:'Send'},aiGreet:{vi:n=>`Chào ${n}, mình giúp gì được?`,en:n=>`Hi ${n}, how can I help?`},
+ aiWelcomeSub:{vi:'Nhờ mình tạo thói quen, thêm việc bằng lời bình thường, hoặc hỏi nhanh câu nào đó.',en:'Ask me to create habits, add tasks in plain words, or ask a quick question.'},
+ retryLbl:{vi:'Thử lại',en:'Retry'},reenterKeyLbl:{vi:'Nhập lại API key',en:'Re-enter API key'},
+ aiTyping:{vi:'Trợ lý đang trả lời',en:'Assistant is typing'},quickReplyLbl:{vi:'Trả lời nhanh',en:'Quick reply'},
+ previewNItems:{vi:(h,tk)=>'Xem trước '+h+tk,en:(h,tk)=>'Preview '+h+tk},
+ nHabitsPart:{vi:n=>n+' thói quen',en:n=>n+' habit'+(n===1?'':'s')},nTasksPart:{vi:n=>n+' công việc',en:n=>n+' task'+(n===1?'':'s')},
+ addAllN:{vi:n=>`Thêm tất cả (${n})`,en:n=>`Add all (${n})`},
+ aiFreeLimited:{vi:'Đề xuất · Miễn phí (có giới hạn)',en:'Suggested · Free (limited)'},aiPayPerUse:{vi:'Tính phí theo dùng',en:'Pay per use'},
+ aiFreeTag:{vi:'Miễn phí (có giới hạn)',en:'Free (limited)'},
+ speakToType:{vi:'Nói để nhập chữ',en:'Speak to type'},
+ aiTimeout:{vi:'Trợ lý phản hồi quá lâu. Thử lại nhé.',en:'The assistant took too long to respond. Try again.'},
+ aiNetErr:{vi:co=>`Không kết nối được tới ${co}. Kiểm tra mạng rồi thử lại. Nếu mạng vẫn tốt, có thể ${co} chặn gọi trực tiếp từ trình duyệt; thử nhà cung cấp khác.`,en:co=>`Couldn’t reach ${co}. Check your connection and try again. If your network is fine, ${co} may be blocking direct calls from the browser — try another provider.`},
+ aiAuthErr:{vi:'API key không đúng hoặc đã bị thu hồi. Vào Cài đặt → Trợ lý AI để nhập lại.',en:'The API key is wrong or was revoked. Go to Settings → AI Assistant to re-enter it.'},
+ aiOpenrouterPriv:{vi:'OpenRouter chặn model miễn phí vì cài đặt quyền riêng tư. Vào openrouter.ai/settings/privacy, cho phép các model miễn phí rồi thử lại.',en:'OpenRouter is blocking the free model because of a privacy setting. Go to openrouter.ai/settings/privacy, allow free models, then try again.'},
+ aiFreeDailyLimit:{vi:co=>`Đã hết lượt miễn phí hôm nay của ${co}. Mai thử lại, hoặc đổi sang nhà cung cấp khác.`,en:co=>`You’ve used up today’s free quota for ${co}. Try again tomorrow, or switch provider.`},
+ aiFreeMinLimit:{vi:co=>`Đang chạm giới hạn miễn phí của ${co} (theo phút). Đợi chừng một phút rồi thử lại.`,en:co=>`You’ve hit ${co}’s free per-minute limit. Wait about a minute and try again.`},
+ aiBillingErr:{vi:(co,free)=>`Tài khoản ${co} hết tiền hoặc hết hạn mức. Nạp thêm rồi thử lại${free?', hoặc chọn model miễn phí trong Cài đặt':''}.`,en:(co,free)=>`The ${co} account is out of credit or over its quota. Top up and try again${free?', or pick a free model in Settings':''}.`},
+ aiNoPermErr:{vi:'Key này không có quyền dùng model đã chọn. Thử đổi model trong Cài đặt.',en:'This key can’t use the selected model. Try a different model in Settings.'},
+ aiModelUnavail:{vi:free=>`Model không có sẵn${free?' (model miễn phí có thể đã bị gỡ)':' cho tài khoản này'}. Thử đổi model trong Cài đặt.`,en:free=>`This model isn’t available${free?' (the free model may have been removed)':' for this account'}. Try a different model in Settings.`},
+ aiRateLimit:{vi:'Gửi nhanh quá giới hạn của tài khoản. Đợi một lát rồi thử lại.',en:'Sending too fast for this account’s limit. Wait a moment and try again.'},
+ aiServerBusy:{vi:co=>`Máy chủ ${co} đang bận. Thử lại sau ít phút.`,en:co=>`${co}’s server is busy. Try again in a few minutes.`},
+ aiRejected:{vi:m=>'Yêu cầu bị từ chối: '+m,en:m=>'Request rejected: '+m},
+ aiNoAssistant:{vi:'Không tải được trợ lý. Kiểm tra kết nối mạng rồi thử lại.',en:'Couldn’t load the assistant. Check your connection and try again.'},
+ aiAnthropicNoCredit:{vi:'Tài khoản Anthropic hết tiền. Nạp thêm ở console.anthropic.com → Billing.',en:'The Anthropic account is out of credit. Top up at console.anthropic.com → Billing.'},
+ aiAnthropicBusy:{vi:'Máy chủ Anthropic đang bận. Thử lại sau ít phút.',en:'Anthropic’s server is busy. Try again in a few minutes.'},
+ aiGenericErr:{vi:m=>'Có lỗi: '+m,en:m=>'Error: '+m},
+ tcMotLine:{vi:'Lời động viên',en:'Motivational line'},tcMotTaskP:{vi:'Mỗi lần mở tab và mỗi khi xong một việc sẽ có câu mới. Xong hết việc đến hạn để thấy pháo tay.',en:'A new line appears each time you open the tab or finish a task. Finish every task due today to see the confetti.'},
+ tcWeekOrMonth2:{vi:'Hôm nay hoặc cả tuần',en:'Today or the whole week'},tcWeekOrMonth2P:{vi:'Chuyển sang Tuần để xem mọi việc đến hạn trong 7 ngày, kèm biểu đồ deadline.',en:'Switch to Week to see everything due in the next 7 days, with a deadline chart.'},
+ tcDeadlineChart:{vi:'Biểu đồ deadline',en:'Deadline chart'},tcDeadlineChartP:{vi:'Mỗi cột là một ngày: xanh là đã xong, xám là còn lại, đỏ là quá hạn. Chạm một cột để lọc việc ngày đó, vuốt ngang để đổi tuần.',en:'Each bar is a day: green is done, gray is remaining, red is overdue. Tap a bar to filter that day’s tasks, swipe sideways to change week.'},
+ tcAiStep:{vi:'Trợ lý AI',en:'AI Assistant'},tcAiStepP:{vi:'Chạm ngôi sao để chat: nhờ tạo thói quen, thêm việc bằng lời bình thường hoặc xin gợi ý. Lần đầu cần API key của bạn; Groq, Gemini và OpenRouter có gói miễn phí.',en:'Tap the star to chat: ask it to create habits, add tasks in plain words, or get suggestions. The first time needs your own API key; Groq, Gemini and OpenRouter have free tiers.'},
+ tcPickProvider:{vi:'Chọn nhà cung cấp',en:'Pick a provider'},tcPickProviderP:{vi:'Nhóm đầu có gói miễn phí: Groq, Gemini và OpenRouter, chỉ cần đăng ký tài khoản. Claude, GPT và DeepSeek tính phí theo lượt dùng.',en:'The first group has free tiers: Groq, Gemini and OpenRouter, just sign up for an account. Claude, GPT and DeepSeek charge per use.'},
+ tcGetApiKey:{vi:'Lấy API key',en:'Get an API key'},tcGetApiKeyP:{vi:'Làm theo từng bước để tạo key trên trang của nhà cung cấp bạn chọn.',en:'Follow the steps to create a key on your chosen provider’s site.'},
+ tcPasteKey:{vi:'Dán key và lưu',en:'Paste the key and save'},tcPasteKeyP:{vi:'App kiểm tra key miễn phí trước khi lưu. Key chỉ nằm trên máy này, trừ khi bạn bật Đồng bộ key trong Cài đặt.',en:'The app checks the key for free before saving. The key stays on this device only, unless you turn on key sync in Settings.'},
+ tcCurrentlyUsing:{vi:'Đang dùng',en:'Currently using'},tcCurrentlyUsingP:{vi:'Nhà cung cấp và model hiện tại. Đổi trong Cài đặt → Trợ lý AI.',en:'The current provider and model. Change it in Settings → AI Assistant.'},
+ tcChatNaturally:{vi:'Nhắn như nói chuyện',en:'Message it naturally'},tcChatNaturallyP:{vi:'Ví dụ “thêm việc nộp báo cáo thứ Sáu” hay “tạo thói quen đọc sách”. Trợ lý làm giúp hoặc gợi ý cho bạn.',en:'For example “add a task to submit the report on Friday” or “create a reading habit”. The assistant will do it or suggest it for you.'},
+ tcSpeakNotType:{vi:'Nói thay vì gõ',en:'Speak instead of typing'},tcSpeakNotTypeP:{vi:'Chạm micro rồi nói, bấm ✓ khi xong. Chữ hiện vào ô để bạn xem lại, không tự gửi.',en:'Tap the mic and speak, then tap ✓ when done. The text appears in the box for you to review — it isn’t sent automatically.'},
+ tcNewConvo2:{vi:'Cuộc trò chuyện mới',en:'New conversation'},tcNewConvo2P:{vi:'Bắt đầu lại từ đầu khi muốn hỏi chuyện khác.',en:'Start fresh when you want to ask about something else.'},
+ tcKeySync:{vi:'Đồng bộ key',en:'Key sync'},tcKeySyncP:{vi:'Bật để dùng key trên điện thoại, máy tính khác mà không phải nhập lại. Key được mã hoá trên máy trước khi gửi.',en:'Turn on to use the key on another phone or computer without re-entering it. The key is encrypted on-device before it’s sent.'},
+ tcYourName:{vi:'Tên của bạn',en:'Your name'},tcYourNameP:{vi:'Tên hiện trên lời động viên ở tab Thói quen và Công việc.',en:'Your name shows in the motivational line on the Habits and Tasks tabs.'},
+ tcHaptics:{vi:'Rung khi chạm',en:'Haptics'},tcHapticsP:{vi:'Bật hoặc tắt rung nhẹ khi đánh dấu, chuyển mục và kéo làm mới.',en:'Turn the light vibration on checking items, switching tabs and pull-to-refresh on or off.'},
+ tcNotifications2:{vi:'Thông báo',en:'Notifications'},tcNotifications2P:{vi:'Nhắc thói quen và việc đến hạn đúng giờ bạn chọn.',en:'Reminds you about habits and due tasks at the time you choose.'},
+ tcMotivReminders:{vi:'Nhắc động lực',en:'Motivation reminders'},tcMotivRemindersP:{vi:'Bật để nhận câu động lực vào các khung giờ Sáng, Trưa, Tối trong ngày.',en:'Turn on to get a motivational line in the Morning, Noon and Evening slots.'},
+ tcCalendarStep:{vi:'Lịch',en:'Calendar'},tcCalendarStepP:{vi:'Kết nối lịch Google, iPhone hay Outlook và chọn nhắc trước sự kiện.',en:'Connect a Google, iPhone or Outlook calendar and choose event reminders.'},
+ tcAiAssistStep:{vi:'Trợ lý AI',en:'AI Assistant'},tcAiAssistStepP:{vi:'Chọn nhà cung cấp, nhập key và đồng bộ key giữa các máy.',en:'Pick a provider, enter a key and sync it across devices.'},
+ tcSyncStep:{vi:'Đồng bộ',en:'Sync'},tcSyncStepP:{vi:'Dùng chung dữ liệu giữa điện thoại và máy tính bằng một mã đồng bộ.',en:'Share data between your phone and computer with a sync code.'},
+ tcBackupStep:{vi:'Sao lưu & khôi phục',en:'Backup & restore'},tcBackupStepP:{vi:'Tạo file sao lưu hoặc khôi phục khi đổi máy.',en:'Create a backup file, or restore one when you switch devices.'},
+ tcReplayCoach:{vi:'Xem lại hướng dẫn',en:'Replay coach marks'},tcReplayCoachP:{vi:'Quay lại đây bất cứ lúc nào để chọn mục muốn xem lại.',en:'Come back here any time to pick what to review again.'},
+ tcMotLine2:{vi:'Lời động viên',en:'Motivational line'},tcMotLine2P:{vi:'Mỗi lần mở tab sẽ có một câu mới. Làm xong hết thói quen trong ngày để thấy pháo tay. Đặt tên của bạn trong Cài đặt.',en:'A new line appears each time you open the tab. Finish every habit for the day to see the confetti. Set your name in Settings.'},
+ tcTodayProgress:{vi:'Tiến độ trong ngày',en:'Today’s progress'},tcTodayProgressP:{vi:'Ngày đang xem và số thói quen bạn đã hoàn thành.',en:'The day you’re viewing and how many habits you’ve finished.'},
+ tcStreakStep:{vi:'Chuỗi ngày',en:'Streak'},tcStreakStepP:{vi:'Làm xong hết thói quen trong ngày để thắp lửa. Càng nhiều ngày liền nhau, chuỗi càng dài.',en:'Finish every habit for the day to light the flame. The more days in a row, the longer the streak.'},
+ tcSwitchWeek:{vi:'Chuyển tuần',en:'Switch week'},tcSwitchWeekP:{vi:'Dùng ‹ › để xem lại các tuần trước. Nút “Hôm nay” đưa bạn về ngày hiện tại.',en:'Use ‹ › to look at previous weeks. The “Today” button brings you back to the current day.'},
+ tcDayStrip:{vi:'Dải ngày trong tuần',en:'Week day strip'},tcDayStripP:{vi:'Mỗi vòng tròn tô dần theo số thói quen đã xong. Chạm một ngày cũ để xem hoặc đánh dấu bù, vuốt ngang để đổi tuần.',en:'Each circle fills in as habits are completed. Tap an older day to view it or mark it up, swipe sideways to change week.'},
+ tcCheckHabit:{vi:'Đánh dấu thói quen',en:'Check off a habit'},tcCheckHabitP:{vi:'Chạm vào một thói quen để đánh dấu đã xong. Chạm lại trong mục “Đã xong” để bỏ đánh dấu.',en:'Tap a habit to mark it done. Tap it again in “Done” to undo.'},
+ tcEditList:{vi:'Sửa danh sách',en:'Edit the list'},tcEditListP:{vi:'Thêm thói quen, đổi tên, chọn biểu tượng, hoặc giữ và kéo để sắp xếp lại.',en:'Add habits, rename them, pick an icon, or press and drag to reorder.'},
+ tcSwitchTabs:{vi:'Chuyển mục',en:'Switch tabs'},tcSwitchTabsP:{vi:'Chạm để mở Công việc, Lịch hay Ghi chú. Bạn cũng có thể giữ và kéo ngang trên thanh để lướt qua các mục.',en:'Tap to open Tasks, Calendar or Notes. You can also press and drag sideways on the bar to swipe through tabs.'},
+ tcSettingsStep:{vi:'Cài đặt',en:'Settings'},tcSettingsStepP:{vi:'Đặt tên, bật tắt thông báo, rung, nhắc sự kiện và đồng bộ bằng công tắc. Sao lưu dữ liệu hoặc xem lại các hướng dẫn này bất cứ lúc nào.',en:'Set your name, toggle notifications, haptics, event reminders and sync. Back up data or replay these coach marks any time.'},
+ tcTaskProgress:{vi:'Tiến độ công việc',en:'Task progress'},tcTaskProgressP:{vi:'Vòng tròn đầy dần khi bạn hoàn thành các việc đến hạn hôm nay, hoặc trong tuần khi xem theo Tuần.',en:'The ring fills in as you finish tasks due today, or for the week when viewing by Week.'},
+ tcGroupByDue:{vi:'Nhóm theo hạn',en:'Grouped by due date'},tcGroupByDueP:{vi:'Công việc tự xếp vào các nhóm Quá hạn, Hôm nay, Ngày mai, Sắp tới và Chưa đặt hạn.',en:'Tasks sort themselves into Overdue, Today, Tomorrow, Upcoming and No due date.'},
+ tcCompleteTask:{vi:'Hoàn thành công việc',en:'Complete a task'},tcCompleteTaskP:{vi:'Chạm vào vòng tròn để đánh dấu xong. Chạm vào tên việc để mở chi tiết và sửa.',en:'Tap the circle to mark it done. Tap the title to open details and edit.'},
+ tcQuickInfo:{vi:'Thông tin nhanh',en:'Quick info'},tcQuickInfoP:{vi:'Hạn, số việc con, tập tin đính kèm và giờ nhắc hiện ngay dưới tên việc.',en:'Due date, subtask count, attachments and reminder time show right under the title.'},
+ tcAddTask2:{vi:'Thêm công việc',en:'Add a task'},tcAddTask2P:{vi:'Đặt hạn, chọn giờ nhắc sau khi có ngày, chia nhỏ thành việc con và đính kèm tập tin.',en:'Set a due date, pick a reminder time once there’s a date, break it into subtasks and attach files.'},
+ tcDoneTasks:{vi:'Việc đã xong',en:'Completed tasks'},tcDoneTasksP:{vi:'Việc đã hoàn thành gom lại ở đây. Bấm “Xem tất cả” để mở toàn bộ danh sách.',en:'Finished tasks collect here. Tap “Show all” to open the full list.'},
+ tcWeekOrMonth:{vi:'Tuần hoặc tháng',en:'Week or month'},tcWeekOrMonthP:{vi:'Chuyển giữa dải tuần gọn gàng và lưới cả tháng.',en:'Switch between a compact week strip and a full month grid.'},
+ tcSwitchWeekMonth:{vi:'Chuyển tuần, tháng',en:'Switch week or month'},tcSwitchWeekMonthP:{vi:'Dùng ‹ › để đi tới hoặc lùi lại. Nút “Hôm nay” đưa bạn về ngày hiện tại.',en:'Use ‹ › to move forward or back. The “Today” button brings you back to the current day.'},
+ tcPickDay:{vi:'Chọn ngày',en:'Pick a day'},tcPickDayP:{vi:'Chạm một ngày để xem lịch trình. Chấm màu bên dưới cho biết ngày đó có sự kiện.',en:'Tap a day to see its schedule. A colored dot underneath means that day has an event.'},
+ tcConnectCal2:{vi:'Kết nối lịch',en:'Connect a calendar'},tcDaySchedule:{vi:'Lịch trình trong ngày',en:'The day’s schedule'},
+ tcConnectCal2P:{vi:'Thêm lịch Google, iPhone hay Outlook bằng link iCal, có hướng dẫn từng bước. Sự kiện sẽ hiện ngay tại đây.',en:'Add a Google, iPhone or Outlook calendar with an iCal link, with step-by-step help. Events will show up right here.'},
+ tcDayScheduleP:{vi:'Sự kiện từ các lịch đã kết nối và công việc có giờ nhắc nằm chung một dòng thời gian. Chạm để xem chi tiết.',en:'Events from connected calendars and tasks with a reminder time share one timeline. Tap for details.'},
+ tcEventReminder:{vi:'Nhắc sự kiện',en:'Event reminders'},tcEventReminderP:{vi:'Nhận thông báo trước khi sự kiện bắt đầu, từ 5 phút đến 1 giờ.',en:'Get notified before an event starts, from 5 minutes to 1 hour ahead.'},
+ tcCalRefresh:{vi:'Cập nhật lịch',en:'Refresh calendar'},tcCalRefreshP:{vi:'Lịch tự làm mới định kỳ. Chạm để tải lại ngay.',en:'Calendars refresh themselves periodically. Tap to reload right away.'},
+ tcManageCal2:{vi:'Quản lý lịch',en:'Manage calendars'},tcManageCal2P:{vi:'Thêm lịch mới, đổi màu, tạm ẩn hoặc gỡ các lịch đã kết nối.',en:'Add new calendars, change colors, hide temporarily or remove connected ones.'},
+ tcAddTaskThisDay:{vi:'Thêm việc vào ngày này',en:'Add a task on this day'},tcAddTaskThisDayP:{vi:'Tạo công việc có hạn đúng ngày đang chọn trên lịch.',en:'Create a task due on the day currently selected on the calendar.'},
+ tcSearchNotes2:{vi:'Tìm ghi chú',en:'Search notes'},tcSearchNotes2P:{vi:'Gõ vài chữ để lọc theo tiêu đề và nội dung.',en:'Type a few words to filter by title and content.'},
+ tcYourNotes:{vi:'Ghi chú của bạn',en:'Your notes'},tcYourNotesP:{vi:'Chạm để mở và sửa, mọi thay đổi đều tự lưu. Ghi chú đã ghim luôn nằm trên cùng.',en:'Tap to open and edit — every change saves automatically. Pinned notes always stay on top.'},
+ tcWriteNote:{vi:'Viết ghi chú mới',en:'Write a new note'},tcWriteNoteP:{vi:'Chạm để bắt đầu viết. Dùng nút ghim trong ghi chú để giữ nó ở đầu danh sách.',en:'Tap to start writing. Use the pin button inside a note to keep it at the top of the list.'},
+ clHabits:{vi:'Thói quen',en:'Habits'},clHabitsD:{vi:'Tiến độ, chuỗi ngày, dải tuần',en:'Progress, streak, week strip'},
+ clTasks:{vi:'Công việc',en:'Tasks'},clTasksD:{vi:'Hạn, biểu đồ tuần, việc con',en:'Due dates, week chart, subtasks'},
+ clCal:{vi:'Lịch',en:'Calendar'},clCalD:{vi:'Tuần, tháng, sự kiện, nhắc',en:'Week, month, events, reminders'},
+ clNote:{vi:'Ghi chú',en:'Notes'},clNoteD:{vi:'Tìm, ghim, viết ghi chú',en:'Search, pin, write notes'},
+ clAi:{vi:'Trợ lý AI',en:'AI Assistant'},clAiD:{vi:'Chat, nói thay vì gõ, key',en:'Chat, speak instead of typing, keys'},
+ clSet:{vi:'Cài đặt',en:'Settings'},clSetD:{vi:'Tên, thông báo, đồng bộ, sao lưu',en:'Name, notifications, sync, backup'},
+ coachPickSub:{vi:'Chọn mục muốn xem. App sẽ chuyển sang mục đó và chỉ hiện hướng dẫn của mục đó.',en:'Pick what to review. The app will switch to it and show only that section’s coach marks.'},
+ backToSettings:{vi:'Quay lại Cài đặt',en:'Back to Settings'},
+ connectAiAssist:{vi:'Kết nối trợ lý AI',en:'Connect AI assistant'},
+ usingProviderOf:{vi:(n,co,same)=>`Dùng ${n}${same?'':' của '+co}`,en:(n,co,same)=>`Using ${n}${same?'':' from '+co}`},
+ freeTag2:{vi:'Miễn phí',en:'Free'},paidTag:{vi:'Tính phí',en:'Paid'},
+ aiProviderAria:{vi:'Nhà cung cấp AI',en:'AI provider'},
+ apiKeyAria:{vi:co=>`API key ${co}`,en:co=>`${co} API key`},
+ syncKeyToOther:{vi:'Đồng bộ key sang máy khác',en:'Sync key to other devices'},
+ syncKeyToOtherSub:{vi:'Không phải nhập lại trên điện thoại, máy tính khác. Đã lưu key ở máy kia? Bật mục này ở máy đó, key sẽ tự về đây.',en:'No need to re-enter it on another phone or computer. Already saved the key there? Turn this on on that device and it’ll sync here automatically.'},
+ readBeforeUse:{vi:'Đọc trước khi dùng',en:'Read before using'},
+ keySyncedNote:{vi:'Key được mã hoá rồi đồng bộ sang các máy khác của bạn (đang bật trong Cài đặt). Không có trong file sao lưu.',en:'The key is encrypted and synced to your other devices (currently on in Settings). It’s never included in backups.'},
+ keySyncAvailNote:{vi:'Bật “Đồng bộ key sang máy khác” ở trên thì key được mã hoá bằng mã đồng bộ ngay trên máy rồi mới gửi đi. Máy chủ không đọc được key. Không có trong file sao lưu.',en:'Turn on “Sync key to other devices” above and the key is encrypted on-device with your sync code before it’s sent. The server can never read it. It’s never included in backups.'},
+ keyLocalOnlyNote:{vi:'Key chỉ lưu trên máy này, không có trong file sao lưu. Muốn dùng trên máy khác: bật “Đồng bộ giữa các máy” trong Cài đặt trước.',en:'The key is stored on this device only, and isn’t included in backups. To use it on another device, turn on “Sync between devices” in Settings first.'},
+ anyoneOnDeviceNote:{vi:'Ai mở được app trên máy này đều dùng được key. Đừng nhập trên máy dùng chung.',en:'Anyone who can open the app on this device can use the key. Don’t enter it on a shared device.'},
+ perMsgCostNote:{vi:co=>`Mỗi tin nhắn tính phí vào tài khoản ${co} của bạn: thường vài trăm đồng với model nhỏ, nhiều hơn với model lớn. Đổi model trong Cài đặt.`,en:co=>`Every message is billed to your ${co} account: usually a tiny fraction of a cent with small models, more with large ones. Change model in Settings.`},
+ habitTaskNamesSentNote:{vi:co=>`Khi chat, tên các thói quen và công việc của bạn được gửi tới ${co} để trợ lý trả lời. Ghi chú và tập tin thì không.`,en:co=>`When you chat, your habit and task titles are sent to ${co} so the assistant can respond. Notes and files are not.`},
+ keyLeakNote:{vi:co=>`Lỡ lộ key: xoá key đó ở trang quản lý của ${co}, rồi tạo key mới.`,en:co=>`If the key leaks: delete it on ${co}’s dashboard, then create a new one.`},
+ pasteKeyStep:{vi:'Dán key vào ô dưới đây.',en:'Paste the key in the box below.'},
+ saveAndStart:{vi:'Lưu và bắt đầu',en:'Save and start'},
+ anthropicKeyFormat:{vi:'Key Anthropic bắt đầu bằng "sk-ant-". Kiểm tra lại nhé.',en:'An Anthropic key starts with "sk-ant-". Please check it again.'},
+ checkingDots:{vi:'Đang kiểm tra…',en:'Checking…'},
+ savedAndSynced:{vi:'Đã lưu và đồng bộ API key',en:'API key saved and synced'},
+ savedLocalOnly:{vi:'Đã lưu API key trên máy này',en:'API key saved on this device'},
+};
+function t(id,...a){const s=STR[id];if(!s)return id;const v=s[CL]||s.vi||'';return typeof v==='function'?v(...a):v}
+const tr=t;/* bí danh của t(): dùng ở những hàm có tham số tên `t` (thường là một task) để tránh che khuất hàm dịch */
+function applyLang(){CL=resolveLang();WD=CL==='en'?WD_EN:WD_VI;WL=CL==='en'?WL_EN:WL_VI;MOT=CL==='en'?MOT_EN:MOT_VI}
+/* gọi applyLang() sớm (ngay sau khi định nghĩa) để WD/WL/MOT đúng ngôn ngữ trước khi màn hình đầu tiên vẽ ra */
+applyLang();
 let S=null;try{S=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
 function normalize(){if(!S||S.v!==2)S=SEED();for(const k of['habits','tasks','notes','cals'])if(!Array.isArray(S[k]))S[k]=[];if(!S.log||typeof S.log!=='object')S.log={};
   if(!S.calN||typeof S.calN!=='object')S.calN={on:false,lead:15};
@@ -228,7 +601,7 @@ function normalize(){if(!S||S.v!==2)S=SEED();for(const k of['habits','tasks','no
   if(!ACCS.some(a=>a[0]===S.acc))S.acc='neon';
   for(const t of S.tasks){t.subs=Array.isArray(t.subs)?t.subs:[];t.files=Array.isArray(t.files)?t.files:[];t.d=t.d||'';t.t=t.t||''}}
 normalize();applyAcc();
-function save(){S.u=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Không lưu được: bộ nhớ đầy')}cloudSchedule()}
+function save(){S.u=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast(t('storageFull'))}cloudSchedule()}
 try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
 
 /* files in IndexedDB */
@@ -388,8 +761,6 @@ const miniRing=t=>{const n=t.subs.length,d=t.subs.filter(s=>s.done).length;retur
    đổi một câu ngẫu nhiên, chữ trượt dọc từ dưới lên. Thói quen: xong hết thói quen của một ngày thì icon cảm xúc bay từ dưới lên
    (kiểu Locket) và đổi câu. Công việc: mỗi việc xong đổi một câu; xong hết việc đến hạn (vòng tròn đầy) thì icon bay.
    Tên lưu ở S.name (đồng bộ cùng dữ liệu), sửa trong Cài đặt → Tên của bạn. */
-const MOT=['là nhất','mãi đỉnh','tuyệt vời','xuất sắc','quá chất','đỉnh nóc','kịch trần','bá đạo','vô địch','siêu sao',
-  'chiến thôi','cố lên','bứt phá','tỏa sáng','rực rỡ','đáng nể','ngầu quá','phong độ','bền bỉ','giỏi lắm'];
 /* emoji bên phải câu: mỗi câu có vài icon hợp nghĩa (lấy từ bộ icon thói quen P), mỗi lần hiện bốc ngẫu nhiên một cái, không lặp icon liền trước */
 const MOTIC=[['🏆','🌟','🥇'],['🚀','📈','🌟'],['✨','🌟','💫'],['💎','🏆','🌟'],['🔥','⚡','✨'],
   ['🚀','🏁','🏆'],['📈','🚀','⚡'],['⚡','🔥','💎'],['🏆','🏁','🎯'],['🌟','✨','💎'],
@@ -399,8 +770,8 @@ let motIc='';
 const MOTK='moingay-mot';
 let motI=-1;try{motI=+localStorage.getItem(MOTK);if(!(motI>=0&&motI<MOT.length))motI=-1}catch(e){}
 const MOTS={habit:$('#mot'),task:$('#motT')};
-function motName(){const n=(S.name||'').trim();for(const k in MOTS){const el=MOTS[k],mn=$('.mn',el);mn.textContent=n||'Bạn';el.classList.toggle('noname',!n);
-  mn.title=n?'Đổi tên':'Chạm để đặt tên của bạn'}}
+function motName(){const n=(S.name||'').trim();for(const k in MOTS){const el=MOTS[k],mn=$('.mn',el);mn.textContent=n||t('youFallback');el.classList.toggle('noname',!n);
+  mn.title=n?t('renameTitle'):t('tapNameTitle')}}
 function motPick(){let i;do i=Math.floor(Math.random()*MOT.length);while(i===motI&&MOT.length>1);motI=i;try{localStorage.setItem(MOTK,String(i))}catch(e){}
   const pool=(MOTIC[i]||['⭐']).filter(k=>k!==motIc);motIc=pool[Math.floor(Math.random()*pool.length)]||'⭐';return{t:MOT[i],ic:motIc}}
 /* một "chữ" trong chip = icon + câu, trượt cùng nhau */
@@ -457,7 +828,7 @@ function dayInfo(k){const L=S.log[k];if(!L)return{done:[],total:S.habits.length}
 const isDone=k=>{const i=dayInfo(k);return i.total>0&&i.done.length>=i.total};
 function streak(){let d=fromKey(TODAY),n=0;if(!isDone(TODAY))d=addDays(d,-1);
   for(let i=0;i<4000;i++){if(!isDone(key(d)))break;n++;d=addDays(d,-1)}return n}
-const titleOf=()=>isDone(sel)?'Xong hết':sel===TODAY?'Hôm nay':WL[fromKey(sel).getDay()];
+const titleOf=()=>isDone(sel)?t('allDone'):sel===TODAY?t('today'):WL[fromKey(sel).getDay()];
 function pieSvg(n){const c=18,r=18;let w='',dv='';
   if(n<=1)w=`<circle class="w" data-i="0" cx="18" cy="18" r="18"/>`;
   else for(let i=0;i<n;i++){const a0=(-90+i*360/n)*Math.PI/180,a1=(-90+(i+1)*360/n)*Math.PI/180;
@@ -477,26 +848,28 @@ function wedgePt(el,i,n){const r=el.getBoundingClientRect(),c=center(r);
 function rowEl(h,done){const w=mk('div','rw');w.dataset.id=h.id;
   w.innerHTML=`<div class="row${done?' on dn':''}" role="button" tabindex="0"><div class="ic">${svg(h.i)}</div><div class="tx"><div class="t"></div><div class="s"></div></div><span class="cb">${CHK}</span></div>`;
   $('.t',w).textContent=h.t;$('.s',w).textContent=h.s||'';
-  w.firstChild.setAttribute('aria-label',(done?'Bỏ đánh dấu: ':'Đánh dấu xong: ')+h.t);return w}
+  w.firstChild.setAttribute('aria-label',(done?t('unmarkAria'):t('markDoneAria'))+h.t);return w}
 function insertSorted(list,w){const idx=S.habits.findIndex(h=>h.id===w.dataset.id);
   const nx=[...list.children].find(c=>S.habits.findIndex(h=>h.id===c.dataset.id)>idx);list.insertBefore(w,nx||null)}
-function weekLabel(mon){const n=Math.round((monOf(TODAY)-mon)/6048e5);if(n===0)return'Tuần này';if(n===1)return'Tuần trước';
-  const e=addDays(mon,6);return mon.getMonth()===e.getMonth()?`${mon.getDate()} – ${e.getDate()} thg ${e.getMonth()+1}`:`${mon.getDate()} thg ${mon.getMonth()+1} – ${e.getDate()} thg ${e.getMonth()+1}`}
+function weekLabel(mon){const n=Math.round((monOf(TODAY)-mon)/6048e5);if(n===0)return t('thisWeek2');if(n===1)return t('prevWeek');
+  const e=addDays(mon,6);
+  if(CL==='en')return mon.getMonth()===e.getMonth()?`${MN_EN[mon.getMonth()]} ${mon.getDate()} – ${e.getDate()}`:`${MN_EN[mon.getMonth()]} ${mon.getDate()} – ${MN_EN[e.getMonth()]} ${e.getDate()}`;
+  return mon.getMonth()===e.getMonth()?`${mon.getDate()} – ${e.getDate()} thg ${e.getMonth()+1}`:`${mon.getDate()} thg ${mon.getMonth()+1} – ${e.getDate()} thg ${e.getMonth()+1}`}
 function renderHabits(slide){if(sel>TODAY||sel<minDay())setSel(TODAY);
   const mon=monOf(sel),cur=key(mon)===key(monOf(TODAY)),first=key(mon)<=minDay();
   const info=dayInfo(sel);
   hcard.innerHTML=`<div class="hd"><div><div class="ttl" id="ttl"></div><div class="sub">${fmtLong(sel)} · <span id="cnt"></span></div></div>
-  <div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl${isDone(TODAY)?' lit':''}" id="fl" aria-hidden="true">${FLAME}</svg><span class="sv"><b id="sk" class="odo" data-t="${streak()}">${digits(streak())}</b> ngày</span></div><div class="sub">Chuỗi</div></div></div>
-  <div class="wn"><span class="wt" aria-live="polite">${weekLabel(mon)}</span><button type="button" class="wtd" data-w="0"${cur&&sel===TODAY?' hidden':''}><span>Hôm nay</span></button>
-  <button type="button" class="wb" data-w="-1" aria-label="Tuần trước"${first?' disabled':''}>${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="Tuần sau"${cur?' disabled':''}>${ui('chevR')}</button></div>
+  <div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl${isDone(TODAY)?' lit':''}" id="fl" aria-hidden="true">${FLAME}</svg><span class="sv"><b id="sk" class="odo" data-t="${streak()}">${digits(streak())}</b> ${t('daysUnit')}</span></div><div class="sub">${t('streakLabel')}</div></div></div>
+  <div class="wn"><span class="wt" aria-live="polite">${weekLabel(mon)}</span><button type="button" class="wtd" data-w="0"${cur&&sel===TODAY?' hidden':''}><span>${t('today')}</span></button>
+  <button type="button" class="wb" data-w="-1" aria-label="${t('prevWeek')}"${first?' disabled':''}>${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="${t('nextWeek')}"${cur?' disabled':''}>${ui('chevR')}</button></div>
   <div class="wk" id="wk"></div><div class="sec" id="todo"></div><div class="mid" id="mid"></div>
-  <div class="lab" id="dlab"><span>Đã xong (<span id="dc"></span>)</span></div><div class="sec" id="done"></div>`;
-  setT($('#ttl'),titleOf());setT($('#cnt'),`${info.done.length}/${info.total} hoàn thành`);setT($('#dc'),String(info.done.length));
+  <div class="lab" id="dlab"><span>${t('doneOpen')} (<span id="dc"></span>)</span></div><div class="sec" id="done"></div>`;
+  setT($('#ttl'),titleOf());setT($('#cnt'),t('nCompleted',info.done.length,info.total));setT($('#dc'),String(info.done.length));
   const wk=$('#wk');
   for(let i=0;i<7;i++){const d=addDays(mon,i),k=key(d),fut=k>TODAY,c=mk('div','c');
     c.innerHTML=`<div class="l${k===TODAY?' td':''}">${WD[d.getDay()]}</div><div class="day${fut?' future nodv':' can'}" data-key="${k}" ${fut?'':`role="button" tabindex="0" aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}"`}>${fut?pieSvg(1):''}</div>`;
     wk.appendChild(c);const de=$('.day',c);if(!fut)paintDay(de)}
-  if(!S.habits.length)$('#todo').innerHTML='<div class="empty">Chưa có thói quen nào. Bấm “Sửa danh sách” để thêm.</div>';
+  if(!S.habits.length)$('#todo').innerHTML=`<div class="empty">${t('noHabitsYet')}</div>`;
   const snap=sel<TODAY?S.log[sel]?.snap:null;
   for(const h of S.habits){const done=info.done.includes(h.id),hv=(done&&snap&&snap[h.id])?{...h,...snap[h.id]}:h;
     (done?$('#done'):$('#todo')).appendChild(rowEl(hv,done))}
@@ -511,7 +884,7 @@ function goWeek(dir){if(busy||q.length)return;
   const s=Math.sign(monOf(k)-monOf(sel));setSel(k);renderHabits(s||(k>sel?1:-1))}
 function hSections(anim){const t=$('#todo').querySelectorAll('.rw:not(.gone)').length,d=$('#done').querySelectorAll('.rw:not(.gone)').length;
   showSec($('#mid'),t>0&&d>0,anim);showSec($('#dlab'),d>0,anim)}
-function updateHead(){const i=dayInfo(sel);swap($('#ttl'),titleOf());swap($('#cnt'),`${i.done.length}/${i.total} hoàn thành`);swap($('#dc'),String(i.done.length));
+function updateHead(){const i=dayInfo(sel);swap($('#ttl'),titleOf());swap($('#cnt'),t('nCompleted',i.done.length,i.total));swap($('#dc'),String(i.done.length));
   /* react to the streak itself, not to which day was ticked: finishing a past day that grows the streak
      celebrates exactly like finishing today, and breaking it fizzles the same way */
   const fl=$('#fl'),sk=$('#sk'),lit=isDone(TODAY),s1=streak(),s0=+(sk.dataset.t??sk.textContent)||0,ch=fl.classList.contains('lit')!==lit;
@@ -535,7 +908,7 @@ async function hCheck(id){busy=true;const w=$(`#todo .rw[data-id="${id}"]`),row=
   const wp=dayEl.querySelectorAll('.w')[idx];if(wp)wp.classList.add('on');pop(dayEl,1.1);
   if($('#dlab').dataset.v==='0')setT($('#dc'),String(i1.done.length));
   const nw=rowEl(h,true);insertSorted($('#done'),nw);expand(nw);hSections(true);
-  swap($('#cnt'),`${i1.done.length}/${i1.total} hoàn thành`);swap($('#dc'),String(i1.done.length));
+  swap($('#cnt'),t('nCompleted',i1.done.length,i1.total));swap($('#dc'),String(i1.done.length));
   if(i1.done.length>=i1.total){await wait(220);paintDay(dayEl);pop(dayEl,1.14);cheer()}
   updateHead();await wait(120);busy=false;hNext()}
 async function hUncheck(id){busy=true;const w=$(`#done .rw[data-id="${id}"]`),row=w.firstChild,h=hab(id);
@@ -572,12 +945,12 @@ hcard.addEventListener('click',e=>{
 /* bảng chọn icon: ô tìm kiếm + chip nhóm + lưới cuộn gọn; dựng lúc mở để sheet nhẹ */
 function iconPicker(ip,cur){
   const btn=k=>`<button type="button" data-ic="${k}" class="${k===cur?'cur':''}" aria-label="${ILBL[k]}" title="${ILBL[k]}">${svg(k)}</button>`;
-  ip.innerHTML=`<label class="ips">${ui('search')}<input type="search" placeholder="Tìm icon: nước, chạy, sách…" aria-label="Tìm icon" enterkeyhint="search" autocomplete="off"></label>
-    <div class="ipc"><button type="button" class="on" data-c="-1">Tất cả</button>${ICAT.map(([c],i)=>`<button type="button" data-c="${i}">${c}</button>`).join('')}</div><div class="ipg"></div>`;
+  ip.innerHTML=`<label class="ips">${ui('search')}<input type="search" placeholder="${t('searchIconPh')}" aria-label="${t('searchIconLbl')}" enterkeyhint="search" autocomplete="off"></label>
+    <div class="ipc"><button type="button" class="on" data-c="-1">${t('catAll')}</button>${ICAT.map(([c],i)=>`<button type="button" data-c="${i}">${CL==='en'?ICAT_EN[i]:c}</button>`).join('')}</div><div class="ipg"></div>`;
   const g=$('.ipg',ip),q=$('input',ip),chips=$('.ipc',ip);let cat=-1;
-  const draw=()=>{const t=fold(q.value.trim());
-    if(t){const ks=ICONS.filter(k=>t.split(/\s+/).every(w=>IKW[k].includes(w)));g.innerHTML=ks.length?`<div class="ipw">${ks.map(btn).join('')}</div>`:'<p class="ipn">Không tìm thấy icon phù hợp</p>';return}
-    g.innerHTML=ICAT.map(([c,m],i)=>cat<0||cat===i?`${cat<0?`<h4>${c}</h4>`:''}<div class="ipw">${Object.keys(m).map(btn).join('')}</div>`:'').join('')};
+  const draw=()=>{const tq=fold(q.value.trim());
+    if(tq){const ks=ICONS.filter(k=>tq.split(/\s+/).every(w=>IKW[k].includes(w)));g.innerHTML=ks.length?`<div class="ipw">${ks.map(btn).join('')}</div>`:`<p class="ipn">${t('noIconFound')}</p>`;return}
+    g.innerHTML=ICAT.map(([c,m],i)=>cat<0||cat===i?`${cat<0?`<h4>${CL==='en'?ICAT_EN[i]:c}</h4>`:''}<div class="ipw">${Object.keys(m).map(btn).join('')}</div>`:'').join('')};
   q.oninput=()=>{if(q.value&&cat>=0){cat=-1;$$('button',chips).forEach((x,i)=>x.classList.toggle('on',!i));chips.scrollLeft=0}draw();g.scrollTop=0};
   q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();q.blur()}};
   chips.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=+b.dataset.c;q.value='';
@@ -586,15 +959,15 @@ function iconPicker(ip,cur){
 function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON.stringify(draft);
   const dirty=()=>JSON.stringify(draft)!==orig;
   openSheet(pn=>{pn.classList.add('he');shGuard=dirty;
-    pn.innerHTML=`<div class="hh"><button class="hx" id="cxl" type="button">Huỷ</button><h2>Thói quen của bạn</h2><button class="hs" id="okS" type="button">Lưu</button></div>
-    <div class="hb"><p class="m">Giữ ${ui('grip')} và kéo để sắp xếp, bấm icon để đổi. Thay đổi áp dụng từ hôm nay.</p><div id="el" role="list"></div>
-    <button class="add" id="addH" type="button">${ui('plus')}Thêm thói quen</button>
-    <button class="wipe" id="wipe" type="button">${ui('trash')}<span>Xoá toàn bộ lịch sử đánh dấu</span></button></div>`;
+    pn.innerHTML=`<div class="hh"><button class="hx" id="cxl" type="button">${t('btnCancel')}</button><h2>${t('yourHabits')}</h2><button class="hs" id="okS" type="button">${t('btnSave')}</button></div>
+    <div class="hb"><p class="m">${t('dragHint',ui('grip'))}</p><div id="el" role="list"></div>
+    <button class="add" id="addH" type="button">${ui('plus')}${t('addHabit')}</button>
+    <button class="wipe" id="wipe" type="button">${ui('trash')}<span>${t('wipeHistory')}</span></button></div>`;
     const el=$('#el',pn),body=$('.hb',pn);
     const idx=id=>draft.findIndex(h=>h.id===id);
     const disarm=except=>$$('.rm.arm',el).forEach(b=>{if(b!==except)b.classList.remove('arm')});
     const row=h=>{const r=mk('div','er');r.dataset.id=h.id;r.setAttribute('role','listitem');
-      r.innerHTML=`<div class="erw"><button class="gr" type="button" aria-label="Kéo để sắp xếp, hoặc dùng phím mũi tên lên xuống">${ui('grip')}</button><button class="ic" type="button" aria-label="Đổi icon" aria-expanded="false">${svg(h.i)}</button><div class="f"><input class="t1" maxlength="60" placeholder="Tên thói quen" aria-label="Tên thói quen" enterkeyhint="next" autocomplete="off"><input class="s2" maxlength="60" placeholder="Ghi chú (tuỳ chọn)" aria-label="Ghi chú" enterkeyhint="done" autocomplete="off"></div><button class="rm" type="button" aria-label="Xoá thói quen">${ui('trash')}<span>Xoá</span></button></div>
+      r.innerHTML=`<div class="erw"><button class="gr" type="button" aria-label="${t('dragHandleAria')}">${ui('grip')}</button><button class="ic" type="button" aria-label="${t('changeIconAria')}" aria-expanded="false">${svg(h.i)}</button><div class="f"><input class="t1" maxlength="60" placeholder="${t('habitNamePh')}" aria-label="${t('habitNamePh')}" enterkeyhint="next" autocomplete="off"><input class="s2" maxlength="60" placeholder="${t('habitNoteOptPh')}" aria-label="${t('habitNoteAria')}" enterkeyhint="done" autocomplete="off"></div><button class="rm" type="button" aria-label="${t('deleteHabitAria')}">${ui('trash')}<span>${t('btnDelete')}</span></button></div>
       <div class="ip"></div>`;
       const t1=$('.t1',r),s2=$('.s2',r),ic=$('.erw .ic',r),ip=$('.ip',r),rm=$('.rm',r);
       t1.value=h.t;s2.value=h.s||'';
@@ -649,9 +1022,9 @@ function openHabitEditor(){const draft=S.habits.map(h=>({...h}));const orig=JSON
     $('#addH',pn).onclick=()=>{const h={id:'h'+uid(),t:'',s:'',i:ICONS[draft.length%ICONS.length]};draft.push(h);const r=row(h);el.appendChild(r);
       $('.t1',r).focus();r.scrollIntoView({block:'nearest',behavior:RM?'auto':'smooth'})};
     $('#cxl',pn).onclick=()=>closeSheet();
-    let armed=false;$('#wipe',pn).onclick=e=>{const b=e.currentTarget;if(!armed){armed=true;b.classList.add('arm');$('span',b).textContent='Bấm lần nữa để xác nhận xoá lịch sử';return}hap('warn');S.log={};save();closeSheet(true);renderHabits()};
+    let armed=false;$('#wipe',pn).onclick=e=>{const b=e.currentTarget;if(!armed){armed=true;b.classList.add('arm');$('span',b).textContent=t('wipeHistoryConfirm');return}hap('warn');S.log={};save();closeSheet(true);renderHabits()};
     $('#okS',pn).onclick=()=>{hap('ok');S.habits=draft.filter(h=>h.t.trim()).map(h=>({id:h.id,t:h.t.trim(),s:(h.s||'').trim(),i:h.i}));
-      const L=S.log[TODAY];if(L)setLog(TODAY,L.done.filter(hab));save();closeSheet(true);renderHabits()}},null,'Sửa thói quen')}
+      const L=S.log[TODAY];if(L)setLog(TODAY,L.done.filter(hab));save();closeSheet(true);renderHabits()}},null,t('editHabits'))}
 $('#editBtn').onclick=()=>{if(!busy&&!q.length)openHabitEditor()};
 
 /* ================= TASKS ================= */
@@ -663,7 +1036,7 @@ let tMon=key(monOf(TODAY)),tDay=null,tBuilt='';
 const TW_MAX=52;
 const twOff=()=>Math.round((fromKey(tMon)-monOf(TODAY))/6048e5);
 const twDays=()=>{const m=fromKey(tMon);return[0,1,2,3,4,5,6].map(i=>key(addDays(m,i)))};
-function twLabel(){const n=twOff();return n===1?'Tuần sau':weekLabel(fromKey(tMon))}
+function twLabel(){const n=twOff();return n===1?t('nextWeek'):weekLabel(fromKey(tMon))}
 function dayStat(k){const ts=S.tasks.filter(t=>t.due===k),done=ts.filter(t=>t.done).length,open=ts.length-done;
   return{k,ts,n:ts.length,done,over:k<TODAY?open:0,left:k<TODAY?0:open}}
 function wkStats(){const st=twDays().map(dayStat),z={n:0,done:0,over:0,left:0};for(const d of st)for(const f in z)z[f]+=d[f];return{st,...z}}
@@ -672,24 +1045,24 @@ function tStats(){if(tV==='w'){const w=wkStats();return{open:w.n-w.done,doneT:w.
   const open=S.tasks.filter(t=>!t.done);const dueNow=open.filter(t=>t.due&&t.due<=TODAY).length,doneT=S.tasks.filter(t=>t.done&&isTodayTs(t.doneAt)).length;return{open:open.length,dueNow,doneT,total:dueNow+doneT}}
 function taskRow(t){const w=mk('div','rw');w.dataset.id=t.id;
   const r=mk('div','row task'+(t.done?' on dn':''));r.tabIndex=0;r.setAttribute('role','button');
-  r.innerHTML=`<div class="ic">${t.subs.length&&!t.done?miniRing(t):TICON}</div><div class="tx"><div class="t"></div><div class="s meta"></div></div><button class="cb" type="button" aria-label="${t.done?'Bỏ hoàn thành':'Hoàn thành'}">${CHK}</button>`;
-  $('.t',r).textContent=t.t;r.setAttribute('aria-label','Mở: '+t.t);
+  r.innerHTML=`<div class="ic">${t.subs.length&&!t.done?miniRing(t):TICON}</div><div class="tx"><div class="t"></div><div class="s meta"></div></div><button class="cb" type="button" aria-label="${t.done?tr('undoComplete'):tr('complete')}">${CHK}</button>`;
+  $('.t',r).textContent=t.t;r.setAttribute('aria-label',tr('openTaskAria',t.t));
   const m=$('.meta',r),add=(icon,txt,cls)=>{const s=mk('span',cls||'',icon?ui(icon):'');s.append(txt);m.append(s)};
-  if(t.done)add('check',t.doneAt?('Xong '+(isTodayTs(t.doneAt)?hm(new Date(t.doneAt)):fmtWhen(t.doneAt))):'Đã xong');
+  if(t.done)add('check',t.doneAt?tr('doneAtToday',isTodayTs(t.doneAt)?hm(new Date(t.doneAt)):fmtWhen(t.doneAt)):tr('doneNoTime'));
   else if(t.due)add('cal',dueLabel(t.due),t.due<TODAY?'over':'');
   if(t.subs.length)add('sub',`${t.subs.filter(s=>s.done).length}/${t.subs.length}`);
   if(t.files.length)add('clip',String(t.files.length));
   if(t.rem&&!t.done)add('bell',hm(new Date(t.rem)));
   if(!m.childNodes.length&&t.d)add('',t.d.split('\n')[0]);
-  if(!m.childNodes.length)add('','Chưa đặt hạn');
-  const x=mk('button','tdel',ui('trash')+'<span>Xoá</span>');x.type='button';x.tabIndex=-1;x.setAttribute('aria-label','Xoá: '+t.t);
+  if(!m.childNodes.length)add('',tr('noDueDate'));
+  const x=mk('button','tdel',ui('trash')+'<span>'+tr('btnDelete')+'</span>');x.type='button';x.tabIndex=-1;x.setAttribute('aria-label',tr('deleteTaskAria',t.t));
   w.append(r,x);return w}
 function renderTasks(){
-  if(!$('#tRing',tcard)){tcard.innerHTML=`<div class="hd"><div><div class="ttl">Việc cần làm</div><div class="sub"><span id="tDate"></span> · <span id="tSub"></span></div></div><div class="ring pie" id="tRing" role="img">${pieSvg(1)}</div></div>
-    <div class="seg cseg tseg" role="group" aria-label="Chế độ xem công việc"><button type="button" data-tv="d"><span>Hôm nay</span></button><button type="button" data-tv="w"><span>Tuần</span></button></div>
+  if(!$('#tRing',tcard)){tcard.innerHTML=`<div class="hd"><div><div class="ttl">${t('todoHeader')}</div><div class="sub"><span id="tDate"></span> · <span id="tSub"></span></div></div><div class="ring pie" id="tRing" role="img">${pieSvg(1)}</div></div>
+    <div class="seg cseg tseg" role="group" aria-label="${t('viewModeAria')}"><button type="button" data-tv="d"><span>${t('today')}</span></button><button type="button" data-tv="w"><span>${t('thisWeek')}</span></button></div>
     <div id="tWk"></div>
     <div class="mid" style="margin-top:16px"></div><div id="tList"></div><div class="mid" id="tMid"></div>
-    <button class="lab exp" id="tDlab" type="button" aria-expanded="false"><span>Đã hoàn thành (<span id="tDc"></span>)</span>${ui('chevR')}</button><div class="sec" id="tDone"></div>`;
+    <button class="lab exp" id="tDlab" type="button" aria-expanded="false"><span>${t('doneGroup')} (<span id="tDc"></span>)</span>${ui('chevR')}</button><div class="sec" id="tDone"></div>`;
     tcard.addEventListener('click',onTaskClick)}
   for(const b of $$('[data-tv]',tcard)){const on=b.dataset.tv===tV;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   if(tV==='w'&&(twOff()<-TW_MAX||twOff()>TW_MAX)){tMon=key(monOf(TODAY));tDay=null}
@@ -698,25 +1071,25 @@ function renderTasks(){
 /* ---- xem theo tuần: thanh chuyển tuần + biểu đồ cột chồng (đã xong / còn lại / quá hạn) theo ngày đến hạn ---- */
 function buildWeek(slide){const W=$('#tWk'),id=tMon;if(tBuilt===id&&!slide){updWeek();return}
   const cur=twOff()===0,days=twDays();
-  W.innerHTML=`<div class="wn"><span class="wt" aria-live="polite">${twLabel()}</span><button type="button" class="wtd" data-w="0"${cur&&!tDay?' hidden':''}><span>Hôm nay</span></button>
-    <button type="button" class="wb" data-w="-1" aria-label="Tuần trước"${twOff()<=-TW_MAX?' disabled':''}>${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="Tuần sau"${twOff()>=TW_MAX?' disabled':''}>${ui('chevR')}</button></div>
-    <div class="tch" id="tch" role="group" aria-label="Biểu đồ hạn công việc trong tuần">${days.map(k=>{const d=fromKey(k);
+  W.innerHTML=`<div class="wn"><span class="wt" aria-live="polite">${twLabel()}</span><button type="button" class="wtd" data-w="0"${cur&&!tDay?' hidden':''}><span>${t('today')}</span></button>
+    <button type="button" class="wb" data-w="-1" aria-label="${t('prevWeek')}"${twOff()<=-TW_MAX?' disabled':''}>${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="${t('nextWeek')}"${twOff()>=TW_MAX?' disabled':''}>${ui('chevR')}</button></div>
+    <div class="tch" id="tch" role="group" aria-label="${t('weekChartAria')}">${days.map(k=>{const d=fromKey(k);
       return`<button type="button" class="tcb${k===TODAY?' td':''}${k<TODAY?' past':''}" data-key="${k}"><span class="tcn"></span><span class="tcs"><i class="d"></i><i class="l"></i><i class="o"></i></span><span class="tcl">${WD[d.getDay()]}</span><span class="tcd">${d.getDate()}</span></button>`}).join('')}</div>
-    <div class="tlg" aria-live="polite"><span class="tlt"></span><span><i class="d"></i>Đã xong <b data-f="done"></b></span><span><i class="l"></i>Còn lại <b data-f="left"></b></span><span><i class="o"></i>Quá hạn <b data-f="over"></b></span></div>`;
+    <div class="tlg" aria-live="polite"><span class="tlt"></span><span><i class="d"></i>${t('doneLegend')} <b data-f="done"></b></span><span><i class="l"></i>${t('leftLegend')} <b data-f="left"></b></span><span><i class="o"></i>${t('overdueLegend')} <b data-f="over"></b></span></div>`;
   tBuilt=id;const grow=!RM;updWeek(grow);
   if(slide&&!RM){const o={duration:420,easing:E};$('#tch').animate([{transform:`translateX(${slide*36}px)`,opacity:0},{transform:'none',opacity:1}],o);
     $('.wt',W).animate([{transform:`translateX(${slide*12}px)`,opacity:0},{transform:'none',opacity:1}],o)}}
 function updWeek(grow){const W=$('#tWk');if(!$('#tch',W))return;const w=wkStats(),H=88,mx=Math.max(3,...w.st.map(d=>d.n));
   for(const d of w.st){const b=$(`.tcb[data-key="${d.k}"]`,W);if(!b)continue;const dt=fromKey(d.k),sel=tDay===d.k;
     b.classList.toggle('sel',sel);b.setAttribute('aria-pressed',sel);
-    b.setAttribute('aria-label',`${WL[dt.getDay()]} ${dt.getDate()}/${dt.getMonth()+1}: `+(d.n?[`${d.n} việc`,d.done&&`${d.done} đã xong`,d.left&&`${d.left} còn lại`,d.over&&`${d.over} quá hạn`].filter(Boolean).join(', '):'không có việc đến hạn'));
+    b.setAttribute('aria-label',`${WL[dt.getDay()]} ${dt.getDate()}/${dt.getMonth()+1}: `+(d.n?[t('nTasks',d.n),d.done&&t('nDone',d.done),d.left&&t('nLeft',d.left),d.over&&t('nOverdue',d.over)].filter(Boolean).join(', '):t('noDueToday')));
     $('.tcn',b).textContent=d.n||'';const segs=$$('.tcs i',b),vals=[d.done,d.left,d.over];$('.tcs',b).classList.toggle('e',!d.n);
     let below=false;segs.forEach((g,i)=>{const h=vals[i]?Math.max(6,vals[i]/mx*H-(below?2:0)):0;const mb=vals[i]&&below?'2px':'0px';
       if(grow){g.style.transition='none';g.style.height='0px';g.style.marginBottom='0px';g.offsetHeight;g.style.transition='';
         g.style.transitionDelay=(70+[...b.parentNode.children].indexOf(b)*35)+'ms'}else g.style.transitionDelay='';
       const apply=()=>{g.style.height=h+'px';g.style.marginBottom=mb};grow?requestAnimationFrame(()=>requestAnimationFrame(apply)):apply();if(vals[i])below=true})}
   const src=tDay?w.st.find(d=>d.k===tDay)||w:w;
-  $('.tlt',W).textContent=tDay?fmtShort(tDay):'Cả tuần';for(const f of['done','left','over'])$(`[data-f="${f}"]`,W).textContent=src[f];
+  $('.tlt',W).textContent=tDay?fmtShort(tDay):t('wholeWeek');for(const f of['done','left','over'])$(`[data-f="${f}"]`,W).textContent=src[f];
   $('.tlg',W).querySelector('[data-f="over"]').parentNode.hidden=!src.over&&(tDay?tDay>=TODAY:twOff()>0);
   const td=$('.wtd',W);if(td)td.hidden=twOff()===0&&!tDay}
 function goTW(dir){if(tbusy)return;let n=dir?twOff()+dir:0;n=Math.max(-TW_MAX,Math.min(TW_MAX,n));const k=key(addDays(monOf(TODAY),7*n));
@@ -726,37 +1099,37 @@ function renderWeekList(L){const days=twDays(),cur=twOff()===0;let any=false;
   const group=(g,label,items,right,cls)=>{const gr=mk('div','grp');gr.dataset.g=g;gr.innerHTML=`<div class="lab"><span class="${cls||''}"></span><span>${right}</span></div><div class="gl"></div>`;
     $('.lab span',gr).textContent=label;items.forEach(t=>$('.gl',gr).append(taskRow(t)));L.append(gr);any=true};
   const ord=(a,b)=>(a.done-b.done)||(a.done?(b.doneAt||0)-(a.doneAt||0):(a.rem||'').localeCompare(b.rem||'')||a.c-b.c);
-  if(cur&&!tDay){const old=S.tasks.filter(t=>!t.done&&t.due&&t.due<tMon).sort((a,b)=>a.due.localeCompare(b.due));if(old.length)group('over','Trễ từ tuần trước',old,old.length,'over')}
+  if(cur&&!tDay){const old=S.tasks.filter(t=>!t.done&&t.due&&t.due<tMon).sort((a,b)=>a.due.localeCompare(b.due));if(old.length)group('over',tr('overdueFromLastWeek'),old,old.length,'over')}
   for(const k of tDay?[tDay]:days){const ts=S.tasks.filter(t=>t.due===k).sort(ord);if(!ts.length)continue;const d=fromKey(k),dn=ts.filter(t=>t.done).length;
-    group(k,`${WL[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}${k===TODAY?' · Hôm nay':''}`,ts,`${dn}/${ts.length}`,ts.some(t=>!t.done)&&k<TODAY?'over':'')}
-  if(!any)L.innerHTML=`<div class="empty">${tDay?'Không có việc nào đến hạn ngày này.':'Không có việc nào đến hạn trong tuần này.'}</div>`;
+    group(k,`${WL[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}${k===TODAY?' · '+tr('today'):''}`,ts,`${dn}/${ts.length}`,ts.some(t=>!t.done)&&k<TODAY?'over':'')}
+  if(!any)L.innerHTML=`<div class="empty">${tDay?tr('noDueThisDay'):tr('noDueThisWeek')}</div>`;
   const nd=S.tasks.filter(t=>!t.done&&!t.due).length;
-  if(nd&&!tDay){const b=mk('button','tnd');b.type='button';b.textContent=`${nd} việc chưa đặt hạn · xem ở Hôm nay`;L.append(b)}}
-function subText(s){if(s.week)return s.total?`${s.doneT}/${s.total} việc xong`:'Chưa có việc đến hạn';return s.total?`${s.doneT}/${s.total} việc hôm nay`:(s.open?`${s.open} việc đang mở`:'Không có việc nào')}
-function updateTaskHead(anim){const s=tStats(),r=$('#tRing');(anim?swap:setT)($('#tSub'),subText(s));setPieRing(r,s.doneT,s.total);r.setAttribute('aria-label',`Đã xong ${s.doneT} trên ${s.total} việc ${s.week?'trong tuần':'hôm nay'}`);if(tV==='w')updWeek()}
+  if(nd&&!tDay){const b=mk('button','tnd');b.type='button';b.textContent=tr('nUnscheduled',nd);L.append(b)}}
+function subText(s){if(s.week)return s.total?t('nDoneOfTotal',s.doneT,s.total):t('noDueYet');return s.total?t('nDoneToday',s.doneT,s.total):(s.open?t('nOpen',s.open):t('noTasks'))}
+function updateTaskHead(anim){const s=tStats(),r=$('#tRing');(anim?swap:setT)($('#tSub'),subText(s));setPieRing(r,s.doneT,s.total);r.setAttribute('aria-label',t('doneOfTotalAria',s.doneT,s.total,s.week));if(tV==='w')updWeek()}
 /* màn trống tab Công việc: minh hoạ + nút tạo lớn + vài việc mẫu bấm là thêm luôn */
-const QADD=['Họp','Mua đồ','Gọi điện'];
-function taskEmptyState(){const e=mk('div','tempty');
-  e.innerHTML=`<div class="ti">${ui('task')}</div><b>Chưa có công việc nào</b><span>Thêm việc đầu tiên để bắt đầu quản lý ngày của bạn.</span>
-    <button class="btn ok" id="tAddFirst" type="button">${ui('plus')}Tạo công việc đầu tiên</button>
-    <div class="tqal">Hoặc thêm nhanh</div>
-    <div class="tqr">${QADD.map(t=>`<button class="chip" type="button" data-qt="${t}">${t}</button>`).join('')}</div>`;
+const QADD_VI=['Họp','Mua đồ','Gọi điện'],QADD_EN=['Meeting','Shopping','Call'];
+function taskEmptyState(){const e=mk('div','tempty');const QADD=CL==='en'?QADD_EN:QADD_VI;
+  e.innerHTML=`<div class="ti">${ui('task')}</div><b>${t('noTasksYet')}</b><span>${t('noTasksYetSub')}</span>
+    <button class="btn ok" id="tAddFirst" type="button">${ui('plus')}${t('createFirstTask')}</button>
+    <div class="tqal">${t('orQuickAdd')}</div>
+    <div class="tqr">${QADD.map(x=>`<button class="chip" type="button" data-qt="${x}">${x}</button>`).join('')}</div>`;
   return e}
-function addQuickTask(title){const d=blankTask(TODAY);d.t=title;S.tasks.push(d);save();hap('ok');toast('Đã thêm: '+title,'check');afterSave(d.id)}
+function addQuickTask(title){const d=blankTask(TODAY);d.t=title;S.tasks.push(d);save();hap('ok');toast(t('quickAddedToast',title),'check');afterSave(d.id)}
 function renderTaskList(){const L=$('#tList'),D=$('#tDone');L.innerHTML='';D.innerHTML='';sxOpen=null;
   if(tV==='w'){renderWeekList(L);showSec($('#tMid'),false,false);showSec($('#tDlab'),false,false);return}
   const open=S.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.c-b.c);
   const tm=tomorrow();
-  const G=[['over','Quá hạn',t=>t.due&&t.due<TODAY],['today','Hôm nay',t=>t.due===TODAY],['tom','Ngày mai',t=>t.due===tm],['later','Sắp tới',t=>t.due&&t.due>tm],['none','Chưa đặt hạn',t=>!t.due]];
+  const G=[['over',tr('overdueLegend'),t=>t.due&&t.due<TODAY],['today',tr('today'),t=>t.due===TODAY],['tom',tr('tomorrow'),t=>t.due===tm],['later',tr('later'),t=>t.due&&t.due>tm],['none',tr('noDueDate'),t=>!t.due]];
   for(const[g,label,f]of G){const items=open.filter(f);if(!items.length)continue;
     const gr=mk('div','grp');gr.dataset.g=g;gr.innerHTML=`<div class="lab"><span class="${g==='over'?'over':''}">${label}</span><span>${items.length}</span></div><div class="gl"></div>`;
     items.forEach(t=>$('.gl',gr).append(taskRow(t)));L.append(gr)}
-  if(!open.length){if(S.tasks.length)L.innerHTML='<div class="empty">Không còn việc nào. Tuyệt!</div>';else L.append(taskEmptyState())}
+  if(!open.length){if(S.tasks.length)L.innerHTML=`<div class="empty">${tr('allTasksDone')}</div>`;else L.append(taskEmptyState())}
   const done=S.tasks.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   setT($('#tDc'),String(done.length));
   const lab=$('#tDlab');lab.classList.toggle('open',doneOpen);lab.setAttribute('aria-expanded',String(doneOpen));
   if(doneOpen){(showAllDone?done:done.slice(0,5)).forEach(t=>D.append(taskRow(t)));
-    if(done.length>5){const mb=mk('button','tmore');mb.type='button';mb.id='tMore';mb.textContent=showAllDone?'Thu gọn':`Xem tất cả (${done.length})`;D.append(mb)}}
+    if(done.length>5){const mb=mk('button','tmore');mb.type='button';mb.id='tMore';mb.textContent=showAllDone?tr('collapse'):tr('viewAllN',done.length);D.append(mb)}}
   showSec($('#tMid'),open.length>0&&done.length>0,false);showSec($('#tDlab'),done.length>0,false)}
 function onTaskClick(e){const sx=e.target.closest('.rw>.tdel');if(sx){askDelTask(sx.parentNode.dataset.id);return}
   if(Date.now()-(tcard._sx||0)<350)return;   // vừa vuốt hoặc vừa chạm để đóng nút Xoá: không mở việc
@@ -800,7 +1173,7 @@ function sxClose(w=sxOpen){if(!w)return;w.classList.remove('sxd','sxf');sxSet(w,
     if(open){G.w.classList.remove('sxf');sxSet(G.w,-SXW);if(!G.base)hap('sel');sxOpen=G.w}else sxClose(G.w)};
   tcard.addEventListener('pointerup',e=>end(e));tcard.addEventListener('pointercancel',e=>end(e,true))}
 /* hộp xác nhận dùng chung: trả về Promise<boolean>. Esc, chạm ra ngoài hoặc Huỷ = không xoá; mặc định focus vào Huỷ */
-function confirmBox({title,msg,ok='Xoá',cancel='Huỷ'}){return new Promise(res=>{const lastF=document.activeElement;
+function confirmBox({title,msg,ok=t('btnDelete'),cancel=t('btnCancel')}){return new Promise(res=>{const lastF=document.activeElement;
   const o=mk('div','cf');o.innerHTML=`<div class="cf-b" role="alertdialog" aria-modal="true" aria-labelledby="cfT" aria-describedby="cfP">
     <div class="cf-i">${ui('trash')}</div><h3 id="cfT"></h3><p id="cfP"></p><div class="cf-a"><button type="button" class="btn no" data-c="0"></button><button type="button" class="btn cfd" data-c="1"></button></div></div>`;
   $('#cfT',o).textContent=title;$('#cfP',o).textContent=msg;$('[data-c="0"]',o).textContent=cancel;$('[data-c="1"]',o).textContent=ok;
@@ -812,18 +1185,18 @@ function confirmBox({title,msg,ok='Xoá',cancel='Huỷ'}){return new Promise(res
     else if(e.key==='Tab'){e.preventDefault();(document.activeElement===bs[0]?bs[1]:bs[0]).focus()}};
   document.addEventListener('keydown',key,true);
   o.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)done(b.dataset.c==='1');else if(!e.target.closest('.cf-b'))done(false)})})}
-async function askDelTask(id,full){const t=S.tasks.find(x=>x.id===id);if(!t)return;
+async function askDelTask(id,full){const tk=S.tasks.find(x=>x.id===id);if(!tk)return;
   const w0=$(`#tcard .rw[data-id="${id}"]`);if(w0&&!full){w0.classList.remove('sxf');sxSet(w0,-SXW);sxOpen=w0}
-  const extra=[t.subs.length&&`${t.subs.length} tác vụ con`,t.files.length&&`${t.files.length} tệp đính kèm`].filter(Boolean).join(' và ');
-  const ok=await confirmBox({title:'Xoá công việc này?',msg:`“${t.t}”${extra?' cùng '+extra:''} sẽ bị xoá và không thể khôi phục.`});
+  const extra=[tk.subs.length&&t('nSubtasks',tk.subs.length),tk.files.length&&t('nFiles',tk.files.length)].filter(Boolean).join(CL==='en'?' and ':' và ');
+  const ok=await confirmBox({title:t('deleteTaskQ'),msg:t('deleteTaskMsg',tk.t,extra)});
   const w=$(`#tcard .rw[data-id="${id}"]`);
   if(!ok||!S.tasks.some(x=>x.id===id)){if(w)sxClose(w);return}
   if(tbusy)await wait(400);tbusy=true;
-  try{S.tasks=S.tasks.filter(x=>x.id!==id);t.files.forEach(f=>fdel(f.id));save();
+  try{S.tasks=S.tasks.filter(x=>x.id!==id);tk.files.forEach(f=>fdel(f.id));save();
     if(w){w.classList.add('gone');w.classList.remove('sxd');sxOpen=null;
       if(!RM){w.classList.add('sxf');sxSet(w,-w.clientWidth-20);await wait(200)}
       const grp=w.closest('.grp'),tgt=grp&&grp.querySelectorAll('.rw').length===1?grp:w;await collapse(tgt,280)}
-    updateTaskHead(true);renderTaskList();toast('Đã xoá công việc','trash')}finally{tbusy=false}}
+    updateTaskHead(true);renderTaskList();toast(t('taskDeleted'),'trash')}finally{tbusy=false}}
 /* xong một việc: đổi câu động lực; vòng tròn vừa đầy (hết việc đến hạn hôm nay, hoặc cả tuần khi xem Tuần) thì icon bay */
 function taskCheer(){const s=tStats();if(s.total>0&&s.doneT>=s.total)cheer(MOTS.task);else motSet(true,MOTS.task)}
 async function taskToggle(id){if(tbusy)return;const t=S.tasks.find(x=>x.id===id);if(!t)return;tbusy=true;
@@ -864,34 +1237,34 @@ function pick({mode,value,due}){return new Promise(resolve=>{
   if(value){selK=value.slice(0,10);if(dt){H=+value.slice(11,13);M=Math.round(+value.slice(14,16)/5)*5;if(M===60){M=55}}}
   else if(dt){selK=due&&due>=TODAY?due:TODAY;if(selK===TODAY){const n=new Date(now.getTime()+60*60e3);H=n.getHours();M=0;if(H<now.getHours()){selK=tomorrow();H=8}}}
   let vy,vm;{const b=fromKey(selK||TODAY);vy=b.getFullYear();vm=b.getMonth()}
-  const ov=mk('div','pk');ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label',dt?'Chọn giờ nhắc':'Chọn ngày');
+  const ov=mk('div','pk');ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label',dt?t('pkChooseTime'):t('pkChooseDate'));
   const quick=[];
-  if(dt){const r=new Date(now.getTime()+60*60e3);r.setMinutes(Math.ceil(r.getMinutes()/5)*5,0,0);quick.push(['Sau 1 giờ',toK(r)]);
-    if(now.getHours()<19)quick.push(['Tối nay 20:00',TODAY+'T20:00']);
-    quick.push(['Sáng mai 08:00',tomorrow()+'T08:00']);
+  if(dt){const r=new Date(now.getTime()+60*60e3);r.setMinutes(Math.ceil(r.getMinutes()/5)*5,0,0);quick.push([t('pkIn1h'),toK(r)]);
+    if(now.getHours()<19)quick.push([t('pkTonight'),TODAY+'T20:00']);
+    quick.push([t('pkTomorrowAM'),tomorrow()+'T08:00']);
     if(due&&due>tomorrow())quick.push([`${WD[fromKey(due).getDay()]} ${fromKey(due).getDate()}/${fromKey(due).getMonth()+1}, 08:00`,due+'T08:00']);
-    else quick.push(['Thứ Hai 08:00',nextMon()+'T08:00'])}
-  else quick.push(['Hôm nay',TODAY],['Ngày mai',tomorrow()],['Cuối tuần',key(addDays(fromKey(TODAY),(6-fromKey(TODAY).getDay()+7)%7||7))],['Tuần tới',nextMon()]);
-  ov.innerHTML=`<div class="pkp"><div class="pkh"><h3>${dt?'Nhắc tôi lúc':'Chọn ngày'}</h3><button class="xb" type="button" data-a="x" aria-label="Đóng">${ui('x')}</button></div>
+    else quick.push([t('pkMonAM'),nextMon()+'T08:00'])}
+  else quick.push([t('today'),TODAY],[t('tomorrow'),tomorrow()],[t('pkWeekend'),key(addDays(fromKey(TODAY),(6-fromKey(TODAY).getDay()+7)%7||7))],[t('pkNextWeek'),nextMon()]);
+  ov.innerHTML=`<div class="pkp"><div class="pkh"><h3>${dt?t('pkRemindAt'):t('pkChooseDate')}</h3><button class="xb" type="button" data-a="x" aria-label="${t('pkClose')}">${ui('x')}</button></div>
     <div class="qk">${quick.map((q,i)=>`<button type="button" class="chip" data-q="${i}"></button>`).join('')}</div>
-    <div class="mh"><button type="button" class="nv" data-a="prev" aria-label="Tháng trước">${ui('chev')}</button><div class="mt" aria-live="polite"></div><button type="button" class="nv" data-a="next" aria-label="Tháng sau">${ui('chevR')}</button></div>
-    <div class="dow">${['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cg" role="grid"></div>
-    ${dt?`<div class="tm"><span class="tml">${ui('clock')}Giờ</span><div class="whw"><div class="wh" data-w="h" aria-label="Giờ"></div><b>:</b><div class="wh" data-w="m" aria-label="Phút"></div></div></div>`:''}
+    <div class="mh"><button type="button" class="nv" data-a="prev" aria-label="${t('pkPrevMonth')}">${ui('chev')}</button><div class="mt" aria-live="polite"></div><button type="button" class="nv" data-a="next" aria-label="${t('pkNextMonth')}">${ui('chevR')}</button></div>
+    <div class="dow">${(CL==='en'?['Mo','Tu','We','Th','Fr','Sa','Su']:['T2','T3','T4','T5','T6','T7','CN']).map(x=>`<span>${x}</span>`).join('')}</div><div class="cg" role="grid"></div>
+    ${dt?`<div class="tm"><span class="tml">${ui('clock')}${t('pkHour')}</span><div class="whw"><div class="wh" data-w="h" aria-label="${t('pkHour')}"></div><b>:</b><div class="wh" data-w="m" aria-label="${t('pkMinute')}"></div></div></div>`:''}
     <div class="pks" id="pkS"></div>
-    <div class="pkf"><button type="button" class="btn no" data-a="clr">${dt?'Bỏ nhắc':'Bỏ ngày'}</button><span class="sp"></span><button type="button" class="btn ok" data-a="ok">Xong</button></div></div>`;
+    <div class="pkf"><button type="button" class="btn no" data-a="clr">${dt?t('pkClearRem'):t('pkClearDate')}</button><span class="sp"></span><button type="button" class="btn ok" data-a="ok">${t('btnDone')}</button></div></div>`;
   $$('[data-q]',ov).forEach(b=>b.textContent=quick[+b.dataset.q][0]);
   document.body.append(ov);requestAnimationFrame(()=>ov.classList.add('open'));
   const cg=$('.cg',ov),S2=$('#pkS',ov),okB=$('[data-a=ok]',ov);
   const result=()=>dt?(selK?`${selK}T${pad(H)}:${pad(M)}`:null):selK;
   const close=v=>{ov.classList.remove('open');window.removeEventListener('keydown',onKey,true);setTimeout(()=>ov.remove(),260);resolve(v)};
   if(!dt)okB.hidden=true;
-  const summary=()=>{if(!dt){S2.textContent='Chạm vào một ngày để chọn';S2.classList.add('hn');return}
-    if(!selK){S2.textContent=dt?'Chọn ngày và giờ':'Chưa chọn ngày';okB.disabled=true;return}
+  const summary=()=>{if(!dt){S2.textContent=t('pkTapDate');S2.classList.add('hn');return}
+    if(!selK){S2.textContent=dt?t('pkPickDateTime'):t('pkNoDate');okB.disabled=true;return}
     const d=fromKey(selK),past=dt&&new Date(result()).getTime()<Date.now();
-    S2.textContent=`${WL[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`+(dt?` · ${pad(H)}:${pad(M)}`:'')+(past?' · đã qua':'');
+    S2.textContent=(CL==='en'?`${WL[d.getDay()]}, ${MN_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`:`${WL[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`)+(dt?` · ${pad(H)}:${pad(M)}`:'')+(past?t('pkPast'):'');
     S2.classList.toggle('bad',past);okB.disabled=past};
   const drawCal=(dir)=>{const first=new Date(vy,vm,1),off=(first.getDay()+6)%7,dim=new Date(vy,vm+1,0).getDate(),rows=Math.ceil((off+dim)/7);
-    $('.mt',ov).textContent=`Tháng ${vm+1}, ${vy}`;let h='';
+    $('.mt',ov).textContent=t('pkMonthYear',vm+1,vy);let h='';
     for(let i=0;i<rows*7;i++){const d=new Date(vy,vm,1-off+i),k=key(d),out=d.getMonth()!==vm,dis=dt&&k<TODAY;
       h+=`<button type="button" class="dc${out?' out':''}${k===TODAY?' td':''}${k===selK?' sel':''}" data-k="${k}"${dis?' disabled':''} aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}" aria-pressed="${k===selK}">${d.getDate()}</button>`}
     cg.innerHTML=h;if(dir&&!RM)cg.animate([{transform:`translateX(${dir*28}px)`,opacity:0},{transform:'none',opacity:1}],{duration:240,easing:E});summary()};
@@ -924,14 +1297,14 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
   openSheet(pn=>{pn.classList.add('tf');
     /* unsaved input: a swipe-down or backdrop tap nudges instead of discarding (Huỷ / ✕ still close) */
     shGuard=()=>!committed&&(ex?JSON.stringify(d)!==JSON.stringify(ex):!!(d.t.trim()||(d.d||'').trim()||d.subs.length||d.files.length||$('#fSubIn',pn)?.value.trim()));
-    const draw=()=>{pn.innerHTML=`<div class="th"><div class="tw"><textarea id="fT" rows="1" maxlength="200" aria-label="Tiêu đề công việc" enterkeyhint="next"></textarea><div class="ph" id="fTph">Tiêu đề công việc <i>*</i></div></div><button class="xb" id="fX" type="button" aria-label="Đóng">${ui('x')}</button></div>
-      <div class="fr"><span class="fi">${ui('lines')}</span><textarea id="fD" rows="1" placeholder="Nội dung mô tả công việc" aria-label="Mô tả công việc"></textarea></div>
+    const draw=()=>{pn.innerHTML=`<div class="th"><div class="tw"><textarea id="fT" rows="1" maxlength="200" aria-label="${t('taskTitleAria')}" enterkeyhint="next"></textarea><div class="ph" id="fTph">${t('taskTitlePh')} <i>*</i></div></div><button class="xb" id="fX" type="button" aria-label="${t('btnClose')}">${ui('x')}</button></div>
+      <div class="fr"><span class="fi">${ui('lines')}</span><textarea id="fD" rows="1" placeholder="${t('taskDescPh')}" aria-label="${t('taskDescAria')}"></textarea></div>
       <div class="fr"><span class="fi">${ui('cal')}</span><div class="fc"><div class="chips" id="fDue"></div></div></div>
       <div class="rx${d.due||d.rem?' on':''}" id="fRemW"${d.due||d.rem?'':' inert'}><div><div class="fr"><span class="fi">${ui('alarm')}</span><div class="fc" id="fRem"></div></div></div></div>
       <div class="fr"><span class="fi">${ui('spark')}</span><div class="fc"><div class="cols" id="fCol"></div></div></div>
-      <div class="fr"><span class="fi">${ui('sub')}</span><div class="fc"><div class="subh"><span class="pl" id="fSubL">Tác vụ con</span><div class="ring" id="fRing" hidden>${ringSvg()}</div></div><div class="stree"><div id="fSubs" role="list"></div><div class="sbw"><input class="sbn" id="fSubIn" maxlength="200" placeholder="+ Thêm tác vụ con" enterkeyhint="done" aria-label="Thêm tác vụ con"></div></div></div></div>
-      <div class="fr"><span class="fi">${ui('clip')}</span><div class="fc"><label class="pl" for="fFile" tabindex="0" role="button">Thêm tập tin</label><input type="file" id="fFile" multiple hidden><div class="files" id="fFiles"></div></div></div>
-      <div class="ff">${ex?`<button class="btn del" id="fDel" type="button">Xoá việc</button>`:`<button class="btn ol" id="fMore" type="button">${ui('plus')}Thêm việc</button>`}<span class="sp"></span><button class="btn no" id="fCancel" type="button">Huỷ</button><button class="btn ok" id="fOk" type="button">${ex?'Lưu':'Tạo công việc'}</button></div>`;
+      <div class="fr"><span class="fi">${ui('sub')}</span><div class="fc"><div class="subh"><span class="pl" id="fSubL">${t('subtasks')}</span><div class="ring" id="fRing" hidden>${ringSvg()}</div></div><div class="stree"><div id="fSubs" role="list"></div><div class="sbw"><input class="sbn" id="fSubIn" maxlength="200" placeholder="${t('addSubtaskPh')}" enterkeyhint="done" aria-label="${t('addSubtaskAria')}"></div></div></div></div>
+      <div class="fr"><span class="fi">${ui('clip')}</span><div class="fc"><label class="pl" for="fFile" tabindex="0" role="button">${t('addFile')}</label><input type="file" id="fFile" multiple hidden><div class="files" id="fFiles"></div></div></div>
+      <div class="ff">${ex?`<button class="btn del" id="fDel" type="button">${t('deleteTask')}</button>`:`<button class="btn ol" id="fMore" type="button">${ui('plus')}${t('addTaskBtn')}</button>`}<span class="sp"></span><button class="btn no" id="fCancel" type="button">${t('btnCancel')}</button><button class="btn ok" id="fOk" type="button">${ex?t('btnSave'):t('createTask')}</button></div>`;
       const T=$('#fT',pn),D=$('#fD',pn),ok=$('#fOk',pn);
       T.value=d.t;D.value=d.d;
       const syncT=()=>{$('#fTph',pn).hidden=!!T.value;ok.disabled=!T.value.trim()};syncT();
@@ -943,41 +1316,41 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       requestAnimationFrame(()=>{grow(T);grow(D)});
       $('#fX',pn).onclick=()=>closeSheet();$('#fCancel',pn).onclick=()=>closeSheet();
       ok.onclick=()=>{if(commit()){hap('ok');closeSheet(true);afterSave(d.id)}};
-      const more=$('#fMore',pn);if(more)more.onclick=()=>{if(!d.t.trim()){T.focus();toast('Nhập tiêu đề công việc trước');return}
-        const name=d.t.trim();if(commit()){toast(`Đã thêm “${name}”`,'check');renderTasks();d=blankTask(d.due);added=[];removed=[];committed=false;draw();$('#fT',pn).focus()}};
-      const del=$('#fDel',pn);if(del){let armed=false;del.onclick=()=>{if(!armed){armed=true;del.textContent='Bấm lần nữa để xoá';return}
-        S.tasks=S.tasks.filter(x=>x.id!==ex.id);[...ex.files,...d.files].forEach(f=>fdel(f.id));committed=true;save();closeSheet(true);renderTasks();toast('Đã xoá công việc','trash')}}
+      const more=$('#fMore',pn);if(more)more.onclick=()=>{if(!d.t.trim()){T.focus();toast(t('enterTitleFirst'));return}
+        const name=d.t.trim();if(commit()){toast(t('addedQuoted',name),'check');renderTasks();d=blankTask(d.due);added=[];removed=[];committed=false;draw();$('#fT',pn).focus()}};
+      const del=$('#fDel',pn);if(del){let armed=false;del.onclick=()=>{if(!armed){armed=true;del.textContent=t('tapAgainDelete');return}
+        S.tasks=S.tasks.filter(x=>x.id!==ex.id);[...ex.files,...d.files].forEach(f=>fdel(f.id));committed=true;save();closeSheet(true);renderTasks();toast(t('taskDeleted'),'trash')}}
       $('#fFile',pn).onchange=async e=>{const fs=[...e.target.files];e.target.value='';
-        for(const f of fs){if(f.size>25*1048576){toast(`“${f.name}” lớn hơn 25 MB`);continue}
-          const fid=uid();try{await fput(fid,f)}catch(err){toast('Không lưu được tập tin');continue}
+        for(const f of fs){if(f.size>25*1048576){toast(t('fileTooLarge',f.name));continue}
+          const fid=uid();try{await fput(fid,f)}catch(err){toast(t('fileSaveErr'));continue}
           d.files.push({id:fid,name:f.name,type:f.type||'',size:f.size});added.push(fid)}drawFiles()};
       const SI=$('#fSubIn',pn);const addSub=()=>{const v=SI.value.trim();if(!v)return;d.subs.push({id:uid(),t:v,done:false});SI.value='';drawSubs()};
       SI.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addSub()}};SI.onblur=addSub};
-    const drawDue=()=>{const box=$('#fDue',pn),opts=[['Hôm nay',TODAY],['Ngày mai',tomorrow()],['Tuần tới',nextMon()]];box.innerHTML='';
+    const drawDue=()=>{const box=$('#fDue',pn),opts=[[t('today'),TODAY],[t('tomorrow'),tomorrow()],[t('pkNextWeek'),nextMon()]];box.innerHTML='';
       for(const[l,v]of opts){const b=mk('button','chip'+(d.due===v?' on':''));b.type='button';b.textContent=l;b.onclick=()=>setDue(d.due===v?null:v);box.append(b)}
       const custom=d.due&&!opts.some(o=>o[1]===d.due);
-      const c=mk('button','chip'+(custom?' on':''));c.type='button';c.textContent=custom?fmtShort(d.due):'Tùy chỉnh';
+      const c=mk('button','chip'+(custom?' on':''));c.type='button';c.textContent=custom?fmtShort(d.due):t('custom');
       c.onclick=async()=>{const v=await pick({mode:'date',value:d.due});if(v!==undefined)setDue(v)};box.append(c)};
     /* "Nhắc tôi lúc" only appears once a date is picked; un-picking the date hides it and drops the reminder */
     const setDue=v=>{d.due=v||null;if(!d.due&&d.rem){d.rem=null;d.remN=false;drawRem()}drawDue();
       const w=$('#fRemW',pn),on=!!(d.due||d.rem);w.classList.toggle('on',on);w.inert=!on};
     const drawRem=()=>{const box=$('#fRem',pn);box.innerHTML='';
-      const lab=mk('button','pl'+(d.rem?' set':''));lab.type='button';lab.textContent=d.rem?'Nhắc lúc '+remText(d.rem):'Nhắc tôi lúc';
+      const lab=mk('button','pl'+(d.rem?' set':''));lab.type='button';lab.textContent=d.rem?t('remindAtSet',remText(d.rem)):t('remindAtUnset');
       lab.onclick=async()=>{const v=await pick({mode:'datetime',value:d.rem,due:d.due});if(v!==undefined){d.rem=v;d.remN=false;drawRem()}};box.append(lab);
-      if(d.rem){const m=mk('div','mini');m.innerHTML=`<button type="button" id="fIcs">${ui('cal')}Thêm vào Lịch iPhone</button><button type="button" class="g" id="fRemX">${ui('x')}Bỏ nhắc</button>`;box.append(m);
+      if(d.rem){const m=mk('div','mini');m.innerHTML=`<button type="button" id="fIcs">${ui('cal')}${t('addToCalIphone')}</button><button type="button" class="g" id="fRemX">${ui('x')}${t('removeReminder')}</button>`;box.append(m);
         $('#fIcs',pn).onclick=()=>addToCalendar(d);$('#fRemX',pn).onclick=()=>{d.rem=null;drawRem()}}};
     /* màu riêng cho việc này trên tab Lịch; để trống = màu mặc định */
     const drawCol=()=>{const box=$('#fCol',pn);
-      box.innerHTML=`<button type="button" class="dft${d.col?'':' on'}" data-c="" aria-label="Màu mặc định"></button>`+
-        CCOL.map(c=>`<button type="button" data-c="${c}" style="background:${c}" class="${c===d.col?'on':''}" aria-label="Màu ${c}"></button>`).join('');
+      box.innerHTML=`<button type="button" class="dft${d.col?'':' on'}" data-c="" aria-label="${t('defaultColorAria')}"></button>`+
+        CCOL.map(c=>`<button type="button" data-c="${c}" style="background:${c}" class="${c===d.col?'on':''}" aria-label="${t('colorAria',c)}"></button>`).join('');
       box.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;d.col=b.dataset.c||null;drawCol()}};
     const drawSubs=()=>{const box=$('#fSubs',pn),ring=$('#fRing',pn);box.innerHTML='';const n=d.subs.length,k=d.subs.filter(s=>s.done).length;
-      ring.hidden=!n;setRing(ring,k,n);$('#fSubL',pn).className='pl'+(n?' set':'');$('#fSubL',pn).textContent=n?`Tác vụ con · ${k}/${n}`:'Tác vụ con';
-      d.subs.forEach((s,i)=>{const r=mk('div','sb'+(s.done?' on':''));r.innerHTML=`<button class="cb" type="button" aria-label="${s.done?'Bỏ xong':'Xong'}">${CHK}</button><input maxlength="200" aria-label="Tác vụ con"><button class="rm" type="button" aria-label="Xoá tác vụ con">${ui('x')}</button><button class="gr" type="button" aria-label="Kéo để sắp xếp, hoặc dùng phím mũi tên lên xuống">${ui('grip')}</button>`;r.setAttribute('role','listitem');
+      ring.hidden=!n;setRing(ring,k,n);$('#fSubL',pn).className='pl'+(n?' set':'');$('#fSubL',pn).textContent=n?t('subtasksProgress',k,n):t('subtasks');
+      d.subs.forEach((s,i)=>{const r=mk('div','sb'+(s.done?' on':''));r.innerHTML=`<button class="cb" type="button" aria-label="${s.done?t('undoDone'):t('doneAria')}">${CHK}</button><input maxlength="200" aria-label="${t('subtasks')}"><button class="rm" type="button" aria-label="${t('removeSubtaskAria')}">${ui('x')}</button><button class="gr" type="button" aria-label="${t('dragHandleAria')}">${ui('grip')}</button>`;r.setAttribute('role','listitem');
         const inp=$('input',r);inp.value=s.t;inp.oninput=()=>s.t=inp.value;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#fSubIn',pn).focus()}};
         $('.rm',r).onclick=()=>{d.subs.splice(i,1);drawSubs()};
         $('.cb',r).onclick=async()=>{s.done=!s.done;r.classList.toggle('on',s.done);pop($('.cb',r),s.done?1.15:.9);
-          const nk=d.subs.filter(x=>x.done).length;$('#fSubL',pn).textContent=`Tác vụ con · ${nk}/${n}`;
+          const nk=d.subs.filter(x=>x.done).length;$('#fSubL',pn).textContent=t('subtasksProgress',nk,n);
           if(s.done){const p=center($('.cb',r).getBoundingClientRect());await fly(p,()=>center(ring.getBoundingClientRect()),22,8,'',false);pop(ring,1.15)}
           setRing(ring,nk,n)};
         box.append(r)})};
@@ -1008,7 +1381,7 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
         const i=$$('.sb',box).indexOf(g.closest('.sb')),j=e.key==='ArrowUp'?i-1:i+1;
         if(moveSub(i,j)){drawSubs();hap('sel');$$('.sb .gr',box)[j]?.focus()}})};
     const drawFiles=()=>{const box=$('#fFiles',pn);box.innerHTML='';
-      d.files.forEach((f,i)=>{const r=mk('div','fz');r.innerHTML=`<span class="th2">${ui('clip')}</span><button class="nm" type="button"><span></span><small></small></button><button class="rm" type="button" aria-label="Bỏ tập tin">${ui('x')}</button>`;
+      d.files.forEach((f,i)=>{const r=mk('div','fz');r.innerHTML=`<span class="th2">${ui('clip')}</span><button class="nm" type="button"><span></span><small></small></button><button class="rm" type="button" aria-label="${t('removeFileAria')}">${ui('x')}</button>`;
         $('.nm span',r).textContent=f.name;$('.nm small',r).textContent=size(f.size);
         if(f.type.startsWith('image/'))fget(f.id).then(b=>{if(b){const im=mk('img');im.alt='';im.src=URL.createObjectURL(b);const th=$('.th2',r);th.innerHTML='';th.append(im)}}).catch(()=>{});
         $('.nm',r).onclick=()=>openFile(f);
@@ -1019,9 +1392,9 @@ function openTask(id,due){const ex=id?S.tasks.find(t=>t.id===id):null;if(id&&!ex
       if(ex){const i=S.tasks.findIndex(x=>x.id===ex.id);if(d.rem!==ex.rem)d.remN=false;if(i>=0)S.tasks[i]=d;else S.tasks.push(d)}else S.tasks.push(d);
       removed.forEach(fdel);committed=true;save();return true};
     draw();if(!ex)$('#fT',pn).focus()},
-  ()=>{if(!committed)added.forEach(fdel)},ex?'Sửa công việc':'Tạo công việc')}
+  ()=>{if(!committed)added.forEach(fdel)},ex?t('editTask'):t('createTask'))}
 function afterSave(id){renderTasks();const w=$(`#tcard .rw[data-id="${id}"]`);if(w){expand(w);w.scrollIntoView({block:'nearest',behavior:RM?'auto':'smooth'})}}
-async function openFile(f){let b;try{b=await fget(f.id)}catch(e){}if(!b){toast('Không tìm thấy tập tin');return}
+async function openFile(f){let b;try{b=await fget(f.id)}catch(e){}if(!b){toast(t('fileNotFound'));return}
   if(f.type.startsWith('image/')){const lb=mk('div','lb');const im=mk('img');im.alt=f.name;im.src=URL.createObjectURL(b);lb.append(im);lb.onclick=()=>lb.remove();document.body.append(lb);return}
   const file=new File([b],f.name,{type:f.type||'application/octet-stream'});
   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
@@ -1032,18 +1405,18 @@ function addToCalendar(t){if(!t.rem)return;
   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Daily Routine//VI','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${t.id}-${st}@moingay`,`DTSTAMP:${now}`,`DTSTART:${st}`,'DURATION:PT15M',`SUMMARY:${e(t.t||'Công việc')}`,t.d?`DESCRIPTION:${e(t.d)}`:'','BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${e(t.t||'Công việc')}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
   const a=mk('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='nhac-viec.ics';document.body.append(a);a.click();a.remove()}
 function checkRem(){const now=Date.now();let ch=false;
-  for(const t of S.tasks){if(t.done||!t.rem||t.remN)continue;if(new Date(t.rem).getTime()<=now){t.remN=true;ch=true;if(!cloud.push)toast('Nhắc: '+t.t,'bell')}}
+  for(const t of S.tasks){if(t.done||!t.rem||t.remN)continue;if(new Date(t.rem).getTime()<=now){t.remN=true;ch=true;if(!cloud.push)toast(tr('taskReminderToast',t.t),'bell')}}
   if(ch)save()}
 
 /* ================= NOTES ================= */
 let nq='';
 function renderNotes(){const box=$('#notes');box.innerHTML='';const s=nq.trim().toLowerCase();
   const list=S.notes.filter(n=>!s||((n.title||'')+' '+(n.body||'')).toLowerCase().includes(s)).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||b.u-a.u);
-  if(!list.length){box.innerHTML=`<div class="empty">${S.notes.length?'Không tìm thấy ghi chú phù hợp.':'Chưa có ghi chú. Bấm + để viết.'}</div>`;return}
+  if(!list.length){box.innerHTML=`<div class="empty">${S.notes.length?t('noMatchingNotes'):t('noNotesYet')}</div>`;return}
   for(const n of list){const b=mk('button','nc');b.type='button';b.dataset.id=n.id;
     b.innerHTML=`<div class="nt">${n.pin?ui('pin'):''}<span></span></div><div class="nb"></div><div class="nd"></div>`;
     const body=(n.body||'').trim(),lines=body.split('\n');
-    $('.nt span',b).textContent=n.title||lines[0]||'Ghi chú không tên';$('.nb',b).textContent=n.title?body:lines.slice(1).join('\n').trim();$('.nd',b).textContent=fmtWhen(n.u);
+    $('.nt span',b).textContent=n.title||lines[0]||t('untitledNote');$('.nb',b).textContent=n.title?body:lines.slice(1).join('\n').trim();$('.nd',b).textContent=fmtWhen(n.u);
     if(!$('.nb',b).textContent)$('.nb',b).remove();box.append(b)}}
 $('#notes').addEventListener('click',e=>{const b=e.target.closest('.nc');if(b)openNote(b.dataset.id)});
 $('#nq').addEventListener('input',e=>{nq=e.target.value;renderNotes()});
@@ -1051,18 +1424,18 @@ function openNote(id){let n=id?S.notes.find(x=>x.id===id):null;if(id&&!n)return;
   const isNew=!n;if(isNew)n={id:uid(),title:'',body:'',pin:false,c:Date.now(),u:Date.now()};let st=null;
   const flush=()=>{clearTimeout(st);const empty=!n.title.trim()&&!n.body.trim();const i=S.notes.indexOf(n);
     if(empty){if(i>=0)S.notes.splice(i,1)}else if(i<0)S.notes.push(n);save()};
-  openSheet(pn=>{pn.innerHTML=`<div class="ne"><div class="nh"><button class="bk" id="nBack" type="button">${ui('chev')}Xong</button><span class="sp"></span>
-    <button class="ib2${n.pin?' on':''}" id="nPin" type="button" aria-label="Ghim ghi chú" aria-pressed="${!!n.pin}">${ui('pin')}</button><button class="ib2" id="nDel" type="button" aria-label="Xoá ghi chú">${ui('trash')}</button></div>
-    <div class="nmeta" id="nMeta"></div><input class="ntl" id="nT" placeholder="Tiêu đề" maxlength="200" aria-label="Tiêu đề"><textarea class="nbd" id="nB" placeholder="Viết ghi chú…" aria-label="Nội dung ghi chú"></textarea></div>`;
-    const T=$('#nT',pn),B=$('#nB',pn),M=$('#nMeta',pn);T.value=n.title;B.value=n.body;M.textContent=isNew?'Ghi chú mới':'Sửa lần cuối: '+fmtWhen(n.u);
-    const ch=()=>{n.title=T.value;n.body=B.value;n.u=Date.now();clearTimeout(st);st=setTimeout(()=>{flush();M.textContent='Đã lưu · '+fmtWhen(n.u)},400)};
+  openSheet(pn=>{pn.innerHTML=`<div class="ne"><div class="nh"><button class="bk" id="nBack" type="button">${ui('chev')}${t('backDone')}</button><span class="sp"></span>
+    <button class="ib2${n.pin?' on':''}" id="nPin" type="button" aria-label="${t('pinNoteAria')}" aria-pressed="${!!n.pin}">${ui('pin')}</button><button class="ib2" id="nDel" type="button" aria-label="${t('deleteNoteAria')}">${ui('trash')}</button></div>
+    <div class="nmeta" id="nMeta"></div><input class="ntl" id="nT" placeholder="${t('noteTitlePh')}" maxlength="200" aria-label="${t('noteTitlePh')}"><textarea class="nbd" id="nB" placeholder="${t('noteBodyPh')}" aria-label="${t('noteBodyAria')}"></textarea></div>`;
+    const T=$('#nT',pn),B=$('#nB',pn),M=$('#nMeta',pn);T.value=n.title;B.value=n.body;M.textContent=isNew?t('newNote'):t('lastEdited',fmtWhen(n.u));
+    const ch=()=>{n.title=T.value;n.body=B.value;n.u=Date.now();clearTimeout(st);st=setTimeout(()=>{flush();M.textContent=t('savedAt',fmtWhen(n.u))},400)};
     T.oninput=ch;B.oninput=ch;T.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();B.focus()}};
     $('#nBack',pn).onclick=()=>closeSheet();
     $('#nPin',pn).onclick=e=>{n.pin=!n.pin;const b=e.currentTarget;b.classList.toggle('on',n.pin);b.setAttribute('aria-pressed',n.pin);pop(b,1.2);ch()};
-    let armed=false;$('#nDel',pn).onclick=e=>{const b=e.currentTarget;if(!armed){armed=true;b.classList.add('warn');b.textContent='Xoá?';return}
-      clearTimeout(st);const i=S.notes.indexOf(n);if(i>=0)S.notes.splice(i,1);save();closeSheet(true);renderNotes();toast('Đã xoá ghi chú','trash')};
+    let armed=false;$('#nDel',pn).onclick=e=>{const b=e.currentTarget;if(!armed){armed=true;b.classList.add('warn');b.textContent=t('deleteQ');return}
+      clearTimeout(st);const i=S.notes.indexOf(n);if(i>=0)S.notes.splice(i,1);save();closeSheet(true);renderNotes();toast(t('noteDeleted'),'trash')};
     if(isNew)T.focus()},
-  ()=>{flush();renderNotes()},'Ghi chú')}
+  ()=>{flush();renderNotes()},t('tabNote'))}
 
 /* ================= SETTINGS ================= */
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1071,14 +1444,14 @@ async function backup(){const files={};
   for(const t of S.tasks)for(const f of t.files){try{const b=await fget(f.id);if(b)files[f.id]=await toDataURL(b)}catch(e){}}
   const{aik,...SB}=S,blob=new Blob([JSON.stringify({...SB,files})],{type:'application/json'}),name=`moi-ngay-${TODAY}.json`,file=new File([blob],name,{type:'application/json'});
   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
-  const a=mk('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();toast('Đã tạo file sao lưu','down')}
-function describe(o){if(o&&o.v===2)return`${(o.habits||[]).length} thói quen, ${(o.tasks||[]).length} công việc, ${(o.notes||[]).length} ghi chú`;
-  if(o&&o.v===1)return`${(o.habits||[]).length} thói quen và lịch sử đánh dấu (bản cũ trên Claude)`;return null}
+  const a=mk('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();toast(t('backupCreated'),'down')}
+function describe(o){if(o&&o.v===2)return t('describeV2',(o.habits||[]).length,(o.tasks||[]).length,(o.notes||[]).length);
+  if(o&&o.v===1)return t('describeV1',(o.habits||[]).length);return null}
 async function restore(o){if(o.v===1){S.habits=o.habits.filter(h=>h&&h.id&&h.t);S.log=o.log||{};}
   else{await fclear().catch(()=>{});const files=o.files||{},aik=S.aik;delete o.files;delete o.aik;
     for(const[id,url]of Object.entries(files)){try{await fput(id,await (await fetch(url)).blob())}catch(e){}}
     S=o;normalize();if(aik)S.aik=aik}
-  save();renderAll();toast('Đã khôi phục dữ liệu','check')}
+  save();renderAll();toast(t('dataRestored'),'check')}
 /* ================= CLOUD: đồng bộ + thông báo ================= */
 const API='https://routine-api.minhtuandesign.workers.dev',CK='moingay-cloud';
 const GOOGLE_CID='584629741993-3udl7kvih3esgihfckqgfbepf2g5hj9v.apps.googleusercontent.com';
@@ -1089,7 +1462,7 @@ const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';r
 async function api(path,method='GET',body,key){const r=await fetch(API+path,{method,headers:{Authorization:'Bearer '+(key||cloud.key),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 const remItems=()=>{const now=Date.now();return S.tasks.filter(t=>!t.done&&t.rem).map(t=>({tid:t.id,at:new Date(t.rem).getTime(),title:t.t,
-  body:t.d?t.d.split('\n')[0]:(t.due?'Hạn: '+dueLabel(t.due):'Đến giờ làm việc này')})).filter(x=>x.at>now-60e3).concat(evRemItems()).concat(motRemItems())};
+  body:t.d?t.d.split('\n')[0]:(t.due?tr('dueColon')+dueLabel(t.due):tr('workTimeDefault'))})).filter(x=>x.at>now-60e3).concat(evRemItems()).concat(motRemItems())};
 let cT=0,cBusy=false,pendingRemote=null,lastPull=0;
 function cloudSchedule(){if(!cloud.key)return;clearTimeout(cT);cT=setTimeout(cloudPush,2000)}
 async function cloudPush(){if(!cloud.key)return;if(cBusy){cloudSchedule();return}cBusy=true;
@@ -1097,12 +1470,12 @@ async function cloudPush(){if(!cloud.key)return;if(cBusy){cloudSchedule();return
     if(!r.applied&&r.u>S.u){cBusy=false;await cloudPull();return}
     if(cloud.push)await api('/rems','PUT',{items:remItems()});
     cloud.last=Date.now();cloud.err='';saveCloud()}
-  catch(e){cloud.err=navigator.onLine===false?'Đang ngoại tuyến':String(e.message||e);saveCloud()}finally{cBusy=false}}
+  catch(e){cloud.err=navigator.onLine===false?t('offlineNow'):String(e.message||e);saveCloud()}finally{cBusy=false}}
 async function cloudPull(){if(!cloud.key)return;lastPull=Date.now();
   try{const r=await api('/sync');cloud.last=Date.now();cloud.err='';saveCloud();
     if(r.data&&r.u>S.u){if(busy||tbusy||sheetOpen())pendingRemote=r;else applyRemote(r)}
     else if(r.u<S.u)cloudSchedule()}
-  catch(e){cloud.err=navigator.onLine===false?'Đang ngoại tuyến':String(e.message||e);saveCloud()}}
+  catch(e){cloud.err=navigator.onLine===false?t('offlineNow'):String(e.message||e);saveCloud()}}
 /* r cũ hơn bản trên máy (vd. pendingRemote chờ lúc mở sheet, trong lúc đó đã sửa) thì bỏ qua và đẩy bản này lên; force khi người dùng chọn thay thế.
    S.aik có đồng hồ riêng (u): giữ bản mới hơn giữa hai bên, để máy chưa nhận key (hoặc bản cũ) đẩy dữ liệu lên không xoá mất S.aik trên máy chủ */
 function applyRemote(r,force){pendingRemote=null;if(!force&&r.u<=S.u){cloudSchedule();return}
@@ -1114,7 +1487,7 @@ function applyRemote(r,force){pendingRemote=null;if(!force&&r.u<=S.u){cloudSched
 const GNK='moingay-gnonce';
 function b64uJSON(s){try{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null}}
 function googleLogin(){
-  if(GOOGLE_CID.startsWith('YOUR_')){toast('Chưa cấu hình đăng nhập Google');return}
+  if(GOOGLE_CID.startsWith('YOUR_')){toast(t('googleLoginNotConfigured'));return}
   const nonce=genKey();try{sessionStorage.setItem(GNK,nonce)}catch(e){}
   const ru=location.origin+location.pathname;
   const q=new URLSearchParams({client_id:GOOGLE_CID,redirect_uri:ru,response_type:'id_token',scope:'openid email',nonce,prompt:'select_account'});
@@ -1129,22 +1502,22 @@ async function handleAuthRedirect(){
   if(!idToken)return;
   let nonce='';try{nonce=sessionStorage.getItem(GNK)||'';sessionStorage.removeItem(GNK)}catch(e){}
   const payload=b64uJSON(idToken.split('.')[1]||'');
-  if(!payload||!nonce||payload.nonce!==nonce){toast('Đăng nhập không hợp lệ');return}
+  if(!payload||!nonce||payload.nonce!==nonce){toast(t('loginInvalid'));return}
   openLogin();
   try{const r=await api('/login/google','POST',{idToken});await finishLogin(r.token,r.email,'google');
     const pn=$('#sheet .pn');if(pn)drawLoginBtns(pn);drawAcctHint();
-    toast('Đã đăng nhập bằng Google','check');setTimeout(()=>{if(sheetOpen())closeSheet()},900)}
-  catch(e){toast('Đăng nhập lỗi: '+(e.message||e))}}
+    toast(t('loggedInGoogle'),'check');setTimeout(()=>{if(sheetOpen())closeSheet()},900)}
+  catch(e){toast(t('loginError',e.message||e))}}
 const pushSupported=()=>'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window;
 async function enablePush(){
-  if(!pushSupported()){toast(isIOS&&!standalone()?'Hãy cài app lên màn hình chính trước':'Trình duyệt này không hỗ trợ thông báo');return false}
-  const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Bạn chưa cho phép thông báo');return false}
+  if(!pushSupported()){toast(isIOS&&!standalone()?t('installFirst'):t('noNotifSupport'));return false}
+  const perm=await Notification.requestPermission();if(perm!=='granted'){toast(t('noNotifPerm'));return false}
   try{if(!cloud.key){cloud.key=genKey();saveCloud()}
     const reg=await navigator.serviceWorker.ready;const{key}=await(await fetch(API+'/vapid')).json();
     let sub=await reg.pushManager.getSubscription();if(sub&&cloud.vapid&&cloud.vapid!==key){await sub.unsubscribe();sub=null}
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64d(key)});
-    await api('/push','PUT',{sub:sub.toJSON()});cloud.push=true;cloud.vapid=key;saveCloud();await cloudPush();evLocal();motLocal();toast('Đã bật thông báo','bell');return true}
-  catch(e){toast('Không bật được thông báo: '+(e.message||e));return false}}
+    await api('/push','PUT',{sub:sub.toJSON()});cloud.push=true;cloud.vapid=key;saveCloud();await cloudPush();evLocal();motLocal();toast(t('notifEnabled'),'bell');return true}
+  catch(e){toast(t('notifEnableErr',e.message||e));return false}}
 async function disablePush(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
   if(sub){await api('/push','DELETE',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){}cloud.push=false;saveCloud();evLocal();motLocal()}
 /* ================= CÀI ĐẶT =================
@@ -1154,48 +1527,48 @@ const tgl=(id,icon,title,sub,on,busy)=>`<button class="si tg${on?' on':''}" id="
 const navRow=(id,icon,title,sub)=>`<button class="si nv2" id="${id}" type="button">${ui(icon)}<div>${title}${sub?`<small>${sub}</small>`:''}</div>${ui('chevR')}</button>`;
 async function setCalN(on){S.calN.on=on;
   if(on&&'Notification'in window&&Notification.permission==='default'&&!(isIOS&&!standalone()))try{await Notification.requestPermission()}catch(e){}
-  save();evLocal();renderCal();toast(on?'Đã bật nhắc sự kiện':'Đã tắt nhắc sự kiện','bell')}
+  save();evLocal();renderCal();toast(on?t('eventReminderOn'):t('eventReminderOff'),'bell')}
 /* nhóm Thông báo: công tắc thông báo đẩy trên máy này (bật sẽ tự bật đồng bộ vì máy chủ cần mã để gửi nhắc) */
 function drawNotify(box,pn){const iosTab=isIOS&&!standalone(),sup=pushSupported(),blocked=sup&&Notification.permission==='denied';
-  const sub=cloud.push?'Nhắc giờ được gửi kể cả khi app đóng'
-    :iosTab?'Cần cài app lên màn hình chính trước':!sup?'Trình duyệt này không hỗ trợ thông báo'
-    :blocked?'Đang bị chặn. Bật lại trong cài đặt của máy':'Nhắc giờ kể cả khi app đóng'+(cloud.key?'':'. Tự bật đồng bộ');
-  box.innerHTML=tgl('sPush','bell','Thông báo trên máy này',sub,cloud.push)
-    +(cloud.push?`<div class="si">${ui('alarm')}<div>Gửi thông báo thử<small>Kiểm tra máy này có nhận được không</small></div><button class="mb" id="cTest" type="button">Gửi thử</button></div>`:'');
-  box.insertAdjacentHTML('beforeend',`<div class="si">${ui('bell')}<div>Để có âm thanh và banner<small>Mở Cài đặt iPhone › Thông báo › Daily Routine: bật Cho phép thông báo, Âm thanh, và chọn kiểu Banner. Tắt Tập trung / Im lặng và gạt công tắc chuông về phía có âm. Trên iPhone, app phải được cài ra Màn hình chính.</small></div></div>`);
+  const sub=cloud.push?t('notifSubPush')
+    :iosTab?t('notifSubIosInstall'):!sup?t('notifSubNoSupport')
+    :blocked?t('notifSubBlocked'):t('notifSubOn',!!cloud.key);
+  box.innerHTML=tgl('sPush','bell',t('notifyThisDevice'),sub,cloud.push)
+    +(cloud.push?`<div class="si">${ui('alarm')}<div>${t('sendTestNotif')}<small>${t('sendTestSub')}</small></div><button class="mb" id="cTest" type="button">${t('sendTestBtn')}</button></div>`:'');
+  box.insertAdjacentHTML('beforeend',`<div class="si">${ui('bell')}<div>${t('notifSoundTitle')}<small>${t('notifSoundBody')}</small></div></div>`);
   const sw=$('#sPush',box);let busy=false;
   sw.onclick=async()=>{if(busy)return;busy=true;const on=!cloud.push;sw.classList.toggle('on',on);sw.setAttribute('aria-checked',on);sw.setAttribute('aria-busy','true');
-    if(on){const had=!!cloud.key;await enablePush();if(!had&&cloud.key)drawSync($('#gSync',pn),pn)}else{await disablePush();toast('Đã tắt thông báo','bell')}
+    if(on){const had=!!cloud.key;await enablePush();if(!had&&cloud.key)drawSync($('#gSync',pn),pn)}else{await disablePush();toast(t('notifDisabled'),'bell')}
     drawNotify(box,pn)};
-  const t=$('#cTest',box);if(t)t.onclick=async()=>{t.disabled=true;try{const r=await api('/test','POST');toast(r.results.some(x=>x===201||x===200)?'Đã gửi, chờ vài giây…':'Gửi lỗi: '+r.results.join(', '),'bell')}catch(e){toast('Gửi lỗi: '+(e.message||e))}t.disabled=false}}
+  const tb=$('#cTest',box);if(tb)tb.onclick=async()=>{tb.disabled=true;try{const r=await api('/test','POST');toast(r.results.some(x=>x===201||x===200)?t('sentWait'):t('sendErr',r.results.join(', ')),'bell')}catch(e){toast(t('sendErr',e.message||e))}tb.disabled=false}}
 /* nhóm Đồng bộ: công tắc bật/ngắt đồng bộ (ngắt cần bấm hai lần), đăng nhập Google/email, mã đồng bộ, dùng mã có sẵn */
 function authButtons(){const g=!cloud.acct||cloud.acct.provider!=='google',e=!cloud.acct||cloud.acct.provider!=='email';
-  return(cloud.acct?`<div class="si">${ui('check')}<div>Đã đăng nhập bằng ${cloud.acct.provider==='google'?'Google':'email'}<small>${aiEsc(cloud.acct.email||'')}</small></div></div>`:'')
-    +(g?`<button class="si" id="gLogin" type="button">${ui('check')}<div>${cloud.acct?'Liên kết đăng nhập Google':'Đăng nhập với Google'}<small>Đăng nhập nhanh lần sau, không cần nhớ mã</small></div></button>`:'')
-    +(e?`<button class="si" id="eLogin" type="button">${ui('check')}<div>${cloud.acct?'Liên kết đăng nhập email':'Đăng nhập bằng email'}<small>Nhận mã 6 số qua email</small></div></button><div class="sx" id="eLB" hidden></div>`:'')}
+  return(cloud.acct?`<div class="si">${ui('check')}<div>${t('loggedInAs',cloud.acct.provider==='google'?'Google':'email')}<small>${aiEsc(cloud.acct.email||'')}</small></div></div>`:'')
+    +(g?`<button class="si" id="gLogin" type="button">${ui('check')}<div>${cloud.acct?t('linkGoogle'):t('signInGoogle')}<small>${t('authFastNote')}</small></div></button>`:'')
+    +(e?`<button class="si" id="eLogin" type="button">${ui('check')}<div>${cloud.acct?t('linkEmail'):t('signInEmail')}<small>${t('authEmailNote')}</small></div></button><div class="sx" id="eLB" hidden></div>`:'')}
 function bindAuthButtons(box,pn,after){
   const g=$('#gLogin',box);if(g)g.onclick=googleLogin;
   const e=$('#eLogin',box);if(!e)return;
   e.onclick=()=>{const b=$('#eLB',box);b.hidden=false;
-    b.innerHTML=`<input class="pin1" id="eEmail" placeholder="you@example.com" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-label="Email"><p class="m" id="eEM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="eGo" type="button">Gửi mã</button></div>`;
+    b.innerHTML=`<input class="pin1" id="eEmail" placeholder="you@example.com" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-label="${t('emailLabel')}"><p class="m" id="eEM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="eGo" type="button">${t('sendCode')}</button></div>`;
     $('#eEmail',b).focus();
     $('#eGo',b).onclick=async()=>{const email=$('#eEmail',b).value.trim(),M=$('#eEM',b);
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){M.textContent='Email không hợp lệ.';return}
-      $('#eGo',b).disabled=true;M.textContent='Đang gửi…';
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){M.textContent=t('emailInvalid');return}
+      $('#eGo',b).disabled=true;M.textContent=t('sending');
       try{await api('/login/email/start','POST',{email});
-        b.innerHTML=`<p class="m" style="margin:0 0 8px">Đã gửi mã đến ${aiEsc(email)}</p><input class="pin1" id="eCode" placeholder="Mã 6 số" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Mã xác nhận"><p class="m" id="eCM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="eVerify" type="button">Xác nhận</button></div>`;
+        b.innerHTML=`<p class="m" style="margin:0 0 8px">${t('codeSentTo',aiEsc(email))}</p><input class="pin1" id="eCode" placeholder="${t('codePlaceholder')}" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="${t('confirmCodeAria')}"><p class="m" id="eCM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="eVerify" type="button">${t('confirmCode')}</button></div>`;
         $('#eCode',b).focus();
         $('#eVerify',b).onclick=async()=>{const code=$('#eCode',b).value.trim(),CM=$('#eCM',b);
-          if(code.length!==6){CM.textContent='Nhập đủ 6 số.';return}
-          $('#eVerify',b).disabled=true;CM.textContent='Đang kiểm tra…';
-          try{const r=await api('/login/email/verify','POST',{email,code});await finishLogin(r.token,email,'email');toast('Đã đăng nhập','check');after()}
-          catch(err){CM.textContent='Sai mã hoặc đã hết hạn.';$('#eVerify',b).disabled=false}}}
-      catch(err){M.textContent='Gửi lỗi: '+(err.message||err);$('#eGo',b).disabled=false}}}}
+          if(code.length!==6){CM.textContent=t('enterAllDigits');return}
+          $('#eVerify',b).disabled=true;CM.textContent=t('checking');
+          try{const r=await api('/login/email/verify','POST',{email,code});await finishLogin(r.token,email,'email');toast(t('loggedIn'),'check');after()}
+          catch(err){CM.textContent=t('wrongOrExpiredCode');$('#eVerify',b).disabled=false}}}
+      catch(err){M.textContent=t('sendFailed',err.message||err);$('#eGo',b).disabled=false}}}}
 /* thẻ tài khoản ở đầu Cài đặt: nhắc/đưa thẳng tới mục Đồng bộ thay vì ẩn trong đó */
 function drawAcctCard(box,pn){
   box.innerHTML=cloud.acct?
-    `<button class="si" id="aCard" type="button">${ui('check')}<div>Đã đăng nhập<small>${aiEsc(cloud.acct.email||'')}</small></div>${ui('chevR')}</button>`
-    :`<button class="si" id="aCard" type="button">${ui('bell')}<div>Đăng nhập để không mất dữ liệu<small>Google hoặc email, chỉ mất chút xíu</small></div>${ui('chevR')}</button>`;
+    `<button class="si" id="aCard" type="button">${ui('check')}<div>${t('loggedInSub')}<small>${aiEsc(cloud.acct.email||'')}</small></div>${ui('chevR')}</button>`
+    :`<button class="si" id="aCard" type="button">${ui('bell')}<div>${t('loginPromptTitle')}<small>${t('loginPromptSub')}</small></div>${ui('chevR')}</button>`;
   $('#aCard',box).onclick=()=>cloud.acct?$('#gSync',pn)?.scrollIntoView({behavior:'smooth',block:'center'}):openLogin()}
 /* gọi cùng lúc với mọi nơi vẽ lại Đồng bộ, để thẻ tài khoản + banner nhắc luôn khớp trạng thái đăng nhập */
 function acctChanged(pn){drawAcctCard($('#gAcct',pn),pn);drawAcctHint()}
@@ -1203,107 +1576,114 @@ function acctChanged(pn){drawAcctCard($('#gAcct',pn),pn);drawAcctHint()}
    Apple/Facebook chưa làm nên chỉ ghi chú "sắp có", không hiện nút để khỏi gây nhầm lẫn. */
 function loginPageHTML(){return `<div class="lgw">
   <img src="icon-192.png" class="lglogo" alt="">
-  <h2>Đăng nhập hoặc đăng ký</h2>
-  <p class="m">Lưu dữ liệu an toàn và dùng chung trên nhiều thiết bị</p>
+  <h2>${t('loginHeading')}</h2>
+  <p class="m">${t('loginSub')}</p>
   <div class="sl" id="lgBtns"></div>
-  <p class="m lgsoon">Đăng nhập bằng Apple và Facebook sẽ có trong bản cập nhật sau</p>
+  <p class="m lgsoon">${t('loginSoon')}</p>
 </div>`}
 function drawLoginBtns(root,onDone){const box=$('#lgBtns',root);if(!box)return;box.innerHTML=authButtons();
   bindAuthButtons(box,null,()=>{drawLoginBtns(root,onDone);drawAcctHint();onDone&&onDone()})}
 function openLogin(){openSheet(pn=>{pn.classList.add('login');pn.innerHTML=loginPageHTML();
-  drawLoginBtns(pn,()=>{setTimeout(()=>{if($('#sheet .pn')===pn)closeSheet()},700)})},null,'Đăng nhập')}
+  drawLoginBtns(pn,()=>{setTimeout(()=>{if($('#sheet .pn')===pn)closeSheet()},700)})},null,t('loginSheetTitle'))}
 function drawSync(box,pn){const on=!!cloud.key;
-  const st=!on?'Dùng chung dữ liệu giữa iPhone, iPad và máy tính':cloud.err?('Lỗi: '+cloud.err):(cloud.last?'Lần cuối '+fmtWhen(cloud.last).toLowerCase():'Đang đồng bộ…');
-  box.innerHTML=tgl('sSync','sync','Đồng bộ giữa các máy',st,on)
+  const st=!on?t('syncSubOff'):cloud.err?t('syncErr',cloud.err):(cloud.last?t('syncLast',fmtWhen(cloud.last).toLowerCase()):t('syncingNow'));
+  box.innerHTML=tgl('sSync','sync',t('syncBetweenDevices'),st,on)
     +authButtons()
-    +(on?`<button class="si" id="cSync" type="button">${ui('up')}<div>Đồng bộ ngay<small>Tập tin đính kèm chỉ lưu trên máy</small></div></button>
-    <button class="si" id="cKey" type="button">${ui('paste')}<div>Sao chép mã đồng bộ<small>Dán mã này vào máy khác để dùng chung dữ liệu. Giữ bí mật.</small></div></button>`
-    :`<button class="si" id="cJoin" type="button">${ui('paste')}<div>Dùng mã đồng bộ có sẵn<small>Lấy dữ liệu từ máy khác của bạn</small></div></button>
-    <div class="sx" id="cJB" hidden><input class="pin1" id="cJI" placeholder="Dán mã đồng bộ" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Mã đồng bộ"><p class="m" id="cJM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="cJGo" type="button">Kết nối</button></div></div>`);
+    +(on?`<button class="si" id="cSync" type="button">${ui('up')}<div>${t('syncNowBtn')}<small>${t('syncNowSub')}</small></div></button>
+    <button class="si" id="cKey" type="button">${ui('paste')}<div>${t('copyCodeBtn')}<small>${t('copyCodeSub')}</small></div></button>`
+    :`<button class="si" id="cJoin" type="button">${ui('paste')}<div>${t('useCodeBtn')}<small>${t('useCodeSub')}</small></div></button>
+    <div class="sx" id="cJB" hidden><input class="pin1" id="cJI" placeholder="${t('pasteCodePlaceholder')}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${t('syncCodeAria')}"><p class="m" id="cJM" style="margin:8px 0 0"></p><div class="act"><button class="btn ok" id="cJGo" type="button">${t('connectBtn')}</button></div></div>`);
   const sw=$('#sSync',box);let armed=false,busy=false;
   bindAuthButtons(box,pn,()=>{drawSync(box,pn);drawAIGroup($('#gAI',pn));acctChanged(pn)});
   sw.onclick=async()=>{if(busy)return;
-    if(!on){busy=true;sw.classList.add('on');sw.setAttribute('aria-checked','true');cloud.key=genKey();saveCloud();await cloudPush();toast('Đã bật đồng bộ','check');drawSync(box,pn);drawAIGroup($('#gAI',pn));return}
-    if(!armed){armed=true;sw.classList.add('arm');$('small',sw).textContent='Bấm lần nữa để ngắt. Hãy chép mã trước nếu muốn kết nối lại.';return}
-    busy=true;sw.classList.remove('on');sw.setAttribute('aria-checked','false');await disablePush();cloud={};saveCloud();if(S.aik){delete S.aik;aiCfg.ku=0;aiSave(false);save()}toast('Đã ngắt đồng bộ');drawSync(box,pn);drawNotify($('#gNoti',pn),pn);drawAIGroup($('#gAI',pn));acctChanged(pn)};
-  if(on){$('#cSync',box).onclick=async()=>{$('small',sw).textContent='Đang đồng bộ…';await cloudPush();await cloudPull();drawSync(box,pn)};
-    $('#cKey',box).onclick=async()=>{try{await navigator.clipboard.writeText(cloud.key);toast('Đã chép mã đồng bộ','check')}catch(e){const s=$('#cKey small',box);s.textContent=cloud.key;s.classList.add('key')}};
+    if(!on){busy=true;sw.classList.add('on');sw.setAttribute('aria-checked','true');cloud.key=genKey();saveCloud();await cloudPush();toast(t('syncOnToast'),'check');drawSync(box,pn);drawAIGroup($('#gAI',pn));return}
+    if(!armed){armed=true;sw.classList.add('arm');$('small',sw).textContent=t('syncArmDisable');return}
+    busy=true;sw.classList.remove('on');sw.setAttribute('aria-checked','false');await disablePush();cloud={};saveCloud();if(S.aik){delete S.aik;aiCfg.ku=0;aiSave(false);save()}toast(t('syncOffToast'));drawSync(box,pn);drawNotify($('#gNoti',pn),pn);drawAIGroup($('#gAI',pn));acctChanged(pn)};
+  if(on){$('#cSync',box).onclick=async()=>{$('small',sw).textContent=t('syncingNow');await cloudPush();await cloudPull();drawSync(box,pn)};
+    $('#cKey',box).onclick=async()=>{try{await navigator.clipboard.writeText(cloud.key);toast(t('codeCopied'),'check')}catch(e){const s=$('#cKey small',box);s.textContent=cloud.key;s.classList.add('key')}};
     return}
   $('#cJoin',box).onclick=()=>{$('#cJB',box).hidden=false;$('#cJI',box).focus()};
-  let remote=null;$('#cJGo',box).onclick=async()=>{const k=$('#cJI',box).value.trim(),M=$('#cJM',box);if(k.length<32){M.textContent='Mã không đúng (cần ít nhất 32 ký tự).';return}
-    if(remote){cloud.key=k;saveCloud();applyRemote(remote,true);closeSheet(true);toast('Đã lấy dữ liệu đồng bộ','check');return}
+  let remote=null;$('#cJGo',box).onclick=async()=>{const k=$('#cJI',box).value.trim(),M=$('#cJM',box);if(k.length<32){M.textContent=t('codeInvalid');return}
+    if(remote){cloud.key=k;saveCloud();applyRemote(remote,true);closeSheet(true);toast(t('dataFetched'),'check');return}
     try{const r=await api('/sync','GET',null,k);
-      if(!r.data){cloud.key=k;saveCloud();await cloudPush();drawSync(box,pn);drawAIGroup($('#gAI',pn));toast('Đã kết nối','check');return}
-      remote=r;M.textContent='Sẽ thay dữ liệu trên máy này bằng: '+describe(r.data)+'.';$('#cJGo',box).textContent='Thay thế dữ liệu'}
-    catch(e){M.textContent='Không kết nối được: '+(e.message||e)}}}
+      if(!r.data){cloud.key=k;saveCloud();await cloudPush();drawSync(box,pn);drawAIGroup($('#gAI',pn));toast(t('connectedToast'),'check');return}
+      remote=r;M.textContent=t('willReplaceWith',describe(r.data));$('#cJGo',box).textContent=t('btnReplace')}
+    catch(e){M.textContent=t('cantConnect',e.message||e)}}}
 /* nhóm Lịch: lịch đã kết nối, công tắc nhắc sự kiện, chọn thời gian nhắc trước */
 function drawCalGroup(box){const n=S.calN;
-  box.innerHTML=navRow('sCal','cal','Lịch đã kết nối',S.cals.length?S.cals.map(c=>String(c.n).replace(/[&<>"]/g,ch=>'&#'+ch.charCodeAt(0)+';')).join(', '):'Xem lịch Google, iPhone/Mac ngay trong app')
-    +tgl('sCalN','bell','Nhắc sự kiện sắp đến',n.on?'Trước '+leadTxt(n.lead)+(S.cals.length?'':' · chưa có lịch nào'):'Đang tắt',n.on)
-    +(n.on?`<div class="si sx"><div>Nhắc trước<div class="chips" id="sLd">${LEADS.map(m=>`<button type="button" class="chip${+n.lead===m?' on':''}" data-l="${m}" aria-pressed="${+n.lead===m}">${leadTxt(m)}</button>`).join('')}</div></div></div>`:'');
+  box.innerHTML=navRow('sCal','cal',t('calConnected'),S.cals.length?S.cals.map(c=>String(c.n).replace(/[&<>"]/g,ch=>'&#'+ch.charCodeAt(0)+';')).join(', '):t('calConnectedEmpty'))
+    +tgl('sCalN','bell',t('calUpcomingReminder'),n.on?t('calLeadBefore',leadTxt(n.lead),!S.cals.length):t('off'),n.on)
+    +(n.on?`<div class="si sx"><div>${t('calLeadTime')}<div class="chips" id="sLd">${LEADS.map(m=>`<button type="button" class="chip${+n.lead===m?' on':''}" data-l="${m}" aria-pressed="${+n.lead===m}">${leadTxt(m)}</button>`).join('')}</div></div></div>`:'');
   $('#sCal',box).onclick=()=>openCals(!S.cals.length);
   $('#sCalN',box).onclick=async e=>{const b=e.currentTarget,on=!S.calN.on;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);await setCalN(on);drawCalGroup(box)};
   $$('[data-l]',box).forEach(b=>b.onclick=()=>{S.calN.lead=+b.dataset.l;save();evLocal();renderCal();drawCalGroup(box)})}
 
-function openSettings(){openSheet(pn=>{pn.classList.add('stg');
-  const hapSub=HSW?'Rung nhẹ khi đánh dấu, chuyển mục, lưu hoặc xoá. iPhone cần iOS 17.4 trở lên':HVB?'Rung nhẹ khi đánh dấu, chuyển mục, kéo làm mới, lưu hoặc xoá':'Thiết bị này không hỗ trợ rung';
-  pn.innerHTML=`<h2>Cài đặt</h2><p class="m">${cloud.key?'Dữ liệu lưu trên máy và được đồng bộ lên máy chủ riêng của bạn.':'Dữ liệu chỉ lưu trên máy này. Hãy bật đồng bộ hoặc sao lưu định kỳ.'}</p>
+function openSettings(){openSheet(buildSettings,null,t('tabSet'))}
+function buildSettings(pn){pn.classList.add('stg');
+  const hapSub=HSW?t('hapSubIos'):HVB?t('hapSubAndroid'):t('hapSubNone');
+  pn.innerHTML=`<h2>${t('settings')}</h2><p class="m">${cloud.key?t('dataSynced'):t('dataLocalOnly')}</p>
   <div class="sl" id="gAcct"></div>
-  <div class="sh2">Chung</div><div class="sl">
-    <label class="si nmf">${ui('habit')}<div>Tên của bạn</div><input id="sName" maxlength="24" placeholder="Nhập tên" autocomplete="given-name" enterkeyhint="done"></label>
-    <div class="si sx">${svg('palette','u')}<div>Màu chủ đề<div class="accs" id="sAcc" role="radiogroup" aria-label="Màu chủ đề">${ACCS.map(a=>`<button type="button" role="radio" data-acc="${a[0]}" class="${S.acc===a[0]?'on':''}" aria-checked="${S.acc===a[0]}"><i style="background:light-dark(${a[2]},${a[3]})"></i>${a[1]}</button>`).join('')}</div></div></div>
-    <div class="si sx">${svg('thauto','u')}<div>Giao diện<div class="accs ths" id="sTh" role="radiogroup" aria-label="Giao diện">${THS.map(t=>`<button type="button" role="radio" data-th="${t[0]}" class="${TH===t[0]?'on':''}" aria-checked="${TH===t[0]}">${svg(t[2])}${t[1]}</button>`).join('')}</div></div></div>
-    ${tgl('sHap','vib','Rung khi chạm',hapSub,hapOn)}</div>
-  <p class="sn">Tên hiện trên lời động viên ở tab Thói quen và Công việc.</p>
-  <div class="sh2">Thông báo</div><div class="sl" id="gNoti"></div>
-  <div class="sh2">Nhắc động lực</div><div class="sl" id="gMot"></div>
-  <div class="sh2">Lịch</div><div class="sl" id="gCal"></div>
-  <div class="sh2">Trợ lý AI</div><div class="sl" id="gAI"></div>
-  <p class="sn">Key không có trong file sao lưu. Đồng bộ key là tuỳ chọn: bản mã hoá nằm trên máy chủ đồng bộ, ai có mã đồng bộ của bạn sẽ mở được.</p>
-  <div class="sh2">Đồng bộ</div><div class="sl" id="gSync"></div>
-  <div class="sh2">Sao lưu &amp; khôi phục</div>
+  <div class="sh2">${t('general')}</div><div class="sl">
+    <label class="si nmf">${ui('habit')}<div>${t('yourName')}</div><input id="sName" maxlength="24" placeholder="${t('enterName')}" autocomplete="given-name" enterkeyhint="done"></label>
+    <div class="si sx">${svg('palette','u')}<div>${t('accentColor')}<div class="accs" id="sAcc" role="radiogroup" aria-label="${t('accentColor')}">${ACCS.map(a=>`<button type="button" role="radio" data-acc="${a[0]}" class="${S.acc===a[0]?'on':''}" aria-checked="${S.acc===a[0]}"><i style="background:light-dark(${a[2]},${a[3]})"></i>${a[1]}</button>`).join('')}</div></div></div>
+    <div class="si sx">${svg('thauto','u')}<div>${t('theme')}<div class="accs ths" id="sTh" role="radiogroup" aria-label="${t('theme')}">${THS.map(th=>`<button type="button" role="radio" data-th="${th[0]}" class="${TH===th[0]?'on':''}" aria-checked="${TH===th[0]}">${svg(th[2])}${t('th'+({dark:'Dark',light:'Light',auto:'Auto'})[th[0]])}</button>`).join('')}</div></div></div>
+    <div class="si sx">${svg('globe','u')}<div>${t('language')}<div class="accs ths" id="sLang" role="radiogroup" aria-label="${t('language')}">${LGS.map(l=>`<button type="button" role="radio" data-lg="${l[0]}" class="${LG===l[0]?'on':''}" aria-checked="${LG===l[0]}">${t('lang'+({vi:'Vi',en:'En',auto:'Auto'})[l[0]])}</button>`).join('')}</div></div></div>
+    ${tgl('sHap','vib',t('vibrate'),hapSub,hapOn)}</div>
+  <p class="sn">${t('settingsSub')}</p>
+  <div class="sh2">${t('notifications')}</div><div class="sl" id="gNoti"></div>
+  <div class="sh2">${t('motivationReminders')}</div><div class="sl" id="gMot"></div>
+  <div class="sh2">${t('calendar')}</div><div class="sl" id="gCal"></div>
+  <div class="sh2">${t('aiAssistant')}</div><div class="sl" id="gAI"></div>
+  <p class="sn">${t('aiKeyNote')}</p>
+  <div class="sh2">${t('sync')}</div><div class="sl" id="gSync"></div>
+  <div class="sh2">${t('backupRestore')}</div>
   <div class="sl">
-    <button class="si" id="sBak" type="button">${ui('down')}<div>Sao lưu dữ liệu<small>Tạo file .json, lưu vào Tệp hoặc gửi đi</small></div></button>
-    <label class="si" for="sFile" tabindex="0" role="button">${ui('up')}<div>Khôi phục từ file sao lưu<small>Thay thế toàn bộ dữ liệu hiện tại</small></div></label><input type="file" id="sFile" accept="application/json,.json" hidden>
-    <button class="si" id="sPaste" type="button">${ui('paste')}<div>Dán dữ liệu<small>Từ trang thói quen cũ trên Claude hoặc nội dung file sao lưu</small></div></button>
-    <div class="sx" id="sPB" hidden><textarea class="paste" id="sPT" placeholder="Dán dữ liệu vào đây" aria-label="Dữ liệu"></textarea></div>
-    <div class="sx" id="sConfirm" hidden><p class="m" id="sCM" style="margin:10px 0 0"></p><div class="act"><button class="btn no" id="sCN" type="button">Huỷ</button><button class="btn ok" id="sCY" type="button">Thay thế dữ liệu</button></div></div>
+    <button class="si" id="sBak" type="button">${ui('down')}<div>${t('backupData')}<small>${t('backupSub')}</small></div></button>
+    <label class="si" for="sFile" tabindex="0" role="button">${ui('up')}<div>${t('restoreFile')}<small>${t('restoreSub')}</small></div></label><input type="file" id="sFile" accept="application/json,.json" hidden>
+    <button class="si" id="sPaste" type="button">${ui('paste')}<div>${t('pasteData')}<small>${t('pasteSub')}</small></div></button>
+    <div class="sx" id="sPB" hidden><textarea class="paste" id="sPT" placeholder="${t('pasteHere')}" aria-label="${t('pasteHere')}"></textarea></div>
+    <div class="sx" id="sConfirm" hidden><p class="m" id="sCM" style="margin:10px 0 0"></p><div class="act"><button class="btn no" id="sCN" type="button">${t('btnCancel')}</button><button class="btn ok" id="sCY" type="button">${t('btnReplace')}</button></div></div>
   </div>
-  <div class="sh2">Hướng dẫn</div>
+  <div class="sh2">${t('guide')}</div>
   <div class="sl">
-    ${navRow('sIntro','help','Xem lại giới thiệu','Các tính năng chính của Daily Routine')}
-    ${navRow('sCoach','check','Xem lại hướng dẫn','Chọn mục muốn xem: Thói quen, Công việc, Lịch, Ghi chú, Trợ lý AI hay Cài đặt')}
-    <div class="si">${ui('share')}<div>Cài lên màn hình chính<small>${standalone()?'Đang chạy như ứng dụng':'Mở bằng Safari → Chia sẻ → Thêm vào MH chính'}</small></div></div>
+    ${navRow('sIntro','help',t('reviewIntro'),t('reviewIntroSub'))}
+    ${navRow('sCoach','check',t('reviewCoach'),t('reviewCoachSub'))}
+    <div class="si">${ui('share')}<div>${t('installHome')}<small>${standalone()?t('runningAsApp'):t('openSafari')}</small></div></div>
   </div>
-  <div class="sl dzg"><button class="si dz" id="sWipe" type="button">${ui('trash')}<div>Xoá toàn bộ dữ liệu<small>Không thể hoàn tác</small></div></button></div>
-  <p class="m cr">Daily Routine · phiên bản ${VER}<br>Made by <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
+  <div class="sl dzg"><button class="si dz" id="sWipe" type="button">${ui('trash')}<div>${t('wipeData')}<small>${t('wipeSub')}</small></div></button></div>
+  <p class="m cr">${t('version',VER)}<br>${t('madeBy')} <a href="https://minhtuandesign.framer.website/" target="_blank" rel="noopener">minhtuandesign</a></p>`;
   drawNotify($('#gNoti',pn),pn);drawMotGroup($('#gMot',pn));drawCalGroup($('#gCal',pn));drawAIGroup($('#gAI',pn));drawSync($('#gSync',pn),pn);drawAcctCard($('#gAcct',pn),pn);
   if(aiKey())coachSheet('aiset',()=>!!$('#sAIY',pn)?.isConnected,520);
   {const ni=$('#sName',pn);ni.value=S.name||'';ni.oninput=()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();motName();save()};ni.onkeydown=e=>{if(e.key==='Enter')ni.blur()};ni.onblur=()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}}}
   let pending=null;
-  const ask=o=>{const dsc=describe(o);if(!dsc){toast('Dữ liệu không hợp lệ');return}pending=o;$('#sCM',pn).textContent='Sẽ nhập: '+dsc+'. Dữ liệu hiện tại'+(o.v===1?' của phần thói quen':'')+' sẽ bị thay thế.';$('#sConfirm',pn).hidden=false};
+  const ask=o=>{const dsc=describe(o);if(!dsc){toast(t('invalidData'));return}pending=o;$('#sCM',pn).textContent=t('willImport',dsc,o.v===1);$('#sConfirm',pn).hidden=false};
   $$('#sTh button',pn).forEach(b=>b.onclick=()=>{TH=b.dataset.th;try{localStorage.setItem(THK,TH)}catch(e){}applyTh();hap('tick');$$('#sTh button',pn).forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)})});
+  $$('#sLang button',pn).forEach(b=>b.onclick=()=>switchLang(b.dataset.lg));
   $$('#sAcc button',pn).forEach(b=>b.onclick=()=>{S.acc=b.dataset.acc;applyAcc();save();hap('tick');$$('#sAcc button',pn).forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)})});
   $('#sHap',pn).onclick=e=>{const b=e.currentTarget,on=!hapOn;setHap(on);b.classList.toggle('on',on);b.setAttribute('aria-checked',on)};$('#sBak',pn).onclick=backup;$('#sIntro',pn).onclick=()=>{closeSheet(true);openIntro()};$('#sCoach',pn).onclick=openCoachPick;
-  $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast('File không đọc được')}};
+  $('#sFile',pn).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ask(JSON.parse(await f.text()))}catch(err){toast(t('fileUnreadable'))}};
   $('#sPaste',pn).onclick=()=>{$('#sPB',pn).hidden=false;$('#sPT',pn).focus()};
   $('#sPT',pn).oninput=e=>{const v=e.target.value.trim();if(!v)return;try{ask(JSON.parse(v))}catch(err){}};
   $('#sCN',pn).onclick=()=>{pending=null;$('#sConfirm',pn).hidden=true};
   $('#sCY',pn).onclick=async()=>{if(!pending)return;const o=pending;pending=null;closeSheet(true);await restore(o)};
-  let armed=false;$('#sWipe',pn).onclick=async e=>{const b=e.currentTarget;if(!armed){armed=true;$('small',b).textContent='Bấm lần nữa để xoá hết';return}
-    await fclear().catch(()=>{});const ak=aikOn();S=SEED();if(ak)S.aik={v:1,u:Date.now(),off:1};aiCfg.k={};aiCfg.l={};aiCfg.ku=0;aiSave(false);aiCli=null;aiNew();save();closeSheet(true);renderAll();toast('Đã xoá toàn bộ dữ liệu','trash')}},null,'Cài đặt')}
+  let armed=false;$('#sWipe',pn).onclick=async e=>{const b=e.currentTarget;if(!armed){armed=true;$('small',b).textContent=t('wipeConfirm');return}
+    await fclear().catch(()=>{});const ak=aikOn();S=SEED();if(ak)S.aik={v:1,u:Date.now(),off:1};aiCfg.k={};aiCfg.l={};aiCfg.ku=0;aiSave(false);aiCli=null;aiNew();save();closeSheet(true);renderAll();toast(t('wipedAll'),'trash')}}
+/* đổi ngôn ngữ ngay lập tức (không cần tải lại): đổi CL/WD/WL, vẽ lại thanh tab + tiêu đề + nội dung đang mở, rồi vẽ lại Cài đặt tại chỗ nếu đang mở */
+function switchLang(v){LG=v;try{localStorage.setItem(LGK,LG)}catch(e){}applyLang();hap('tick');
+  bindTabLabels();applyStaticLabels();renderAll();
+  const pn=$('#sheet .pn.stg');if(pn)buildSettings(pn)}
 $('#gear').innerHTML=ui('gear');$('#gear').onclick=openSettings;
 
 /* install hint */
 function drawHint(){const h=$('#installHint');let off=false;try{off=localStorage.getItem('moingay-hint')==='off'}catch(e){}
   if(!isIOS||standalone()||off){h.hidden=true;return}
-  h.hidden=false;h.innerHTML=`<div>Cài lên iPhone: bấm ${ui('share')} <b>Chia sẻ</b> rồi chọn <b>Thêm vào MH chính</b>.</div><button class="x" type="button" aria-label="Ẩn">${ui('x')}</button>`;
+  h.hidden=false;h.innerHTML=`<div>${t('installHintBody',ui('share'))}</div><button class="x" type="button" aria-label="${t('hide')}">${ui('x')}</button>`;
   $('.x',h).onclick=()=>{h.hidden=true;try{localStorage.setItem('moingay-hint','off')}catch(e){}}}
 
 /* nhắc đăng nhập một lần, chỉ khi đã có dữ liệu đáng giữ (chuỗi ≥3 ngày hoặc ≥5 thói quen) và chưa đăng nhập/tắt nhắc */
 function drawAcctHint(){const h=$('#acctHint');let off=false;try{off=localStorage.getItem('moingay-ahint')==='off'}catch(e){}
   if(cloud.acct||off||!(streak()>=3||S.habits.length>=5)){h.hidden=true;return}
-  h.innerHTML=`<button class="ahgo" type="button">${ui('check')}<span>Đừng để mất dữ liệu<small>Đăng nhập để giữ an toàn và dùng chung nhiều máy</small></span></button><button class="x" type="button" aria-label="Ẩn">${ui('x')}</button>`;
+  h.innerHTML=`<button class="ahgo" type="button">${ui('check')}<span>${t('dontLoseData')}<small>${t('dontLoseDataSub')}</small></span></button><button class="x" type="button" aria-label="${t('hide')}">${ui('x')}</button>`;
   h.hidden=false;
   $('.ahgo',h).onclick=openLogin;
   $('.x',h).onclick=()=>{h.hidden=true;try{localStorage.setItem('moingay-ahint','off')}catch(e){}}}
@@ -1319,26 +1699,26 @@ function openIntro(){if($('#ob'))return;
   const P5=[
    {hero:`<div class="obhb"><div class="obbl"><i class="obb b1"></i><i class="obb b2"></i><i class="obb b3"></i><i class="obb b4"></i></div>
      <div class="obhk" aria-hidden="true"><div class="obk k1"><i></i><i></i><i></i></div><div class="obk k2"><i></i><i></i></div><div class="obk k3"><i></i><i></i><i></i></div></div></div>
-     <div class="obhf"><h2><i>Xây dựng</i> thói quen<br>hợp với bạn</h2><p>Nhịp sống tốt bắt đầu từ những thói quen nhỏ mỗi ngày.</p>
-       <div class="obtr"><button class="go" type="button">Khám phá</button><div class="ch" aria-hidden="true">${ui('chevR')}${ui('chevR')}${ui('chevR')}</div><div class="ok" aria-hidden="true">${ui('check')}</div></div><div class="obsw">Vuốt để tiếp tục</div></div>`,
-    h:'Chào mừng đến Daily Routine'},
-   {v:`<div class="obc obnm"><label for="obName">Tên của bạn</label><input id="obName" maxlength="24" placeholder="Nhập tên của bạn" autocomplete="given-name" enterkeyhint="next"><div class="obpv"><span id="obPv">Bạn</span>, <b>là nhất</b></div></div>`,
-    h:'Chúng ta gọi bạn là gì?',p:'Tên sẽ hiện trong lời động viên mỗi ngày. Bạn có thể đổi lại bất cứ lúc nào trong Cài đặt.'},
-   {v:`<div class="obc" id="obH">${hrow('drop','Uống 2 lít nước','8 ly')}${hrow('book','Đọc sách 20 phút','Lúc nào cũng được')}${hrow('steps','Đi bộ 8.000 bước','Theo đồng hồ')}</div>`,
-    h:'Theo dõi thói quen',p:'Chạm để đánh dấu mỗi thói quen đã xong. Tự tạo danh sách riêng, đổi biểu tượng và kéo để sắp xếp.'},
-   {v:`<div class="obc"><div class="obsk"><span class="ttl">Tuần này</span><div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl" id="obFl" aria-hidden="true">${FLAME}</svg><span class="sv"><b id="obN" class="odo" data-t="5">${digits(5)}</b> ngày</span></div></div></div>
+     <div class="obhf"><h2>${t('obHeroTitle')}</h2><p>${t('obHeroSub')}</p>
+       <div class="obtr"><button class="go" type="button">${t('obExplore')}</button><div class="ch" aria-hidden="true">${ui('chevR')}${ui('chevR')}${ui('chevR')}</div><div class="ok" aria-hidden="true">${ui('check')}</div></div><div class="obsw">${t('obSwipe')}</div></div>`,
+    h:t('obWelcome')},
+   {v:`<div class="obc obnm"><label for="obName">${t('obNameLabel')}</label><input id="obName" maxlength="24" placeholder="${t('obNamePh')}" autocomplete="given-name" enterkeyhint="next"><div class="obpv"><span id="obPv">${t('youFallback')}</span>, <b>${MOT[0]}</b></div></div>`,
+    h:t('obNameH'),p:t('obNameP')},
+   {v:`<div class="obc" id="obH">${hrow('drop',t('obHabit1'),t('obHabit1s'))}${hrow('book',t('obHabit2'),t('obHabit2s'))}${hrow('steps',t('obHabit3'),t('obHabit3s'))}</div>`,
+    h:t('obHabitsH'),p:t('obHabitsP')},
+   {v:`<div class="obc"><div class="obsk"><span class="ttl">${t('thisWeek2')}</span><div class="st"><div class="n"><svg viewBox="0 0 24 24" class="fl" id="obFl" aria-hidden="true">${FLAME}</svg><span class="sv"><b id="obN" class="odo" data-t="5">${digits(5)}</b> ${t('daysUnit')}</span></div></div></div>
      <div class="obwk">${wk.map((d,k)=>`<div><span>${WD[d.getDay()]}</span><i class="${k===6?'td':''}">${CHK}</i></div>`).join('')}</div></div>`,
-    h:'Giữ chuỗi ngày',p:'Hoàn thành đủ thói quen trong ngày để thắp lửa. Càng nhiều ngày liên tiếp, chuỗi càng dài.'},
-   {v:`<div class="obc"><div class="obch"><span class="ttl">Hôm nay</span><small>${fmtLong(TODAY)}</small></div>
-     ${ev('09:00','10:00','#0a84ff','Họp nhóm','Lịch công ty')}${ev('12:30','13:30','#ff9f0a','Cho Nhunhu ăn','iCloud')}${ev('18:00','19:00','#34c759','Tập gym','Google')}
-     <div class="obrm">${ui('bell')}Nhắc trước 15 phút</div></div>`,
-    h:'Xem lịch ngay trong app',p:'Kết nối lịch Google, iPhone hay Outlook để thấy sự kiện cạnh công việc, kèm nhắc trước khi bắt đầu.'},
+    h:t('obStreakH'),p:t('obStreakP')},
+   {v:`<div class="obc"><div class="obch"><span class="ttl">${t('today')}</span><small>${fmtLong(TODAY)}</small></div>
+     ${ev('09:00','10:00','#0a84ff',t('obEv1'),t('obEv1s'))}${ev('12:30','13:30','#ff9f0a',t('obEv2'),'iCloud')}${ev('18:00','19:00','#34c759',t('obEv3'),'Google')}
+     <div class="obrm">${ui('bell')}${t('obRemindBefore')}</div></div>`,
+    h:t('obCalH'),p:t('obCalP')},
    {v:`<div class="obc obacct" id="obAcct"><div class="sl" id="lgBtns"></div></div>`,
-    h:'Lưu dữ liệu an toàn',p:'Đăng nhập để không mất dữ liệu nếu mất máy, và dùng chung trên nhiều thiết bị.'}];
-  const N=P5.length,ob=mk('div','ob in');ob.id='ob';ob.setAttribute('role','dialog');ob.setAttribute('aria-modal','true');ob.setAttribute('aria-label','Giới thiệu Daily Routine');
-  ob.innerHTML=`<div class="obt"><div class="obd">${P5.map((_,k)=>`<button type="button" aria-label="Trang ${k+1}"></button>`).join('')}</div><button class="obs" type="button">Bỏ qua</button></div>
-   <div class="obr">${P5.map((s,k)=>s.hero?`<section class="obp hero" aria-roledescription="trang" aria-label="${s.h}">${s.hero}</section>`:`<section class="obp" aria-roledescription="trang" aria-label="${k+1} / ${N}"><div class="obv">${s.v}</div><div class="obx"><h2>${s.h}</h2><p>${s.p}</p>${k<N-1?'<div class="obhint">Vuốt để tiếp tục</div>':''}</div></section>`).join('')}</div>
-   <div class="obf"><button class="obn hide" type="button">Tiếp tục</button></div>`;
+    h:t('obAcctH'),p:t('obAcctP')}];
+  const N=P5.length,ob=mk('div','ob in');ob.id='ob';ob.setAttribute('role','dialog');ob.setAttribute('aria-modal','true');ob.setAttribute('aria-label',t('obAriaLabel'));
+  ob.innerHTML=`<div class="obt"><div class="obd">${P5.map((_,k)=>`<button type="button" aria-label="${t('obPageAria',k+1)}"></button>`).join('')}</div><button class="obs" type="button">${t('obSkip')}</button></div>
+   <div class="obr">${P5.map((s,k)=>s.hero?`<section class="obp hero" aria-roledescription="trang" aria-label="${s.h}">${s.hero}</section>`:`<section class="obp" aria-roledescription="trang" aria-label="${k+1} / ${N}"><div class="obv">${s.v}</div><div class="obx"><h2>${s.h}</h2><p>${s.p}</p>${k<N-1?`<div class="obhint">${t('obSwipe')}</div>`:''}</div></section>`).join('')}</div>
+   <div class="obf"><button class="obn hide" type="button">${t('btnContinue')}</button></div>`;
   document.body.appendChild(ob);document.documentElement.style.overflow='hidden';
   const tr=$('.obr',ob),pages=$$('.obp',ob),dots=$$('.obd button',ob),nx=$('.obn',ob),sk=$('.obs',ob);
   let cur=-1,tms=[];const later=(f,ms)=>tms.push(setTimeout(f,RM?0:ms));
@@ -1357,7 +1737,7 @@ function openIntro(){if($('#ob'))return;
    ()=>{}];
   function go(i){i=Math.max(0,Math.min(N-1,i));if(i===cur)return;cur=i;tms.forEach(clearTimeout);tms=[];
     pages.forEach((p,k)=>{p.classList.toggle('act',k===i);p.inert=k!==i});dots.forEach((d,k)=>{d.classList.toggle('on',k===i);if(k===i)d.setAttribute('aria-current','step');else d.removeAttribute('aria-current')});
-    ob.classList.toggle('h',i===0);const last=i===N-1;nx.textContent=last?(cloud.acct?'Bắt đầu':'Để sau'):'';nx.classList.toggle('hide',!last);sk.classList.toggle('hide',last);play[i]()}
+    ob.classList.toggle('h',i===0);const last=i===N-1;nx.textContent=last?(cloud.acct?t('btnStart'):t('btnLater')):'';nx.classList.toggle('hide',!last);sk.classList.toggle('hide',last);play[i]()}
   const to=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:RM?'auto':'smooth'});
   let st=0;tr.addEventListener('scroll',()=>{cancelAnimationFrame(st);st=requestAnimationFrame(()=>go(Math.round(tr.scrollLeft/tr.clientWidth)))},{passive:true});
   /* "Khám phá" doubles as a slide-to-continue knob: drag it across the track (or just tap it) to go to the next page */
@@ -1369,11 +1749,11 @@ function openIntro(){if($('#ob'))return;
    kn.addEventListener('pointerup',e=>{if(!g||e.pointerId!==g.id)return;if(g.dx>g.max*.6)fin();else{kn.style.transition='transform .4s var(--E)';g=null;setX(0);setTimeout(()=>trk.classList.remove('dr'),420)}});
    kn.addEventListener('pointercancel',()=>{if(!g)return;kn.style.transition='transform .4s var(--E)';g=null;setX(0);setTimeout(()=>trk.classList.remove('dr'),420)});
    kn.addEventListener('click',e=>{if(e.detail===0){g={max:trk.clientWidth-kn.offsetWidth-14};fin()}})}
-  {const ni=$('#obName',ob),pv=$('#obPv',ob);ni.value=S.name||'';pv.textContent=(S.name||'').trim()||'Bạn';
-   ni.addEventListener('input',()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();pv.textContent=S.name.trim()||'Bạn';motName();save()});
+  {const ni=$('#obName',ob),pv=$('#obPv',ob);ni.value=S.name||'';pv.textContent=(S.name||'').trim()||t('youFallback');
+   ni.addEventListener('input',()=>{S.name=ni.value.replace(/\s+/g,' ').trimStart();pv.textContent=S.name.trim()||t('youFallback');motName();save()});
    ni.addEventListener('blur',()=>{const v=S.name.trim();if(v!==S.name){S.name=v;motName();save()}});
    ni.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ni.blur();to(cur+1)}})}
-  {const acct=$('#obAcct',ob);drawLoginBtns(acct,()=>{nx.textContent='Bắt đầu'})}
+  {const acct=$('#obAcct',ob);drawLoginBtns(acct,()=>{nx.textContent=t('btnStart')})}
   const done=()=>{try{localStorage.setItem(OBK,'1')}catch(e){}tms.forEach(clearTimeout);ob.classList.add('out');document.documentElement.style.overflow='';
     removeEventListener('keydown',kd);setTimeout(()=>{ob.remove();coachKick()},RM?0:450)};
   const kd=e=>{if(e.key==='ArrowRight')to(cur+1);else if(e.key==='ArrowLeft')to(cur-1);else if(e.key==='Escape')done()};addEventListener('keydown',kd);
@@ -1511,11 +1891,11 @@ function calUrl(v){v=String(v||'').trim();if(!v)return null;
   if(/^[^\s/:@]+@[^\s/:@]+\.[a-z.]{2,}$/i.test(v))return'https://calendar.google.com/calendar/ical/'+encodeURIComponent(v)+'/public/basic.ics';
   v=v.replace(/^webcals?:\/\//i,'https://');return/^https?:\/\/[^\s]+\.[^\s]+/i.test(v)?v:null}
 const calHost=u=>{try{const h=new URL(u).hostname;return/google\./.test(h)?'Google':/icloud\.com$/.test(h)?'iCloud':/outlook|office365|live\.com/.test(h)?'Outlook':h}catch(e){return''}};
-const CERR={not_ics:'Link này không phải lịch iCal',bad_url:'Link không hợp lệ',fetch_failed:'Không tải được lịch, thử lại sau',too_large:'Lịch quá lớn',
-  upstream_404:'Không tìm thấy lịch: link sai hoặc đã bị thu hồi',upstream_401:'Lịch này đang để riêng tư: hãy dùng địa chỉ bí mật hoặc bật chia sẻ công khai',
-  upstream_403:'Lịch này đang để riêng tư: hãy dùng địa chỉ bí mật hoặc bật chia sẻ công khai',not_found:'Máy chủ chưa hỗ trợ lịch (cần cập nhật Worker)'};
-async function fetchICS(u){let r;try{r=await fetch(API+'/ics?u='+encodeURIComponent(u),{cache:'no-store'})}catch(e){throw new Error(navigator.onLine===false?'Đang ngoại tuyến':'Không kết nối được máy chủ')}
-  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(CERR[j.error]||(j.error?.startsWith('upstream_')?'Máy chủ lịch báo lỗi '+j.error.slice(9):'Lỗi '+r.status))}
+const CERR={get not_ics(){return t('icsNotIcal')},get bad_url(){return t('icsBadUrl')},get fetch_failed(){return t('icsFetchFailed')},get too_large(){return t('icsTooLarge')},
+  get upstream_404(){return t('icsNotFound404')},get upstream_401(){return t('icsPrivate')},
+  get upstream_403(){return t('icsPrivate')},get not_found(){return t('icsWorkerOld')}};
+async function fetchICS(u){let r;try{r=await fetch(API+'/ics?u='+encodeURIComponent(u),{cache:'no-store'})}catch(e){throw new Error(navigator.onLine===false?t('offlineNow'):t('serverUnreachable'))}
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(CERR[j.error]||(j.error?.startsWith('upstream_')?t('icsUpstreamErr',j.error.slice(9)):t('icsGenericErr',r.status)))}
   return parseICS(await r.text())}
 let calBusy=null;
 function refreshCals(force){if(calBusy)return calBusy;const now=Date.now();
@@ -1535,13 +1915,13 @@ const CMAX=104;
 function taskItems(k){const out=[];for(const t of S.tasks){
     if(t.rem&&t.rem.slice(0,10)===k)out.push({task:t,s:new Date(t.rem).getTime()});else if(!t.rem&&t.due===k)out.push({task:t,ad:true})}
   return out}
-function calTitle(){const n=Math.round((fromKey(selC)-fromKey(TODAY))/864e5);return n===0?'Hôm nay':n===1?'Ngày mai':n===-1?'Hôm qua':WL[fromKey(selC).getDay()]}
+function calTitle(){const n=Math.round((fromKey(selC)-fromKey(TODAY))/864e5);return n===0?t('today'):n===1?t('tomorrow'):n===-1?t('yesterday'):WL[fromKey(selC).getDay()]}
 function drawCalState(loading){const b=$('#cRf',ccard);if(b)b.classList.toggle('spin',!!loading);const st=$('#cSt2');if(!st)return;
   if(!S.cals.length){st.textContent='';return}
-  if(loading){st.textContent='Đang cập nhật lịch…';return}
+  if(loading){st.textContent=t('calUpdating');return}
   const errs=S.cals.filter(c=>!c.off&&CC[c.id]?.err&&(CC[c.id].et||0)>=(CC[c.id].at||0));
   const at=Math.max(0,...S.cals.map(c=>CC[c.id]?.at||0));
-  st.textContent=errs.length?`Lỗi ${errs.map(c=>c.n).join(', ')}: ${CC[errs[0].id].err}`:at?'Cập nhật '+fmtWhen(at).toLowerCase():'';
+  st.textContent=errs.length?t('calErr',errs.map(c=>c.n).join(', '),CC[errs[0].id].err):at?t('calUpdated',fmtWhen(at).toLowerCase()):'';
   st.classList.toggle('bad',!!errs.length)}
 /* chế độ xem: 'w' tuần (dải 7 ngày) hoặc 'm' tháng (lưới lịch); nhớ trên máy */
 let calV='w';try{if(localStorage.getItem('moingay-calv')==='m')calV='m'}catch(e){}
@@ -1553,58 +1933,58 @@ function dayCols(list,d){const f=d.getTime(),t=addDays(d,1).getTime(),k=key(d);
 const calLo=()=>key(addDays(monOf(TODAY),-7*CMAX)),calHi=()=>key(addDays(monOf(TODAY),7*CMAX+6));
 function monthGrid(k){const d=fromKey(k),m0=new Date(d.getFullYear(),d.getMonth(),1),off=(m0.getDay()+6)%7,
     dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return{m0,g0:addDays(m0,-off),rows:Math.ceil((off+dim)/7)}}
-function monthLabel(m0){const t=fromKey(TODAY),n=(m0.getFullYear()-t.getFullYear())*12+m0.getMonth()-t.getMonth();
-  return n===0?'Tháng này':n===-1?'Tháng trước':n===1?'Tháng sau':`Tháng ${m0.getMonth()+1}`+(m0.getFullYear()!==t.getFullYear()?`, ${m0.getFullYear()}`:'')}
+function monthLabel(m0){const td=fromKey(TODAY),n=(m0.getFullYear()-td.getFullYear())*12+m0.getMonth()-td.getMonth();
+  return n===0?tr('calThisMonth'):n===-1?tr('pkPrevMonth'):n===1?tr('pkNextMonth'):(CL==='en'?`${MN_EN[m0.getMonth()]}`:`Tháng ${m0.getMonth()+1}`)+(m0.getFullYear()!==td.getFullYear()?`, ${m0.getFullYear()}`:'')}
 function renderCal(slide){if(selC<calLo()||selC>calHi())setSelC(TODAY);
   const M=calV==='m',mon=monOf(selC),curW=key(mon)===key(monOf(TODAY)),G=monthGrid(selC);
   const rFrom=M?G.g0:mon,rTo=addDays(rFrom,M?G.rows*7:7),range=calItems(rFrom.getTime(),rTo.getTime());
   const dayFrom=dayMs(selC),dayTo=nextMs(selC),items=range.filter(x=>onDay(x,dayFrom,dayTo));
   const tasks=taskItems(selC),cnt=items.length+tasks.length;
   const sameM=M&&selC.slice(0,7)===TODAY.slice(0,7);
-  const nav=M?`<div class="wn"><span class="wt" aria-live="polite">${monthLabel(G.m0)}</span><button type="button" class="wtd" data-m="0"${selC===TODAY?' hidden':''}><span>Hôm nay</span></button>
-      <button type="button" class="wb" data-m="-1" aria-label="Tháng trước"${key(addDays(G.m0,-1))<calLo()?' disabled':''}>${ui('chev')}</button><button type="button" class="wb" data-m="1" aria-label="Tháng sau"${key(new Date(G.m0.getFullYear(),G.m0.getMonth()+1,1))>calHi()?' disabled':''}>${ui('chevR')}</button></div>
+  const nav=M?`<div class="wn"><span class="wt" aria-live="polite">${monthLabel(G.m0)}</span><button type="button" class="wtd" data-m="0"${selC===TODAY?' hidden':''}><span>${t('today')}</span></button>
+      <button type="button" class="wb" data-m="-1" aria-label="${t('pkPrevMonth')}"${key(addDays(G.m0,-1))<calLo()?' disabled':''}>${ui('chev')}</button><button type="button" class="wb" data-m="1" aria-label="${t('pkNextMonth')}"${key(new Date(G.m0.getFullYear(),G.m0.getMonth()+1,1))>calHi()?' disabled':''}>${ui('chevR')}</button></div>
     <div class="cmg" id="cmg"><div class="dow">${[1,2,3,4,5,6,0].map(i=>`<span>${WD[i]}</span>`).join('')}</div><div class="cmd"></div></div>`
-    :`<div class="wn"><span class="wt" aria-live="polite">${weekLabel(mon)}</span><button type="button" class="wtd" data-w="0"${curW&&selC===TODAY?' hidden':''}><span>Hôm nay</span></button>
-      <button type="button" class="wb" data-w="-1" aria-label="Tuần trước">${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="Tuần sau">${ui('chevR')}</button></div>
+    :`<div class="wn"><span class="wt" aria-live="polite">${weekLabel(mon)}</span><button type="button" class="wtd" data-w="0"${curW&&selC===TODAY?' hidden':''}><span>${t('today')}</span></button>
+      <button type="button" class="wb" data-w="-1" aria-label="${t('prevWeek')}">${ui('chev')}</button><button type="button" class="wb" data-w="1" aria-label="${t('nextWeek')}">${ui('chevR')}</button></div>
     <div class="wk cwk" id="cwk"></div>`;
-  ccard.innerHTML=`<div class="hd"><div><div class="ttl">${calTitle()}</div><div class="sub">${fmtLong(selC)} · ${cnt?[items.length&&items.length+' sự kiện',tasks.length&&tasks.length+' việc'].filter(Boolean).join(', '):'Trống lịch'}</div></div>
-    <div class="hdb"><button class="rf${S.calN.on?' on':''}" id="cBell" type="button" aria-label="Nhắc sự kiện: ${S.calN.on?'trước '+leadTxt(S.calN.lead):'đang tắt'}"${S.cals.length?'':' hidden'}>${ui('bell')}</button>
-    <button class="rf" id="cRf" type="button" aria-label="Cập nhật lịch"${S.cals.length?'':' hidden'}>${ui('sync')}</button></div></div>
-    <div class="seg cseg" role="group" aria-label="Chế độ xem"><button type="button" data-cv="w" class="${M?'':'on'}" aria-pressed="${!M}"><span>Tuần</span></button><button type="button" data-cv="m" class="${M?'on':''}" aria-pressed="${M}"><span>Tháng</span></button></div>
+  ccard.innerHTML=`<div class="hd"><div><div class="ttl">${calTitle()}</div><div class="sub">${fmtLong(selC)} · ${cnt?[items.length&&t('nEvents',items.length),tasks.length&&tr('nTasks',tasks.length)].filter(Boolean).join(', '):t('calEmpty')}</div></div>
+    <div class="hdb"><button class="rf${S.calN.on?' on':''}" id="cBell" type="button" aria-label="${t('remindEventAria',S.calN.on?t('remindBefore',leadTxt(S.calN.lead)):t('off'))}"${S.cals.length?'':' hidden'}>${ui('bell')}</button>
+    <button class="rf" id="cRf" type="button" aria-label="${t('refreshCalAria')}"${S.cals.length?'':' hidden'}>${ui('sync')}</button></div></div>
+    <div class="seg cseg" role="group" aria-label="${t('viewModeAria2')}"><button type="button" data-cv="w" class="${M?'':'on'}" aria-pressed="${!M}"><span>${t('thisWeek')}</span></button><button type="button" data-cv="m" class="${M?'on':''}" aria-pressed="${M}"><span>${t('calMonth')}</span></button></div>
     ${nav}<div id="cList"></div>`;
   let strip;
   if(M){strip=$('#cmg');const box=$('.cmd',strip);let h='';
     for(let i=0;i<G.rows*7;i++){const d=addDays(G.g0,i),k=key(d),out=d.getMonth()!==G.m0.getMonth(),cols=dayCols(range,d);
-      h+=`<div class="c"><button type="button" class="cd${out?' out':''}${k===TODAY?' td':''}${k===selC?' sel':''}${k<TODAY?' past':''}" data-key="${k}" aria-pressed="${k===selC}" aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}${cols.length?', có lịch':''}">${d.getDate()}</button><div class="cdots">${cols.slice(0,3).map(x=>`<i style="background:${x}"></i>`).join('')}</div></div>`}
+      h+=`<div class="c"><button type="button" class="cd${out?' out':''}${k===TODAY?' td':''}${k===selC?' sel':''}${k<TODAY?' past':''}" data-key="${k}" aria-pressed="${k===selC}" aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}${cols.length?', '+t('hasEvents'):''}">${d.getDate()}</button><div class="cdots">${cols.slice(0,3).map(x=>`<i style="background:${x}"></i>`).join('')}</div></div>`}
     box.innerHTML=h}
-  else{if(key(mon)>key(monOf(TODAY))){const n=Math.round((mon-monOf(TODAY))/6048e5);$('.wt',ccard).textContent=n===1?'Tuần sau':weekLabel(mon)}
+  else{if(key(mon)>key(monOf(TODAY))){const n=Math.round((mon-monOf(TODAY))/6048e5);$('.wt',ccard).textContent=n===1?t('nextWeek'):weekLabel(mon)}
     strip=$('#cwk');
     for(let i=0;i<7;i++){const d=addDays(mon,i),k=key(d),cols=dayCols(range,d);
       const c=mk('div','c');
-      c.innerHTML=`<div class="l${k===TODAY?' td':''}">${WD[d.getDay()]}</div><button type="button" class="cd${k===TODAY?' td':''}${k===selC?' sel':''}${k<TODAY?' past':''}" data-key="${k}" aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}${cols.length?', có lịch':''}">${d.getDate()}</button><div class="cdots">${cols.slice(0,3).map(x=>`<i style="background:${x}"></i>`).join('')}</div>`;
+      c.innerHTML=`<div class="l${k===TODAY?' td':''}">${WD[d.getDay()]}</div><button type="button" class="cd${k===TODAY?' td':''}${k===selC?' sel':''}${k<TODAY?' past':''}" data-key="${k}" aria-label="${WL[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}${cols.length?', '+t('hasEvents'):''}">${d.getDate()}</button><div class="cdots">${cols.slice(0,3).map(x=>`<i style="background:${x}"></i>`).join('')}</div>`;
       strip.appendChild(c)}}
   const L=$('#cList'),now=Date.now();
-  if(!S.cals.length){const e=mk('div','cempty');e.innerHTML=`<div class="ci">${ui('cal')}</div><b>Chưa kết nối lịch nào</b><span>Thêm lịch Google hoặc lịch iPhone/Mac để xem lịch trình ngay trong app.</span><button class="btn ok" type="button" id="cAdd">Kết nối lịch</button>`;L.append(e)}
+  if(!S.cals.length){const e=mk('div','cempty');e.innerHTML=`<div class="ci">${ui('cal')}</div><b>${t('noCalConnected')}</b><span>${t('noCalConnectedSub')}</span><button class="btn ok" type="button" id="cAdd">${t('connectCal')}</button>`;L.append(e)}
   const all=[...items.map(x=>({...x,ad:x.ev.ad||(x.s<=dayFrom&&x.e>=dayTo)})),...tasks];
   const ad=all.filter(x=>x.ad),tm=all.filter(x=>!x.ad).sort((a,b)=>a.s-b.s);
   if(ad.length){const box=mk('div','cad');for(const x of ad){const b=mk('button','adc'+(x.task?.done?' dn':''));b.type='button';
-      if(x.task){b.dataset.task=x.task.id;b.style.setProperty('--c',x.task.col||'var(--gtext)');b.innerHTML=`${ui('task')}<span></span>`;$('span',b).textContent=x.task.t||'Công việc'}
+      if(x.task){b.dataset.task=x.task.id;b.style.setProperty('--c',x.task.col||'var(--gtext)');b.innerHTML=`${ui('task')}<span></span>`;$('span',b).textContent=x.task.t||t('taskFallback')}
       else{b.dataset.ev=all.indexOf(x);b.style.setProperty('--c',x.cal.c);b.innerHTML='<span></span>';$('span',b).textContent=x.ev.t}
       box.append(b)}L.append(box)}
-  if(S.cals.length&&!all.length)L.append(mk('div','empty','Không có sự kiện nào trong ngày này'));
+  if(S.cals.length&&!all.length)L.append(mk('div','empty',t('noEventsThisDay')));
   let nowMarked=selC!==TODAY;
   for(const x of tm){
-    if(!nowMarked&&x.s>now){nowMarked=true;if(tm.indexOf(x)>0)L.append(mk('div','nowl','<i></i><span>Bây giờ '+hm(new Date(now))+'</span>'))}
+    if(!nowMarked&&x.s>now){nowMarked=true;if(tm.indexOf(x)>0)L.append(mk('div','nowl','<i></i><span>'+t('rightNow',hm(new Date(now)))+'</span>'))}
     const b=mk('button','ev');b.type='button';const end=x.task?null:x.e,live=!x.task&&x.s<=now&&end>now;
     if((end??x.s)<now&&!live)b.classList.add('past');if(live)b.classList.add('live');
     const sT=x.s<dayFrom?'…':hm(new Date(x.s)),eT=end&&end!==x.s?(end>=dayTo?'…':hm(new Date(end))):'';
     if(x.task){b.dataset.task=x.task.id;b.classList.add('tk');if(x.task.done)b.classList.add('dn');b.style.setProperty('--c',x.task.col||'var(--green)');
-      b.innerHTML=`<div class="tm2"><b>${sT}</b><small>Nhắc</small></div><i class="bar"></i><div class="tx"><div class="t"></div><div class="s">${ui('task')}Công việc</div></div>`;$('.t',b).textContent=x.task.t||'Công việc'}
+      b.innerHTML=`<div class="tm2"><b>${sT}</b><small>${t('reminderLabel')}</small></div><i class="bar"></i><div class="tx"><div class="t"></div><div class="s">${ui('task')}${t('taskFallback')}</div></div>`;$('.t',b).textContent=x.task.t||t('taskFallback')}
     else{b.dataset.ev=all.indexOf(x);b.style.setProperty('--c',x.cal.c);
-      b.innerHTML=`<div class="tm2"><b>${sT}</b><small>${eT}</small></div><i class="bar"></i><div class="tx"><div class="t"></div><div class="s"></div></div>${live?'<span class="lv">Đang diễn ra</span>':''}`;
+      b.innerHTML=`<div class="tm2"><b>${sT}</b><small>${eT}</small></div><i class="bar"></i><div class="tx"><div class="t"></div><div class="s"></div></div>${live?`<span class="lv">${t('happeningNow')}</span>`:''}`;
       $('.t',b).textContent=x.ev.t;$('.s',b).textContent=[x.ev.l,x.cal.n].filter(Boolean).join(' · ')}
     L.append(b)}
-  if(!nowMarked&&tm.length)L.append(mk('div','nowl','<i></i><span>Bây giờ '+hm(new Date(now))+'</span>'));
+  if(!nowMarked&&tm.length)L.append(mk('div','nowl','<i></i><span>'+t('rightNow',hm(new Date(now)))+'</span>'));
   ccard._all=all;drawCalState(!!calBusy);
   if(slide&&!RM){const o={duration:420,easing:E};strip.animate([{transform:`translateX(${slide*36}px)`,opacity:0},{transform:'none',opacity:1}],o);
     $('.wt',ccard).animate([{transform:`translateX(${slide*12}px)`,opacity:0},{transform:'none',opacity:1}],o);L.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'})}}
@@ -1633,14 +2013,14 @@ ccard.addEventListener('click',e=>{const t=e.target;
    Đã bật thông báo (Web Push): nhắc của 14 ngày tới được gửi lên Worker cùng nhắc việc, nên đến giờ vẫn báo kể cả khi app đóng.
    Chưa bật: chỉ báo khi app đang mở (setTimeout → thông báo hệ thống nếu được phép, không thì hiện toast). */
 const LEADS=[5,10,15,30,60];
-function leadTxt(m){m=+m||0;return m>=60?m/60+' giờ':m+' phút'}
+function leadTxt(m){m=+m||0;return CL==='en'?(m>=60?m/60+'h':m+'min'):(m>=60?m/60+' giờ':m+' phút')}
 const hsh=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
 function evRemItems(within=14*864e5){const n=S.calN;if(!n||!n.on||!S.cals.length)return[];
   const now=Date.now(),lead=(+n.lead||0)*60e3,out=[];
   for(const x of calItems(now,now+within+lead)){if(x.ev.ad)continue;const at=x.s-lead;if(at<now-60e3||at>now+within)continue;
     const s=new Date(x.s),e=new Date(x.e);
-    out.push({tid:'ev-'+hsh(x.cal.id+'|'+(x.ev.u||x.ev.t)+'|'+x.s),at,title:x.ev.t||'Sự kiện',
-      body:[(x.s-now>90e3?'Sau '+leadTxt(Math.round((x.s-Math.max(now,at))/60e3)):'Bắt đầu ngay')+' · '+hm(s)+(x.e>x.s?'–'+hm(e):''),x.ev.l].filter(Boolean).join(' · ')})}
+    out.push({tid:'ev-'+hsh(x.cal.id+'|'+(x.ev.u||x.ev.t)+'|'+x.s),at,title:x.ev.t||t('eventFallback'),
+      body:[(x.s-now>90e3?t('inLead',leadTxt(Math.round((x.s-Math.max(now,at))/60e3))):t('startingNow'))+' · '+hm(s)+(x.e>x.s?'–'+hm(e):''),x.ev.l].filter(Boolean).join(' · ')})}
   return out.sort((a,b)=>a.at-b.at).slice(0,150)}
 /* gửi lại danh sách nhắc lên máy chủ (chỉ khi đã bật Web Push); gap: bỏ qua nếu vừa gửi trong khoảng đó */
 let rsT=0;function remSync(gap=0){if(!cloud.key||!cloud.push)return;if(gap&&Date.now()-(cloud.remAt||0)<gap)return;
@@ -1665,15 +2045,19 @@ function evLocal(){evTm.forEach(clearTimeout);evTm=[];if(cloud.push)return;const
    bật Web Push thì gửi lên Worker cho 14 ngày tới; chưa bật thì chỉ hẹn giờ trong 24h khi app đang mở.
    Câu động lực lấy ngẫu nhiên từ MOTQ (tái dùng tính từ MOT đã có cho tab Thói quen/Công việc), kèm
    số thói quen hôm nay chưa xong nếu còn (chỉ cho khung giờ của hôm nay). */
-const MOTSL={m:{h:8,mi:0,lb:'Sáng · 8:00'},n:{h:12,mi:30,lb:'Trưa · 12:30'},e:{h:20,mi:0,lb:'Tối · 20:00'}};
+const MOTSL={m:{h:8,mi:0,get lb(){return tr('morningSlot')}},n:{h:12,mi:30,get lb(){return tr('noonSlot')}},e:{h:20,mi:0,get lb(){return tr('eveningSlot')}}};
 const MOTQ={
   m:['Chào buổi sáng! Hôm nay {n} sẽ {mot} 🌞','Dậy rồi thì bắt đầu thôi, {n} ơi 💪','Buổi sáng mới, năng lượng mới cho {n} 🌱','Ngày mới bắt đầu, {n} làm một việc nhỏ trước đã nhé ☀️'],
   n:['Giữa ngày rồi, {n} đã làm được gì chưa? Cố lên 🔥','Nghỉ trưa xong quay lại thói quen nhé, {n} 😊','Một chút thời gian lúc này cũng đủ để {n} tiến thêm một bước 🚀'],
   e:['Một ngày sắp qua, {n} đã {mot} chưa? Khép lại thật đẹp nhé 🌙','Buổi tối rồi, dành chút thời gian cho thói quen của {n} 💚','Trước khi nghỉ ngơi, {n} xem lại hôm nay đã làm được gì nào ✨']};
-function motBody(sk,d){const name=(S.name||'').trim()||'Bạn',pool=MOTQ[sk]||MOTQ.m;
-  let t=pool[Math.floor(Math.random()*pool.length)].replace('{n}',name).replace('{mot}',MOT[Math.floor(Math.random()*MOT.length)]);
-  if(d===0){const i=dayInfo(TODAY),left=i.total-i.done.length;if(left>0)t+=` Còn ${left} thói quen chưa xong hôm nay.`}
-  return t}
+const MOTQ_EN={
+  m:['Good morning! Today {n} will {mot} 🌞','Up and at it, {n} 💪','New morning, new energy for {n} 🌱','New day, {n} — start with one small thing ☀️'],
+  n:['Midday check-in, {n} — made progress yet? Keep going 🔥','Back to it after lunch, {n} 😊','Even a little time now moves {n} forward 🚀'],
+  e:['Day’s almost done — did {n} {mot}? End it well 🌙','Evening now, a little time for {n}’s habits 💚','Before resting, {n} might take a look back at today ✨']};
+function motBody(sk,d){const name=(S.name||'').trim()||tr('youFallback'),pool=(CL==='en'?MOTQ_EN:MOTQ)[sk]||(CL==='en'?MOTQ_EN:MOTQ).m;
+  let tx=pool[Math.floor(Math.random()*pool.length)].replace('{n}',name).replace('{mot}',MOT[Math.floor(Math.random()*MOT.length)]);
+  if(d===0){const i=dayInfo(TODAY),left=i.total-i.done.length;if(left>0)tx+=tr('leftHabitsToday',left)}
+  return tx}
 function motRemItems(within=14*864e5){const n=S.motN;if(!n||!n.on)return[];
   const now=Date.now(),out=[],d0=fromKey(TODAY);
   for(let d=0;d*864e5<=within+864e5;d++){const day=addDays(d0,d);
@@ -1694,43 +2078,41 @@ function motLocal(){motTm.forEach(clearTimeout);motTm=[];if(cloud.push)return;co
   for(const it of motRemItems(864e5)){if(motDone[it.tid])continue;motTm.push(setTimeout(()=>motFire(it),Math.max(0,it.at-now)))}}
 async function setMotN(on){S.motN.on=on;
   if(on&&'Notification'in window&&Notification.permission==='default'&&!(isIOS&&!standalone()))try{await Notification.requestPermission()}catch(e){}
-  save();motLocal();toast(on?'Đã bật nhắc động lực':'Đã tắt nhắc động lực','bell')}
+  save();motLocal();toast(on?t('motOnToast'):t('motOffToast'),'bell')}
 function drawMotGroup(box){const n=S.motN;
-  box.innerHTML=tgl('sMotN','bell','Nhắc động lực trong ngày',n.on?'Câu động lực theo khung giờ bạn chọn':'Nhắn câu động lực theo khung giờ bạn chọn',n.on)
-    +(n.on?`<div class="si sx"><div>Khung giờ<div class="chips" id="sMs">${Object.entries(MOTSL).map(([k,sl])=>`<button type="button" class="chip${n[k]?' on':''}" data-ms="${k}" aria-pressed="${!!n[k]}">${sl.lb}</button>`).join('')}</div></div></div>`:'');
+  box.innerHTML=tgl('sMotN','bell',t('motToday'),n.on?t('motSubOn'):t('motSubOff'),n.on)
+    +(n.on?`<div class="si sx"><div>${t('motSlots')}<div class="chips" id="sMs">${Object.entries(MOTSL).map(([k,sl])=>`<button type="button" class="chip${n[k]?' on':''}" data-ms="${k}" aria-pressed="${!!n[k]}">${sl.lb}</button>`).join('')}</div></div></div>`:'');
   $('#sMotN',box).onclick=async e=>{const b=e.currentTarget,on=!S.motN.on;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);await setMotN(on);drawMotGroup(box)};
   $$('[data-ms]',box).forEach(b=>b.onclick=()=>{const k=b.dataset.ms;S.motN[k]=S.motN[k]?0:1;b.classList.toggle('on',!!S.motN[k]);b.setAttribute('aria-pressed',!!S.motN[k]);save();motLocal();drawMotGroup(box)})}
 function openCalN(){openSheet(pn=>{
   const draw=()=>{const n=S.calN,canN='Notification'in window,perm=canN?Notification.permission:'denied',iosTab=isIOS&&!standalone();
-    const how=cloud.push?'Thông báo được gửi đến máy kể cả khi app đóng.'
-      :iosTab?'Trên iPhone, cần cài app lên màn hình chính để nhận thông báo. Hiện chỉ nhắc khi app đang mở.'
-      :perm==='denied'?'Thông báo đang bị chặn. Bật lại trong Cài đặt của máy cho Daily Routine. Hiện chỉ nhắc khi app đang mở.'
-      :'Hiện chỉ nhắc khi app đang mở. Bật thông báo để nhận cả khi app đóng.';
-    pn.innerHTML=`<h2>Nhắc sự kiện</h2><p class="m">Báo trước khi sự kiện trong các lịch đã kết nối bắt đầu. Sự kiện cả ngày không được nhắc.</p>
-      <div class="sl"><button class="si tg${n.on?' on':''}" id="nOn" type="button" role="switch" aria-checked="${n.on}">${ui('bell')}<div>Nhắc sự kiện sắp đến<small>${n.on?'Trước '+leadTxt(n.lead):'Đang tắt'}</small></div><span class="sw2"></span></button></div>
-      <div class="nld"${n.on?'':' hidden'}><div class="sh2">Nhắc trước</div><div class="chips" id="nLd">${LEADS.map(m=>`<button type="button" class="chip${+n.lead===m?' on':''}" data-l="${m}" aria-pressed="${+n.lead===m}">${leadTxt(m)}</button>`).join('')}</div>
+    const how=cloud.push?t('calHowPush')
+      :iosTab?t('calHowIosInstall'):perm==='denied'?t('calHowBlocked'):t('calHowAppOpen');
+    pn.innerHTML=`<h2>${t('eventReminders')}</h2><p class="m">${t('eventRemindersSub')}</p>
+      <div class="sl"><button class="si tg${n.on?' on':''}" id="nOn" type="button" role="switch" aria-checked="${n.on}">${ui('bell')}<div>${t('calUpcomingReminder')}<small>${n.on?t('calLeadBefore',leadTxt(n.lead),false):t('off')}</small></div><span class="sw2"></span></button></div>
+      <div class="nld"${n.on?'':' hidden'}><div class="sh2">${t('calLeadTime')}</div><div class="chips" id="nLd">${LEADS.map(m=>`<button type="button" class="chip${+n.lead===m?' on':''}" data-l="${m}" aria-pressed="${+n.lead===m}">${leadTxt(m)}</button>`).join('')}</div>
       <p class="m nhw">${how}</p>
-      ${!cloud.push&&pushSupported()&&!iosTab&&perm!=='denied'?`<div class="sl"><button class="si" id="nPush" type="button">${ui('bell')}<div>Bật thông báo khi app đóng<small>Bật cùng đồng bộ dữ liệu lên máy chủ riêng của bạn</small></div></button></div>`:''}
-      ${evRemItems(864e5).some(x=>x.at>Date.now())?`<div class="sh2">Sắp nhắc</div><div class="sl" id="nNext"></div>`:''}</div>`;
+      ${!cloud.push&&pushSupported()&&!iosTab&&perm!=='denied'?`<div class="sl"><button class="si" id="nPush" type="button">${ui('bell')}<div>${t('enablePushClosed')}<small>${t('enablePushClosedSub')}</small></div></button></div>`:''}
+      ${evRemItems(864e5).some(x=>x.at>Date.now())?`<div class="sh2">${t('upcoming')}</div><div class="sl" id="nNext"></div>`:''}</div>`;
     const nx=$('#nNext',pn);if(nx)for(const it of evRemItems(864e5).filter(x=>!evDone[x.tid]&&x.at>Date.now()).slice(0,3)){const r=mk('div','si');r.innerHTML=ui('clock')+'<div><span></span><small></small></div>';
-      $('span',r).textContent=it.title;$('small',r).textContent=(key(new Date(it.at))===TODAY?'Hôm nay ':'Ngày mai ')+hm(new Date(it.at))+' · '+it.body;nx.append(r)}
+      $('span',r).textContent=it.title;$('small',r).textContent=(key(new Date(it.at))===TODAY?t('today')+' ':t('tomorrow')+' ')+hm(new Date(it.at))+' · '+it.body;nx.append(r)}
     $('#nOn',pn).onclick=async()=>{await setCalN(!S.calN.on);draw()};
     $$('[data-l]',pn).forEach(b=>b.onclick=()=>{S.calN.lead=+b.dataset.l;save();evLocal();renderCal();draw()});
     const p=$('#nPush',pn);if(p)p.onclick=async()=>{await enablePush();draw()}};
-  draw()},null,'Nhắc sự kiện')}
+  draw()},null,t('eventReminders'))}
 function evWhen(x){const s=new Date(x.s),e=new Date(x.e);
-  if(x.ev.ad){const last=addDays(new Date(x.e),-1);return key(s)===key(last)?fmtLong(key(s))+' · Cả ngày':`${fmtShort(key(s))} – ${fmtShort(key(last))} · Cả ngày`}
+  if(x.ev.ad){const last=addDays(new Date(x.e),-1);return key(s)===key(last)?fmtLong(key(s))+' · '+t('allDay'):`${fmtShort(key(s))} – ${fmtShort(key(last))} · ${t('allDay')}`}
   if(key(s)===key(e)||x.e===x.s)return`${fmtLong(key(s))} · ${hm(s)}${x.e>x.s?' – '+hm(e):''}`;
   return`${fmtShort(key(s))} ${hm(s)} – ${fmtShort(key(e))} ${hm(e)}`}
 function openEvent(x){openSheet(pn=>{pn.classList.add('evd');
-  pn.innerHTML=`<div class="evh"><i class="bar" style="background:${x.cal.c}"></i><div><h2></h2><p class="m"></p></div><button class="xb" type="button" aria-label="Đóng">${ui('x')}</button></div><div class="sl" id="evL"></div>`;
+  pn.innerHTML=`<div class="evh"><i class="bar" style="background:${x.cal.c}"></i><div><h2></h2><p class="m"></p></div><button class="xb" type="button" aria-label="${t('btnClose')}">${ui('x')}</button></div><div class="sl" id="evL"></div>`;
   $('h2',pn).textContent=x.ev.t;$('p.m',pn).textContent=evWhen(x);$('.xb',pn).onclick=()=>closeSheet();
   const L=$('#evL',pn),row=(icon,txt,href)=>{const r=mk(href?'a':'div','si');if(href){r.href=href;r.target='_blank';r.rel='noopener'}r.innerHTML=ui(icon)+'<div></div>';$('div',r).textContent=txt;L.append(r);return r};
   if(x.ev.l)row('pin',x.ev.l,(isIOS?'https://maps.apple.com/?q=':'https://www.google.com/maps/search/?api=1&query=')+encodeURIComponent(x.ev.l));
-  if(x.ev.r)row('sync','Sự kiện lặp lại');
+  if(x.ev.r)row('sync',t('recurringEvent'));
   row('cal',x.cal.n);
   if(x.ev.d){const r=row('lines','');$('div',r).classList.add('evn');$('div',r).textContent=x.ev.d}
-  if(x.ev.url&&/^https:\/\//.test(x.ev.url))row('share','Mở liên kết',x.ev.url)},null,'Chi tiết sự kiện')}
+  if(x.ev.url&&/^https:\/\//.test(x.ev.url))row('share',t('openLink'),x.ev.url)},null,t('eventDetails'))}
 /* ---- quản lý lịch ---- */
 /* hướng dẫn lấy link lịch: từng bước kèm hình minh hoạ vẽ bằng SVG (sơ đồ, không phải ảnh chụp thật) */
 const gT=(x,y,s,c='')=>`<text x="${x}" y="${y}" class="${c}">${s}</text>`;
@@ -1789,25 +2171,25 @@ const GUIDE={
   </ol>`};
 function openCals(adding,editId){openSheet(pn=>{pn.classList.add('cm');
   const draw=(mode,id)=>{
-    if(!mode){pn.innerHTML=`<div class="evh"><div><h2>Lịch đã kết nối</h2><p class="m">Chỉ đọc. Sự kiện được tải lại mỗi 15 phút khi mở tab Lịch.</p></div><button class="xb" type="button" aria-label="Đóng">${ui('x')}</button></div><div class="sl" id="cmL"></div>
-      <button class="add" id="cmA" type="button">${ui('plus')}Thêm lịch</button>`;
+    if(!mode){pn.innerHTML=`<div class="evh"><div><h2>${t('connectedCals')}</h2><p class="m">${t('connectedCalsSub')}</p></div><button class="xb" type="button" aria-label="${t('btnClose')}">${ui('x')}</button></div><div class="sl" id="cmL"></div>
+      <button class="add" id="cmA" type="button">${ui('plus')}${t('addCalBtn')}</button>`;
       $('.xb',pn).onclick=()=>closeSheet();$('#cmA',pn).onclick=()=>draw('add');
-      const L=$('#cmL',pn);if(!S.cals.length)L.append(mk('p','m','Chưa có lịch nào.'));
+      const L=$('#cmL',pn);if(!S.cals.length)L.append(mk('p','m',t('noCalsYet')));
       for(const c of S.cals){const r=mk('button','si cmr'+(c.off?' off':''));r.type='button';const cc=CC[c.id];
         r.innerHTML=`<i class="cdot" style="background:${c.c}"></i><div><span></span><small></small></div>${ui('chevR')}`;$('span',r).textContent=c.n;
-        $('small',r).textContent=c.off?'Đang ẩn':cc?.err&&(cc.et||0)>=(cc.at||0)?'Lỗi: '+cc.err:cc?.at?`${(cc.ev||[]).length} sự kiện · cập nhật ${fmtWhen(cc.at).toLowerCase()}`:'Chưa tải';
+        $('small',r).textContent=c.off?t('calHidden'):cc?.err&&(cc.et||0)>=(cc.at||0)?t('calErrShort',cc.err):cc?.at?t('calEventsUpdated',(cc.ev||[]).length,fmtWhen(cc.at).toLowerCase()):t('calNotLoaded');
         r.onclick=()=>draw('edit',c.id);L.append(r)}
       return}
     const ex=id?S.cals.find(c=>c.id===id):null;let src=ex?null:'google',col=ex?ex.c:CCOL[S.cals.length%CCOL.length],off=!!ex?.off;
-    pn.innerHTML=`<div class="evh"><button class="bk2" type="button">${ui('chev')}Lịch</button><h2>${ex?'Sửa lịch':'Thêm lịch'}</h2><span></span></div>
-      ${ex?'':`<div class="seg" role="tablist"><button type="button" data-s="google" class="on">Google</button><button type="button" data-s="apple">iPhone / Mac</button><button type="button" data-s="other">Khác</button></div><div class="gd" id="cmG"></div>`}
-      <label class="fl2">Link lịch (iCal)<textarea id="cmU" rows="2" placeholder="https://… hoặc webcal://…" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
-      ${ex?'':'<button class="mb" id="cmP" type="button">'+ui('paste')+'Dán từ bộ nhớ</button>'}
-      <label class="fl2">Tên hiển thị<input id="cmN" maxlength="60" placeholder="Tự lấy từ lịch nếu để trống"></label>
-      <div class="fl2">Màu<div class="cols" id="cmC"></div></div>
-      ${ex?`<button class="si tg" id="cmO" type="button" role="switch">${ui('cal')}<div>Hiện trong app<small></small></div><span class="sw2"></span></button>`:''}
+    pn.innerHTML=`<div class="evh"><button class="bk2" type="button">${ui('chev')}${t('calBackBtn')}</button><h2>${ex?t('editCal'):t('addCal')}</h2><span></span></div>
+      ${ex?'':`<div class="seg" role="tablist"><button type="button" data-s="google" class="on">Google</button><button type="button" data-s="apple">iPhone / Mac</button><button type="button" data-s="other">${t('calOther')}</button></div><div class="gd" id="cmG"></div>`}
+      <label class="fl2">${t('icalLink')}<textarea id="cmU" rows="2" placeholder="https://… hoặc webcal://…" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+      ${ex?'':'<button class="mb" id="cmP" type="button">'+ui('paste')+t('pasteFromClipboard')+'</button>'}
+      <label class="fl2">${t('displayName')}<input id="cmN" maxlength="60" placeholder="${t('displayNamePh')}"></label>
+      <div class="fl2">${t('colorLabel')}<div class="cols" id="cmC"></div></div>
+      ${ex?`<button class="si tg" id="cmO" type="button" role="switch">${ui('cal')}<div>${t('showInApp')}<small></small></div><span class="sw2"></span></button>`:''}
       <p class="m bad" id="cmE" hidden></p>
-      <div class="act">${ex?`<button class="btn del" id="cmD" type="button">Xoá lịch</button><span class="sp"></span>`:''}<button class="btn ok" id="cmS" type="button">${ex?'Lưu':'Thêm lịch'}</button></div>`;
+      <div class="act">${ex?`<button class="btn del" id="cmD" type="button">${t('deleteCal')}</button><span class="sp"></span>`:''}<button class="btn ok" id="cmS" type="button">${ex?t('btnSave'):t('addCalBtn')}</button></div>`;
     $('.bk2',pn).onclick=()=>draw();
     const U2=$('#cmU',pn),N=$('#cmN',pn),Er=$('#cmE',pn),err=m=>{Er.textContent=m;Er.hidden=!m};
     if(ex){U2.value=ex.u;N.value=ex.n}
@@ -1818,22 +2200,22 @@ function openCals(adding,editId){openSheet(pn=>{pn.classList.add('cm');
       pb.onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t){U2.value=t.trim();err('')}}catch(e){U2.focus()}}}
     const cols=()=>{$('#cmC',pn).innerHTML=CCOL.map(c=>`<button type="button" data-c="${c}" style="background:${c}" class="${c===col?'on':''}" aria-label="Màu ${c}"></button>`).join('')};cols();
     $('#cmC',pn).onclick=e=>{const b=e.target.closest('[data-c]');if(b){col=b.dataset.c;cols()}};
-    const sw=()=>{const o=$('#cmO',pn);if(!o)return;o.classList.toggle('on',!off);o.setAttribute('aria-checked',!off);$('small',o).textContent=off?'Đang ẩn sự kiện của lịch này':'Sự kiện hiện trong tab Lịch'};
+    const sw=()=>{const o=$('#cmO',pn);if(!o)return;o.classList.toggle('on',!off);o.setAttribute('aria-checked',!off);$('small',o).textContent=off?t('calHiddenEvents'):t('calShownEvents')};
     if(ex){sw();$('#cmO',pn).onclick=()=>{off=!off;sw()};
-      let armed=false;$('#cmD',pn).onclick=e=>{if(!armed){armed=true;e.currentTarget.textContent='Bấm lần nữa để xoá';return}
-        S.cals=S.cals.filter(c=>c.id!==ex.id);delete CC[ex.id];saveCC();save();toast('Đã xoá lịch','trash');renderCal();draw()}}
+      let armed=false;$('#cmD',pn).onclick=e=>{if(!armed){armed=true;e.currentTarget.textContent=t('tapAgainDeleteCal');return}
+        S.cals=S.cals.filter(c=>c.id!==ex.id);delete CC[ex.id];saveCC();save();toast(t('calDeleted'),'trash');renderCal();draw()}}
     U2.oninput=()=>err('');
     $('#cmS',pn).onclick=async e=>{const b=e.currentTarget,u=calUrl(U2.value);
-      if(!u){err(U2.value.trim()?'Link không hợp lệ. Link lịch bắt đầu bằng https:// hoặc webcal://':'Hãy dán link lịch vào ô trên');return}
+      if(!u){err(U2.value.trim()?t('invalidLink'):t('pasteLinkFirst'));return}
       if(ex&&u===ex.u){ex.n=N.value.trim()||ex.n;ex.c=col;ex.off=off;save();renderCal();draw();if(!off)refreshCals();return}
-      if(!ex&&S.cals.some(c=>c.u===u)){err('Lịch này đã được thêm rồi');return}
-      b.disabled=true;b.textContent='Đang kiểm tra…';err('');
+      if(!ex&&S.cals.some(c=>c.u===u)){err(t('calAlreadyAdded'));return}
+      b.disabled=true;b.textContent=t('checking2');err('');
       try{const r=await fetchICS(u);const id=ex?ex.id:uid();
-        const c={id,u,n:N.value.trim()||r.name||(ex&&ex.n)||calHost(u)||'Lịch',c:col,off};
+        const c={id,u,n:N.value.trim()||r.name||(ex&&ex.n)||calHost(u)||t('calNameFallback'),c:col,off};
         if(ex)Object.assign(ex,c);else S.cals.push(c);CC[id]={at:Date.now(),ev:r.ev,name:r.name};saveCC();save();
-        toast(`Đã thêm “${c.n}” · ${r.ev.length} sự kiện`,'check');if(!sheetOpen())return;renderCal();draw()}
-      catch(x){err(String(x.message||x));b.disabled=false;b.textContent=ex?'Lưu':'Thêm lịch'}}};
-  draw(adding?'add':editId?'edit':null,editId)},()=>{if(view==='cal')renderCal()},'Lịch đã kết nối')}
+        toast(t('calAddedToast',c.n,r.ev.length),'check');if(!sheetOpen())return;renderCal();draw()}
+      catch(x){err(String(x.message||x));b.disabled=false;b.textContent=ex?t('btnSave'):t('addCalBtn')}}};
+  draw(adding?'add':editId?'edit':null,editId)},()=>{if(view==='cal')renderCal()},t('connectedCals'))}
 $('#calBtn').onclick=()=>openCals(!S.cals.length);
 
 /* ================= TRỢ LÝ AI: chat nhanh để tạo thói quen, thêm việc và xin tư vấn =================
@@ -1879,7 +2261,7 @@ const AII={
  groq:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#f55036"/><path d="M15.3 11.6a3.3 3.3 0 1 0-3.3 3.3h3.3v-3.3m0 0v2.7a3.4 3.4 0 0 1-5.6 2.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'};
 /* thứ tự hiển thị: nhà có gói miễn phí lên đầu (đề xuất), rồi nhà tính phí */
 const AIO=['groq','gemini','openrouter','anthropic','openai','deepseek'];
-const aiTier=p=>AIP[p].free?'Miễn phí (có giới hạn)':'Tính phí theo dùng';
+const aiTier=p=>AIP[p].free?t('aiFreeTag'):t('aiPayPerUse');
 const AIM={'claude-opus-5-5':['Claude Opus 5.5','Thông minh nhất · mặc định'],'claude-sonnet-5-5':['Claude Sonnet 5.5','Nhanh, rẻ hơn khoảng một nửa'],'claude-haiku-5-5':['Claude Haiku 5.5','Rẻ nhất, hợp câu hỏi ngắn']};
 let aiCfg={};try{aiCfg=JSON.parse(localStorage.getItem(AIK)||'{}')||{}}catch(e){}
 /* chuẩn hoá cấu hình (bản đầu chỉ có Claude: k và m là chuỗi) */
@@ -1934,28 +2316,28 @@ async function aiFetch(p,k,path,body){const c=new AbortController(),t=setTimeout
   finally{clearTimeout(t)}}
 /* lỗi → câu dễ hiểu */
 function aiErrH(e,p=aiCfg.p){const co=AIP[p].co,m=String(e.message||'');
-  if(e.net==='timeout')return'Trợ lý phản hồi quá lâu. Thử lại nhé.';
-  if(e.net)return`Không kết nối được tới ${co}. Kiểm tra mạng rồi thử lại. Nếu mạng vẫn tốt, có thể ${co} chặn gọi trực tiếp từ trình duyệt; thử nhà cung cấp khác.`;
-  if(e.auth)return'API key không đúng hoặc đã bị thu hồi. Vào Cài đặt → Trợ lý AI để nhập lại.';
-  if(p==='openrouter'&&/data policy|privacy/i.test(m))return'OpenRouter chặn model miễn phí vì cài đặt quyền riêng tư. Vào openrouter.ai/settings/privacy, cho phép các model miễn phí rồi thử lại.';
-  if(AIP[p].free&&e.http===429)return/per.?day|daily|RPD|TPD/i.test(m)?`Đã hết lượt miễn phí hôm nay của ${co}. Mai thử lại, hoặc đổi sang nhà cung cấp khác.`:`Đang chạm giới hạn miễn phí của ${co} (theo phút). Đợi chừng một phút rồi thử lại.`;
-  if(e.http===402||/quota|billing|balance|insufficient|credit/i.test(m))return`Tài khoản ${co} hết tiền hoặc hết hạn mức. Nạp thêm rồi thử lại${AIP[p].free?', hoặc chọn model miễn phí trong Cài đặt':''}.`;
-  if(e.http===403)return'Key này không có quyền dùng model đã chọn. Thử đổi model trong Cài đặt.';
-  if(e.http===404)return`Model không có sẵn${AIP[p].free?' (model miễn phí có thể đã bị gỡ)':' cho tài khoản này'}. Thử đổi model trong Cài đặt.`;
-  if(e.http===429)return'Gửi nhanh quá giới hạn của tài khoản. Đợi một lát rồi thử lại.';
-  if(e.http>=500)return`Máy chủ ${co} đang bận. Thử lại sau ít phút.`;
-  return'Yêu cầu bị từ chối: '+m.slice(0,160)}
+  if(e.net==='timeout')return t('aiTimeout');
+  if(e.net)return t('aiNetErr',co);
+  if(e.auth)return t('aiAuthErr');
+  if(p==='openrouter'&&/data policy|privacy/i.test(m))return t('aiOpenrouterPriv');
+  if(AIP[p].free&&e.http===429)return/per.?day|daily|RPD|TPD/i.test(m)?t('aiFreeDailyLimit',co):t('aiFreeMinLimit',co);
+  if(e.http===402||/quota|billing|balance|insufficient|credit/i.test(m))return t('aiBillingErr',co,AIP[p].free);
+  if(e.http===403)return t('aiNoPermErr');
+  if(e.http===404)return t('aiModelUnavail',AIP[p].free);
+  if(e.http===429)return t('aiRateLimit');
+  if(e.http>=500)return t('aiServerBusy',co);
+  return t('aiRejected',m.slice(0,160))}
 function aiErr(A,e){if(e&&(e.http||e.net))return aiErrH(e);
-  if(!A)return'Không tải được trợ lý. Kiểm tra kết nối mạng rồi thử lại.';
-  if(e instanceof A.AuthenticationError)return'API key không đúng hoặc đã bị thu hồi. Vào Cài đặt → Trợ lý AI để nhập lại.';
-  if(e instanceof A.PermissionDeniedError)return'Key này không có quyền dùng model đã chọn. Thử đổi model trong Cài đặt.';
-  if(e instanceof A.NotFoundError)return'Model không có sẵn cho tài khoản này. Thử đổi model trong Cài đặt.';
-  if(e instanceof A.RateLimitError)return'Gửi nhanh quá giới hạn của tài khoản. Đợi một lát rồi thử lại.';
-  if(e instanceof A.APIConnectionTimeoutError)return'Trợ lý phản hồi quá lâu. Thử lại nhé.';
-  if(e instanceof A.APIConnectionError)return'Không kết nối được tới Anthropic. Kiểm tra mạng rồi thử lại.';
-  if(e instanceof A.BadRequestError){const m=String(e.message||'');return /credit|balance|billing/i.test(m)?'Tài khoản Anthropic hết tiền. Nạp thêm ở console.anthropic.com → Billing.':'Yêu cầu bị từ chối: '+m.slice(0,160)}
-  if(e instanceof A.InternalServerError||(e instanceof A.APIError&&e.status>=500))return'Máy chủ Anthropic đang bận. Thử lại sau ít phút.';
-  return'Có lỗi: '+String(e?.message||e).slice(0,160)}
+  if(!A)return t('aiNoAssistant');
+  if(e instanceof A.AuthenticationError)return t('aiAuthErr');
+  if(e instanceof A.PermissionDeniedError)return t('aiNoPermErr');
+  if(e instanceof A.NotFoundError)return t('aiModelUnavail',false);
+  if(e instanceof A.RateLimitError)return t('aiRateLimit');
+  if(e instanceof A.APIConnectionTimeoutError)return t('aiTimeout');
+  if(e instanceof A.APIConnectionError)return t('aiNetErr','Anthropic');
+  if(e instanceof A.BadRequestError){const m=String(e.message||'');return /credit|balance|billing/i.test(m)?t('aiAnthropicNoCredit'):t('aiRejected',m.slice(0,160))}
+  if(e instanceof A.InternalServerError||(e instanceof A.APIError&&e.status>=500))return t('aiAnthropicBusy');
+  return t('aiGenericErr',String(e?.message||e).slice(0,160))}
 const aiIsAuth=(A,e)=>!!(e&&e.auth)||!!(A&&e instanceof A.AuthenticationError);
 /* danh sách model lấy từ chính tài khoản của người dùng (GET /models), nên không lỗi thời; lọc bớt model không chat được.
    OpenRouter: chỉ model gọi được tool (để tạo thói quen/công việc); model miễn phí lên đầu, sau đó là model trả phí của các hãng lớn
@@ -1985,7 +2367,7 @@ function aiSetModels(p,j){const L=aiPickList(p,j);aiCfg.l[p]=L;if(!L.includes(ai
 async function aiRefresh(p,cb){if(p!=='openrouter'||!aiKey(p)||Date.now()-((aiCfg.lt||{})[p]||0)<432e5)return;
   try{const j=await aiFetch(p,aiKey(p),AIP[p].mp);if(aiPickList(p,j).length>1){aiSetModels(p,j);cb&&cb()}}catch(e){}}
 
-const AI_SYS=`Bạn là trợ lý trong app Daily Routine, app theo dõi thói quen hằng ngày và công việc của một người. Trả lời bằng tiếng Việt, ngắn gọn, ấm áp, xưng "mình", gọi người dùng bằng tên nếu biết, không thì "bạn".
+const AI_SYS=()=>`Bạn là trợ lý trong app Daily Routine, app theo dõi thói quen hằng ngày và công việc của một người. ${CL==='en'?'Reply in English':'Trả lời bằng tiếng Việt'}, ngắn gọn, ấm áp, xưng "mình", gọi người dùng bằng tên nếu biết, không thì "bạn".
 
 Bạn làm được ba việc:
 1. Tạo thói quen mới (việc lặp lại mỗi ngày) và 2. thêm công việc / nhắc nhở (việc làm một lần, có thể có hạn, giờ nhắc, việc con): đều bằng MỘT lần gọi tool propose_items, mỗi việc là một mục trong mảng items (kind "habit" hoặc "task").
@@ -2086,7 +2468,7 @@ function aiHist(){const M=AI.msgs;let ls=-1,st=0,n=0;M.forEach((m,i)=>{if(m.role
   return out}
 const AI_OTOOLS=()=>{const strip=o=>Array.isArray(o)?o.map(strip):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>k!=='additionalProperties').map(([k,v])=>[k,strip(v)])):o;
   return AI_TOOLS.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:strip(t.input_schema)}}))};
-function aiToOAI(){const out=[{role:'system',content:AI_SYS}];
+function aiToOAI(){const out=[{role:'system',content:AI_SYS()}];
   for(const m of aiHist()){
     if(m.role==='system'){const u=out[out.length-1];if(u&&u.role==='user')u.content+='\n\n[Dữ liệu hiện tại của người dùng]\n'+m.content;continue}
     if(m.role==='user'){for(const b of m.content)if(b.type==='tool_result')out.push({role:'tool',tool_call_id:b.tool_use_id,content:String(b.content)});
@@ -2112,7 +2494,7 @@ async function aiSend(text){if(AI.busy||!text.trim())return;text=text.trim();AI.
     if(P!=='anthropic'){const md=aiModel(P),b={model:md,messages:aiToOAI(),tools:AI_OTOOLS()};if(P==='groq'&&/gpt-oss/.test(md))b.reasoning_effort='low';
       return aiFromOAI(await aiFetch(P,aiKey(P),'/chat/completions',b))}
     const r=await aiClient();A=r.A;const m=aiModel(P);
-    const p={model:m,max_tokens:16000,system:AI_SYS,tools:AI_TOOLS,output_config:{effort:'low'},cache_control:{type:'ephemeral'},messages:AI.plain?aiPlainMsgs():aiHist()};
+    const p={model:m,max_tokens:16000,system:AI_SYS(),tools:AI_TOOLS,output_config:{effort:'low'},cache_control:{type:'ephemeral'},messages:AI.plain?aiPlainMsgs():aiHist()};
     if(!AI.plain&&m!=='claude-haiku-5-5'){p.betas=['server-side-fallback-2026-07-01'];p.fallbacks='default'}
     return AI.plain?r.c.messages.create(p):r.c.beta.messages.create(p)};
   try{let res;try{res=await call()}catch(e){if(A&&e instanceof A.BadRequestError&&!AI.plain&&!/credit|balance|billing/i.test(e.message||'')){AI.plain=true;res=await call()}else throw e}
@@ -2137,9 +2519,9 @@ async function aiSend(text){if(AI.busy||!text.trim())return;text=text.trim();AI.
 
 /* lưu bản xem trước vào app */
 function aiApply(p){if(p.st)return;
-  if(p.kind==='h'){S.habits.push({id:uid(),t:p.t,s:p.s,i:p.i});p.st='ok';save();renderHabits();toast('Đã thêm thói quen: '+p.t,'check')}
+  if(p.kind==='h'){S.habits.push({id:uid(),t:p.t,s:p.s,i:p.i});p.st='ok';save();renderHabits();toast(t('addedHabitToast',p.t),'check')}
   else{const d=blankTask(p.due||null);d.t=p.t;d.d=p.d;d.rem=p.rem||null;d.subs=p.subs.map(t=>({id:uid(),t,done:false}));
-    S.tasks.push(d);p.st='ok';save();renderTasks();if(view==='cal')renderCal();remSync();evLocal();toast('Đã thêm công việc: '+p.t,'check')}
+    S.tasks.push(d);p.st='ok';save();renderTasks();if(view==='cal')renderCal();remSync();evLocal();toast(t('addedTaskToast',p.t),'check')}
   hap('ok')}
 
 /* ---- giao diện ---- */
@@ -2150,41 +2532,41 @@ function aiMd(t){const out=[];let ul=null;
   return out.map(x=>Array.isArray(x)?`<ul>${x.map(i=>`<li>${i}</li>`).join('')}</ul>`:x===''?'<i class="gap"></i>':`<p>${x}</p>`).join('')}
 let aiPn=null;
 function aiCard(p){const c=mk('div','apv'+(p.st?' st-'+p.st:''));
-  const meta=p.kind==='h'?aiEsc(p.s||'Thói quen hằng ngày'):[p.due?ui('cal')+aiEsc(dueLabel(p.due)):'Chưa đặt hạn',p.rem?ui('alarm')+p.rem.slice(11):'',p.subs.length?ui('sub')+p.subs.length+' việc con':''].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
-  c.innerHTML=`<div class="pk2">${p.kind==='h'?svg(p.i):TICON}</div><div class="pb"><small>${p.kind==='h'?'Thói quen mới':'Công việc mới'}</small><b></b><div class="pm">${meta}</div>${p.d?'<p class="pd"></p>':''}${p.subs?.length?`<ul>${p.subs.map(s=>`<li>${aiEsc(s)}</li>`).join('')}</ul>`:''}
-    <div class="pa">${p.st==='ok'?`<span class="done">${ui('check')}Đã thêm</span>`:p.st==='no'?'<span>Đã bỏ qua</span>':'<button type="button" class="btn no" data-a="no">Bỏ qua</button><button type="button" class="btn ok" data-a="ok">Thêm</button>'}</div></div>`;
+  const meta=p.kind==='h'?aiEsc(p.s||t('habitDefaultNote')):[p.due?ui('cal')+aiEsc(dueLabel(p.due)):t('noDueYet'),p.rem?ui('alarm')+p.rem.slice(11):'',p.subs.length?ui('sub')+t('nSubtasks',p.subs.length):''].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
+  c.innerHTML=`<div class="pk2">${p.kind==='h'?svg(p.i):TICON}</div><div class="pb"><small>${p.kind==='h'?t('newHabitLabel'):t('newTaskLabel')}</small><b></b><div class="pm">${meta}</div>${p.d?'<p class="pd"></p>':''}${p.subs?.length?`<ul>${p.subs.map(s=>`<li>${aiEsc(s)}</li>`).join('')}</ul>`:''}
+    <div class="pa">${p.st==='ok'?`<span class="done">${ui('check')}${t('addedCheck')}</span>`:p.st==='no'?`<span>${t('skippedLabel')}</span>`:`<button type="button" class="btn no" data-a="no">${t('skipBtn')}</button><button type="button" class="btn ok" data-a="ok">${t('btnAdd')}</button>`}</div></div>`;
   $('b',c).textContent=p.t;if(p.d)$('.pd',c).textContent=p.d;
   c.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='ok')aiApply(p);else{p.st='no';hap('tick')}aiDraw(false)});return c}
 function aiDraw(scroll){const pn=aiPn;if(!pn||!pn.isConnected)return;const L=$('#aiL',pn);if(!L)return;L.innerHTML='';
   /* chỉ phần mới (chưa vẽ lần nào) mới chạy hiệu ứng vào: vẽ lại cả danh sách không làm tin cũ nháy */
   const nw=(el,m)=>{if(m&&!m.sn){el.classList.add('nw');return true}return false};
-  if(!AI.ui.length){const w=mk('div','aiw');w.innerHTML=`<div class="aiwi">${ui('aistar')}</div><h3></h3><p>Nhờ mình tạo thói quen, thêm việc bằng lời bình thường, hoặc hỏi nhanh cách sắp xếp ngày của bạn.</p><div class="aiq"></div>`;
-    $('h3',w).textContent=`Chào ${S.name||'bạn'}, mình giúp gì được?`;
+  if(!AI.ui.length){const w=mk('div','aiw');w.innerHTML=`<div class="aiwi">${ui('aistar')}</div><h3></h3><p>${t('aiWelcomeSub')}</p><div class="aiq"></div>`;
+    $('h3',w).textContent=t('aiGreet',S.name||t('youFallback'));
     if(!pn.dataset.w){w.classList.add('nw');pn.dataset.w='1'}
     AI_Q.forEach((q,i)=>{const b=mk('button','chip');b.type='button';b.style.setProperty('--i',i);b.innerHTML=`<span></span>${ui('send')}`;$('span',b).textContent=q;b.onclick=()=>aiSend(q);$('.aiq',w).append(b)});L.append(w)}
   let prev='';
   for(const m of AI.ui){const grp=prev===m.r?' gp':'';prev=m.r;
     if(m.r==='u'){const b=mk('div','am u'+grp);b.textContent=m.t;nw(b,m);L.append(b);m.sn=1;continue}
     if(m.r==='e'){const b=mk('div','am e');b.textContent=m.t;const r=mk('div','aer');
-      if(m.key){const k=mk('button','btn no','Nhập lại API key');k.type='button';k.onclick=()=>aiSetup(pn);r.append(k)}
-      if(m.retry&&!m.key){const k=mk('button','btn no','Thử lại');k.type='button';k.onclick=()=>{AI.ui.splice(AI.ui.indexOf(m)-1,2);aiSend(m.retry)};r.append(k)}
+      if(m.key){const k=mk('button','btn no',t('reenterKeyLbl'));k.type='button';k.onclick=()=>aiSetup(pn);r.append(k)}
+      if(m.retry&&!m.key){const k=mk('button','btn no',t('retryLbl'));k.type='button';k.onclick=()=>{AI.ui.splice(AI.ui.indexOf(m)-1,2);aiSend(m.retry)};r.append(k)}
       b.append(r);nw(b,m);L.append(b);m.sn=1;continue}
     const fresh=!m.sn;let d=0;
     if(m.t){const b=mk('div','am a'+grp,aiMd(m.t));if(nw(b,m)){[...b.children].forEach((c,i)=>c.style.setProperty('--i',Math.min(i,10)));d=Math.min(b.children.length,10)}L.append(b)}
     const ok=m.props||[];
     /* nhiều mục từ một câu: dòng đếm ở đầu để người dùng biết cần lướt xem hết */
     if(ok.length>1){const h=mk('div','aph');const hk=ok.filter(p=>p.kind==='h').length,tk=ok.length-hk;
-      h.textContent=`Xem trước ${ok.length} mục: `+[hk?hk+' thói quen':'',tk?tk+' công việc':''].filter(Boolean).join(', ');
+      h.textContent=tr('previewNItems',ok.length,[hk?tr('nHabitsPart',hk):'',tk?tr('nTasksPart',tk):''].filter(Boolean).join(', '));
       if(fresh){h.classList.add('nw');h.style.setProperty('--d',d*70+'ms')}L.append(h);d++}
     ok.forEach((p,i)=>{const c=aiCard(p);if(fresh){c.classList.add('nw');c.style.setProperty('--d',(d+i)*70+'ms')}L.append(c)});
-    const left=ok.filter(p=>!p.st);if(left.length>1){const b=mk('button','btn ol aall',`${ui('plus')}Thêm tất cả (${left.length})`);b.type='button';b.onclick=()=>{left.forEach(aiApply);aiDraw(false)};if(fresh){b.classList.add('nw');b.style.setProperty('--d',(d+ok.length)*70+'ms')}L.append(b)}
+    const left=ok.filter(p=>!p.st);if(left.length>1){const b=mk('button','btn ol aall',`${ui('plus')}${tr('addAllN',left.length)}`);b.type='button';b.onclick=()=>{left.forEach(aiApply);aiDraw(false)};if(fresh){b.classList.add('nw');b.style.setProperty('--d',(d+ok.length)*70+'ms')}L.append(b)}
     if(m.ask&&!m.ask.dup){const b=mk('div','am a gp',aiMd(m.ask.q));if(!m.t)b.classList.remove('gp');if(fresh){b.classList.add('nw');b.style.animationDelay=(d+ok.length+1)*70+'ms'}L.append(b)}
     /* trả lời nhanh cho câu hỏi lại: chỉ ở tin cuối, chưa trả lời */
-    if(m.ask?.o?.length&&!m.answered&&m===AI.ui[AI.ui.length-1]&&!AI.busy){const r=mk('div','aqr');r.setAttribute('role','group');r.setAttribute('aria-label','Trả lời nhanh');
+    if(m.ask?.o?.length&&!m.answered&&m===AI.ui[AI.ui.length-1]&&!AI.busy){const r=mk('div','aqr');r.setAttribute('role','group');r.setAttribute('aria-label',t('quickReplyLbl'));
       m.ask.o.forEach((o,i)=>{const b=mk('button','chip');b.type='button';b.textContent=o;b.style.setProperty('--i',i);b.onclick=()=>{hap('tick');aiSend(o)};r.append(b)});
       if(fresh){r.classList.add('nw');r.style.setProperty('--d',(d+ok.length+2)*70+'ms')}L.append(r)}
     m.sn=1}
-  if(AI.busy){const t=mk('div','am a aty','<i></i><i></i><i></i>');t.setAttribute('aria-label','Trợ lý đang trả lời');if(!AI.tyS){t.classList.add('nw');AI.tyS=1}L.append(t)}else AI.tyS=0;
+  if(AI.busy){const ty=mk('div','am a aty','<i></i><i></i><i></i>');ty.setAttribute('aria-label',tr('aiTyping'));if(!AI.tyS){ty.classList.add('nw');AI.tyS=1}L.append(ty)}else AI.tyS=0;
   const go=$('#aiGo',pn);if(go&&!AVst)go.disabled=AI.busy||!$('#aiIn',pn).value.trim();
   $('#aiNew',pn).hidden=!AI.ui.length;
   if(scroll)requestAnimationFrame(()=>{const last=L.lastElementChild;if(!last)return;
@@ -2279,12 +2661,12 @@ function aiVoice(pn){const I=$('#aiIn',pn),go=$('#aiGo',pn),aic=$('.aic',pn),vt=
   vx.onclick=()=>{if(AV)aiVoiceStop(true);else show('')};
   return()=>AVst==='rec'?(aiVoiceStop(false),true):false}
 function aiChat(pn){aiVoiceStop(true);AVst='';pn.className='pn ai';aiPn=pn;delete pn.dataset.w;
-  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('aistar')}</div><div class="aht"><h2>Trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[aiCfg.p]}</span><span class="pvt">${aiEsc(aiLabel())}</span></small></div><span class="sp"></span>
-    <button class="xb" id="aiNew" type="button" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">${ui('newc')}</button><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
+  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('aistar')}</div><div class="aht"><h2>${t('aiHeaderTitle')}</h2><small class="pvl"><span class="pvi">${AII[aiCfg.p]}</span><span class="pvt">${aiEsc(aiLabel())}</span></small></div><span class="sp"></span>
+    <button class="xb" id="aiNew" type="button" aria-label="${t('newConvo')}" title="${t('newConvo')}">${ui('newc')}</button><button class="xb" id="aiX" type="button" aria-label="${t('btnClose')}">${ui('x')}</button></div>
     <div class="ail" id="aiL" role="log" aria-live="polite"></div>
     <div class="aic"><div class="avs" role="status"><span class="avd" aria-hidden="true"></span><span class="avt" id="aiVT"></span><span class="avb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="avc" id="aiVC"></span><button class="avx" id="aiVX" type="button">Huỷ</button></div>
-      <div class="aif"><textarea id="aiIn" rows="1" maxlength="2000" placeholder="Nhắn cho trợ lý…" aria-label="Tin nhắn cho trợ lý" enterkeyhint="send"></textarea>${SRC||canRec()?`<button class="aimic" id="aiMic" type="button" aria-label="Nói để nhập chữ" title="Nói để nhập chữ">${ui('micu')}</button>`:'<i id="aiMic" hidden></i>'}</div>
-      <button class="aisend" id="aiGo" type="button" aria-label="Gửi" disabled>${ui('send')}</button></div>`;
+      <div class="aif"><textarea id="aiIn" rows="1" maxlength="2000" placeholder="${t('aiInputPh')}" aria-label="${t('aiInputLbl')}" enterkeyhint="send"></textarea>${SRC||canRec()?`<button class="aimic" id="aiMic" type="button" aria-label="${t('speakToType')}" title="${t('speakToType')}">${ui('micu')}</button>`:'<i id="aiMic" hidden></i>'}</div>
+      <button class="aisend" id="aiGo" type="button" aria-label="${t('sendLbl')}" disabled>${ui('send')}</button></div>`;
   const I=$('#aiIn',pn),go=$('#aiGo',pn),L=$('#aiL',pn);
   const vDone=aiVoice(pn);
   const send=()=>{if(vDone())return;const v=I.value;if(!v.trim()||AI.busy||AVst)return;I.value='';grow(I);aiSend(v)};
@@ -2299,25 +2681,25 @@ function aiChat(pn){aiVoiceStop(true);AVst='';pn.className='pn ai';aiPn=pn;delet
   coachSheet('aichat',()=>aiPn===pn&&!pn.classList.contains('aisu')&&!!pn.isConnected)}
 /* màn hướng dẫn nhập key (lần đầu, hoặc từ Cài đặt): chọn nhà cung cấp rồi làm theo các bước của nhà đó */
 const aiChip=(id,cur,attr)=>`<button type="button" class="chip pvc${cur===id?' on':''}" ${attr}="${id}" aria-pressed="${cur===id}"><span class="pvi">${AII[id]}</span>${AIP[id].n}</button>`;
-const aiChips=(cur,attr)=>[[1,`${ui('aistar')}Đề xuất · Miễn phí (có giới hạn)`],[0,'Tính phí theo dùng']].map(([f,h])=>`<div class="pvg${f?' pvf':''}"><small class="pvh">${h}</small><div class="pvr">${AIO.filter(id=>!!AIP[id].free===!!f).map(id=>aiChip(id,cur,attr)).join('')}</div></div>`).join('');
+const aiChips=(cur,attr)=>[[1,`${ui('aistar')}${t('aiFreeLimited')}`],[0,t('aiPayPerUse')]].map(([f,h])=>`<div class="pvg${f?' pvf':''}"><small class="pvh">${h}</small><div class="pvr">${AIO.filter(id=>!!AIP[id].free===!!f).map(id=>aiChip(id,cur,attr)).join('')}</div></div>`).join('');
 function aiSetup(pn,fromSettings,pv){aiVoiceStop(true);AVst='';pv=AIP[pv]?pv:aiCfg.p;const V=AIP[pv];pn.className='pn ai aisu';aiPn=pn;
-  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('aistar')}</div><div class="aht"><h2>Kết nối trợ lý AI</h2><small class="pvl"><span class="pvi">${AII[pv]}</span>Dùng ${V.n}${V.n===V.co?"":" của "+V.co}<em class="tier${V.free?' fr':''}">${V.free?'Miễn phí':'Tính phí'}</em></small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="Đóng">${ui('x')}</button></div>
+  pn.innerHTML=`<div class="aih"><div class="aiav">${ui('aistar')}</div><div class="aht"><h2>${t('connectAiAssist')}</h2><small class="pvl"><span class="pvi">${AII[pv]}</span>${t('usingProviderOf',V.n,V.co,V.n===V.co)}<em class="tier${V.free?' fr':''}">${V.free?t('freeTag2'):t('paidTag')}</em></small></div><span class="sp"></span><button class="xb" id="aiX" type="button" aria-label="${t('btnClose')}">${ui('x')}</button></div>
   <div class="ail">
-    <div class="aipv" role="group" aria-label="Nhà cung cấp AI">${aiChips(pv,'data-p')}</div>
-    <p class="m">Daily Routine không có máy chủ AI riêng, nên trợ lý dùng <b>API key ${V.co} của chính bạn</b>. Mỗi tin nhắn được gửi thẳng từ máy này tới ${V.co}.</p>
-    <ol class="aist">${V.steps.map(x=>`<li>${x}</li>`).join('')}<li>Dán key vào ô dưới đây.</li></ol>
-    <input class="pin1" id="aiK" type="password" placeholder="${V.ph}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API key ${V.co}">
+    <div class="aipv" role="group" aria-label="${t('aiProviderAria')}">${aiChips(pv,'data-p')}</div>
+    <p class="m">${CL==='en'?`Daily Routine doesn’t run its own AI server, so the assistant uses <b>your own ${V.co} API key</b>. Every message is sent directly from this device to ${V.co}.`:`Daily Routine không có máy chủ AI riêng, nên trợ lý dùng <b>API key ${V.co} của chính bạn</b>. Mỗi tin nhắn được gửi thẳng từ máy này tới ${V.co}.`}</p>
+    <ol class="aist">${V.steps.map(x=>`<li>${x}</li>`).join('')}<li>${t('pasteKeyStep')}</li></ol>
+    <input class="pin1" id="aiK" type="password" placeholder="${V.ph}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${t('apiKeyAria',V.co)}">
     <p class="aim" id="aiKM" role="status"></p>
-    ${cloud.key&&!aikOn()?tgl('aiKS','sync','Đồng bộ key sang máy khác','Không phải nhập lại trên điện thoại, máy tính khác. Đã lưu key ở máy kia? Bật mục này ở máy đó, key sẽ tự về đây.',true):''}
-    <div class="aiwarn">${ui('help')}<div><b>Đọc trước khi dùng</b><ul>
-      <li>${aikOn()&&cloud.key?'Key được mã hoá rồi đồng bộ sang các máy khác của bạn (đang bật trong Cài đặt). Không có trong file sao lưu.':cloud.key?'Bật “Đồng bộ key sang máy khác” ở trên thì key được mã hoá bằng mã đồng bộ ngay trên máy rồi mới gửi đi. Máy chủ không đọc được key. Không có trong file sao lưu.':'Key chỉ lưu trên máy này, không có trong file sao lưu. Muốn dùng trên máy khác: bật “Đồng bộ giữa các máy” trong Cài đặt trước.'}</li>
-      <li>Ai mở được app trên máy này đều dùng được key. Đừng nhập trên máy dùng chung.</li>
-      <li>${V.free?V.fn:`Mỗi tin nhắn tính phí vào tài khoản ${V.co} của bạn: thường vài trăm đồng với model nhỏ, nhiều hơn với model lớn. Đổi model trong Cài đặt.`}</li>
-      <li>Khi chat, tên các thói quen và công việc của bạn được gửi tới ${V.co} để trợ lý trả lời. Ghi chú và tập tin thì không.</li>
+    ${cloud.key&&!aikOn()?tgl('aiKS','sync',t('syncKeyToOther'),t('syncKeyToOtherSub'),true):''}
+    <div class="aiwarn">${ui('help')}<div><b>${t('readBeforeUse')}</b><ul>
+      <li>${aikOn()&&cloud.key?t('keySyncedNote'):cloud.key?t('keySyncAvailNote'):t('keyLocalOnlyNote')}</li>
+      <li>${t('anyoneOnDeviceNote')}</li>
+      <li>${V.free?V.fn:t('perMsgCostNote',V.co)}</li>
+      <li>${t('habitTaskNamesSentNote',V.co)}</li>
       ${V.extra.map(x=>`<li>${x}</li>`).join('')}
-      <li>Lỡ lộ key: xoá key đó ở trang quản lý của ${V.co}, rồi tạo key mới.</li></ul></div></div>
+      <li>${t('keyLeakNote',V.co)}</li></ul></div></div>
   </div>
-  <div class="aic"><button class="btn ok" id="aiKGo" type="button" disabled>Lưu và bắt đầu</button></div>`;
+  <div class="aic"><button class="btn ok" id="aiKGo" type="button" disabled>${t('saveAndStart')}</button></div>`;
   const K=$('#aiK',pn),go=$('#aiKGo',pn),M=$('#aiKM',pn),KS=$('#aiKS',pn);
   if(KS)KS.onclick=()=>{const on=!KS.classList.contains('on');KS.classList.toggle('on',on);KS.setAttribute('aria-checked',on)};
   $$('[data-p]',pn).forEach(b=>b.onclick=()=>{if(b.dataset.p!==pv)aiSetup(pn,fromSettings,b.dataset.p)});
@@ -2325,12 +2707,12 @@ function aiSetup(pn,fromSettings,pv){aiVoiceStop(true);AVst='';pv=AIP[pv]?pv:aiC
   K.onkeydown=e=>{if(e.key==='Enter'&&!go.disabled)go.click()};
   $('#aiX',pn).onclick=()=>closeSheet();
   shGuard=()=>!!K.value.trim();
-  go.onclick=async()=>{const k=K.value.trim().replace(/\s+/g,'');if(pv==='anthropic'&&!/^sk-ant-/.test(k)){M.textContent='Key Anthropic bắt đầu bằng “sk-ant-”. Kiểm tra lại nhé.';M.classList.add('bad');return}
-    go.disabled=true;go.textContent='Đang kiểm tra…';let A=null,list=null;
+  go.onclick=async()=>{const k=K.value.trim().replace(/\s+/g,'');if(pv==='anthropic'&&!/^sk-ant-/.test(k)){M.textContent=t('anthropicKeyFormat');M.classList.add('bad');return}
+    go.disabled=true;go.textContent=t('checkingDots');let A=null,list=null;
     /* kiểm tra key bằng lệnh miễn phí (xem thông tin / danh sách model), không tốn token */
     try{if(pv==='anthropic'){const r=await aiClient(k);A=r.A;await r.c.models.retrieve(aiModel('anthropic'))}
       else{if(V.chk)await aiFetch(pv,k,V.chk);list=await aiFetch(pv,k,V.mp||'/models');if(!aiPickList(pv,list).length)throw Object.assign(new Error('Key này chưa có model chat nào để dùng.'),{http:400})}
-      if(aiCfg.p!==pv){aiCfg.p=pv;aiNew()}aiCfg.k[pv]=k;if(list)aiSetModels(pv,list);aiSave();if(KS&&KS.classList.contains('on')&&cloud.key&&!aikOn())await aikEnable();hap('ok');toast(aikOn()&&cloud.key?'Đã lưu và đồng bộ API key':'Đã lưu API key trên máy này','check');
+      if(aiCfg.p!==pv){aiCfg.p=pv;aiNew()}aiCfg.k[pv]=k;if(list)aiSetModels(pv,list);aiSave();if(KS&&KS.classList.contains('on')&&cloud.key&&!aikOn())await aikEnable();hap('ok');toast(aikOn()&&cloud.key?t('savedAndSynced'):t('savedLocalOnly'),'check');
       if(fromSettings){closeSheet(true);openSettings();return}shGuard=null;aiChat(pn);if(kmSeen.aichat)setTimeout(()=>$('#aiIn',pn)?.focus(),50)}
     catch(e){if(pv==='anthropic')aiCli=null;M.textContent=aiIsAuth(A,e)?'Key không đúng hoặc đã bị thu hồi. Chép lại key từ trang quản lý nhé.':pv==='anthropic'?aiErr(A,e):aiErrH(e,pv);M.classList.add('bad');hap('warn');go.disabled=false;go.textContent='Lưu và bắt đầu'}};
   if(!coachSheet('aisu',()=>aiPn===pn&&pn.classList.contains('aisu')&&!!pn.isConnected))setTimeout(()=>K.focus({preventScroll:true}),RM?0:320)}
@@ -2361,8 +2743,15 @@ function drawAIGroup(box){const p=aiCfg.p,V=AIP[p],k=aiKey(),L=aiCfg.l[p]||[];
 $('#aiBtn').innerHTML=`<span class="aig" aria-hidden="true"></span>${ui('aistar')}`;$('#aiBtn').onclick=()=>openAI();
 
 /* ================= shell ================= */
-const VIEWS={habit:'Thói quen',task:'Công việc',cal:'Lịch',note:'Ghi chú'};let view='habit';
-$$('.tab').forEach(b=>{const v=b.dataset.v;b.innerHTML=`<svg viewBox="0 0 24 24" class="u" aria-hidden="true"><g class="io">${U[v]}</g><g class="if">${U['tf_'+v]}</g></svg><span>${VIEWS[v]}</span>`;b.onclick=()=>{clearTimeout(tapT);show(b.dataset.v)}});
+const VKEYS=['habit','task','cal','note'],VK={habit:'tabHabit',task:'tabTask',cal:'tabCal',note:'tabNote'};let view='habit';
+function bindTabLabels(){$$('.tab').forEach(b=>{const v=b.dataset.v;b.innerHTML=`<svg viewBox="0 0 24 24" class="u" aria-hidden="true"><g class="io">${U[v]}</g><g class="if">${U['tf_'+v]}</g></svg><span>${t(VK[v])}</span>`;b.onclick=()=>{clearTimeout(tapT);show(b.dataset.v)}})}
+bindTabLabels();
+function applyStaticLabels(){$('#editBtn').textContent=t('editList');$('#calBtn').textContent=t('manageCal');
+  const nq=$('#nq');if(nq){nq.placeholder=t('searchNotes');nq.setAttribute('aria-label',t('searchNotes'))}
+  $('#aiBtn')?.setAttribute('aria-label',t('tabAI'));$('#gear')?.setAttribute('aria-label',t('settings'));
+  $('#tabs')?.setAttribute('aria-label',t('switchView'));$('#pageT').textContent=t(VK[view]);
+  $('#fab')?.setAttribute('aria-label',view==='note'?t('addNote'):t('addTask'))}
+applyStaticLabels();
 /* glass lens: slides to the active tab; press and drag along the bar to scrub between tabs (like iOS) */
 const tabsEl=$('#tabs'),lens=$('.lens',tabsEl);let restT=0;
 function placeLens(b,x){if(tabsEl.classList.contains('ai')){b=$('#aiBtn');x=null}if(!b)return;const w=b.offsetWidth;lens.style.width=w+'px';
@@ -2395,10 +2784,10 @@ tabsEl.addEventListener('click',e=>{if(!eatClick)return;const h=e.target.closest
 addEventListener('resize',()=>placeLens($('.tab.on',tabsEl)));
 $('#fab').innerHTML=ui('plus');$('#fab').onclick=()=>view==='task'?openTask(null,tV==='w'&&tDay?tDay:undefined):view==='cal'?openTask(null,selC):openNote(null);
 $('#srchIc').innerHTML=ui('search');
-function show(v){if(!VIEWS[v])v='habit';const motGo=view!==v&&tabsEl.classList.contains('ready');if(motGo)hap();view=v;for(const k in VIEWS)$('#v-'+k).hidden=k!==v;
+function show(v){if(!VK[v])v='habit';const motGo=view!==v&&tabsEl.classList.contains('ready');if(motGo)hap();view=v;for(const k of VKEYS)$('#v-'+k).hidden=k!==v;
   $$('.tab').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   placeLens($('.tab.on',tabsEl));if(!tabsEl.classList.contains('ready'))requestAnimationFrame(()=>tabsEl.classList.add('ready'));
-  $('#pageT').textContent=VIEWS[v];$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='note'?'Thêm ghi chú':'Thêm công việc');
+  $('#pageT').textContent=t(VK[v]);$('#fab').hidden=v==='habit';$('#fab').setAttribute('aria-label',v==='note'?t('addNote'):t('addTask'));
   if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
   if(v==='task')renderTasks();if(v==='note')renderNotes();if(v==='cal'){renderCal();refreshCals()}window.scrollTo(0,0);if(motGo&&MOTS[v])motSet(true,MOTS[v]);coachMaybe(v)}
 function renderAll(){applyAcc();motName();renderHabits();renderTasks();renderCal();renderNotes();drawHint();drawAcctHint()}
@@ -2412,69 +2801,69 @@ const kmSave=()=>{try{localStorage.setItem(KMK,JSON.stringify(kmSeen))}catch(e){
 const shown=el=>{if(!el)return null;const r=el.getBoundingClientRect();return r.width>0&&r.height>0?el:null};
 const firstOf=(...s)=>{for(const x of s){const e=shown($(x));if(e)return e}return null};
 const TSTEP={
-  mot:{el:()=>$('#motT'),t:'Lời động viên',p:'Mỗi lần mở tab và mỗi khi xong một việc sẽ có câu mới. Xong hết việc đến hạn để thấy pháo tay.'},
-  seg:{el:()=>$('#tcard .tseg'),t:'Hôm nay hoặc cả tuần',p:'Chuyển sang Tuần để xem mọi việc đến hạn trong 7 ngày, kèm biểu đồ deadline.'},
-  chart:{el:()=>firstOf('#tch'),t:'Biểu đồ deadline',p:'Mỗi cột là một ngày: xanh là đã xong, xám là còn lại, đỏ là quá hạn. Chạm một cột để lọc việc ngày đó, vuốt ngang để đổi tuần.'}};
-const AISTEP={el:()=>$('#aiBtn'),t:'Trợ lý AI',p:'Chạm ngôi sao để chat: nhờ tạo thói quen, thêm việc bằng lời bình thường hoặc xin gợi ý. Lần đầu cần API key của bạn; Groq, Gemini và OpenRouter có gói miễn phí.'};
+  mot:{el:()=>$('#motT'),t:()=>tr('tcMotLine'),p:()=>tr('tcMotTaskP')},
+  seg:{el:()=>$('#tcard .tseg'),t:()=>tr('tcWeekOrMonth2'),p:()=>tr('tcWeekOrMonth2P')},
+  chart:{el:()=>firstOf('#tch'),t:()=>tr('tcDeadlineChart'),p:()=>tr('tcDeadlineChartP')}};
+const AISTEP={el:()=>$('#aiBtn'),t:()=>tr('tcAiStep'),p:()=>tr('tcAiStepP')};
 const TOURS={
  ai:[AISTEP],
  /* ba tour nằm trong sheet (startCoach(k,true), gọi qua coachSheet): màn nhập key, màn chat, nhóm Trợ lý AI trong Cài đặt */
  aisu:[
-  {el:()=>$('#sheet .aipv'),t:'Chọn nhà cung cấp',p:'Nhóm đầu có gói miễn phí: Groq, Gemini và OpenRouter, chỉ cần đăng ký tài khoản. Claude, GPT và DeepSeek tính phí theo lượt dùng.'},
-  {el:()=>$('#sheet .aist'),t:'Lấy API key',p:'Làm theo từng bước để tạo key trên trang của nhà cung cấp bạn chọn.'},
-  {el:()=>$('#sheet #aiK'),t:'Dán key và lưu',p:'App kiểm tra key miễn phí trước khi lưu. Key chỉ nằm trên máy này, trừ khi bạn bật Đồng bộ key trong Cài đặt.'}],
+  {el:()=>$('#sheet .aipv'),t:()=>tr('tcPickProvider'),p:()=>tr('tcPickProviderP')},
+  {el:()=>$('#sheet .aist'),t:()=>tr('tcGetApiKey'),p:()=>tr('tcGetApiKeyP')},
+  {el:()=>$('#sheet #aiK'),t:()=>tr('tcPasteKey'),p:()=>tr('tcPasteKeyP')}],
  aichat:[
-  {el:()=>$('#sheet .aih .pvl'),t:'Đang dùng',p:'Nhà cung cấp và model hiện tại. Đổi trong Cài đặt → Trợ lý AI.'},
-  {el:()=>$('#sheet .aif'),t:'Nhắn như nói chuyện',p:'Ví dụ “thêm việc nộp báo cáo thứ Sáu” hay “tạo thói quen đọc sách”. Trợ lý làm giúp hoặc gợi ý cho bạn.'},
-  {el:()=>$('#sheet #aiMic'),t:'Nói thay vì gõ',p:'Chạm micro rồi nói, bấm ✓ khi xong. Chữ hiện vào ô để bạn xem lại, không tự gửi.'},
-  {el:()=>$('#sheet #aiNew'),t:'Cuộc trò chuyện mới',p:'Bắt đầu lại từ đầu khi muốn hỏi chuyện khác.'}],
+  {el:()=>$('#sheet .aih .pvl'),t:()=>tr('tcCurrentlyUsing'),p:()=>tr('tcCurrentlyUsingP')},
+  {el:()=>$('#sheet .aif'),t:()=>tr('tcChatNaturally'),p:()=>tr('tcChatNaturallyP')},
+  {el:()=>$('#sheet #aiMic'),t:()=>tr('tcSpeakNotType'),p:()=>tr('tcSpeakNotTypeP')},
+  {el:()=>$('#sheet #aiNew'),t:()=>tr('tcNewConvo2'),p:()=>tr('tcNewConvo2P')}],
  aiset:[
-  {el:()=>$('#sheet #sAIY'),t:'Đồng bộ key',p:'Bật để dùng key trên điện thoại, máy tính khác mà không phải nhập lại. Key được mã hoá trên máy trước khi gửi.'}],
+  {el:()=>$('#sheet #sAIY'),t:()=>tr('tcKeySync'),p:()=>tr('tcKeySyncP')}],
  set:[
-  {el:()=>$('#sheet #sName'),t:'Tên của bạn',p:'Tên hiện trên lời động viên ở tab Thói quen và Công việc.'},
-  {el:()=>$('#sheet #sHap'),t:'Rung khi chạm',p:'Bật hoặc tắt rung nhẹ khi đánh dấu, chuyển mục và kéo làm mới.'},
-  {el:()=>$('#sheet #gNoti'),t:'Thông báo',p:'Nhắc thói quen và việc đến hạn đúng giờ bạn chọn.'},
-  {el:()=>$('#sheet #gMot'),t:'Nhắc động lực',p:'Bật để nhận câu động lực vào các khung giờ Sáng, Trưa, Tối trong ngày.'},
-  {el:()=>$('#sheet #gCal'),t:'Lịch',p:'Kết nối lịch Google, iPhone hay Outlook và chọn nhắc trước sự kiện.'},
-  {el:()=>$('#sheet #gAI'),t:'Trợ lý AI',p:'Chọn nhà cung cấp, nhập key và đồng bộ key giữa các máy.'},
-  {el:()=>$('#sheet #gSync'),t:'Đồng bộ',p:'Dùng chung dữ liệu giữa điện thoại và máy tính bằng một mã đồng bộ.'},
-  {el:()=>$('#sheet #sBak'),t:'Sao lưu & khôi phục',p:'Tạo file sao lưu hoặc khôi phục khi đổi máy.'},
-  {el:()=>$('#sheet #sCoach'),t:'Xem lại hướng dẫn',p:'Quay lại đây bất cứ lúc nào để chọn mục muốn xem lại.'}],
+  {el:()=>$('#sheet #sName'),t:()=>tr('tcYourName'),p:()=>tr('tcYourNameP')},
+  {el:()=>$('#sheet #sHap'),t:()=>tr('tcHaptics'),p:()=>tr('tcHapticsP')},
+  {el:()=>$('#sheet #gNoti'),t:()=>tr('tcNotifications2'),p:()=>tr('tcNotifications2P')},
+  {el:()=>$('#sheet #gMot'),t:()=>tr('tcMotivReminders'),p:()=>tr('tcMotivRemindersP')},
+  {el:()=>$('#sheet #gCal'),t:()=>tr('tcCalendarStep'),p:()=>tr('tcCalendarStepP')},
+  {el:()=>$('#sheet #gAI'),t:()=>tr('tcAiAssistStep'),p:()=>tr('tcAiAssistStepP')},
+  {el:()=>$('#sheet #gSync'),t:()=>tr('tcSyncStep'),p:()=>tr('tcSyncStepP')},
+  {el:()=>$('#sheet #sBak'),t:()=>tr('tcBackupStep'),p:()=>tr('tcBackupStepP')},
+  {el:()=>$('#sheet #sCoach'),t:()=>tr('tcReplayCoach'),p:()=>tr('tcReplayCoachP')}],
  taskw:[TSTEP.seg],taskc:[TSTEP.chart],taskm:[TSTEP.mot],
  habit:[
-  {el:()=>$('#mot'),t:'Lời động viên',p:'Mỗi lần mở tab sẽ có một câu mới. Làm xong hết thói quen trong ngày để thấy pháo tay. Đặt tên của bạn trong Cài đặt.'},
-  {el:()=>$('#hcard .hd > div'),t:'Tiến độ trong ngày',p:'Ngày đang xem và số thói quen bạn đã hoàn thành.'},
-  {el:()=>$('#hcard .st'),t:'Chuỗi ngày',p:'Làm xong hết thói quen trong ngày để thắp lửa. Càng nhiều ngày liền nhau, chuỗi càng dài.'},
-  {el:()=>$('#hcard .wn'),t:'Chuyển tuần',p:'Dùng ‹ › để xem lại các tuần trước. Nút “Hôm nay” đưa bạn về ngày hiện tại.'},
-  {el:()=>$('#wk'),t:'Dải ngày trong tuần',p:'Mỗi vòng tròn tô dần theo số thói quen đã xong. Chạm một ngày cũ để xem hoặc đánh dấu bù, vuốt ngang để đổi tuần.'},
-  {el:()=>firstOf('#todo .row','#done .row'),t:'Đánh dấu thói quen',p:'Chạm vào một thói quen để đánh dấu đã xong. Chạm lại trong mục “Đã xong” để bỏ đánh dấu.'},
-  {el:()=>$('#editBtn'),t:'Sửa danh sách',p:'Thêm thói quen, đổi tên, chọn biểu tượng, hoặc giữ và kéo để sắp xếp lại.'},
-  {el:()=>$('#tabs'),t:'Chuyển mục',p:'Chạm để mở Công việc, Lịch hay Ghi chú. Bạn cũng có thể giữ và kéo ngang trên thanh để lướt qua các mục.'},
+  {el:()=>$('#mot'),t:()=>tr('tcMotLine2'),p:()=>tr('tcMotLine2P')},
+  {el:()=>$('#hcard .hd > div'),t:()=>tr('tcTodayProgress'),p:()=>tr('tcTodayProgressP')},
+  {el:()=>$('#hcard .st'),t:()=>tr('tcStreakStep'),p:()=>tr('tcStreakStepP')},
+  {el:()=>$('#hcard .wn'),t:()=>tr('tcSwitchWeek'),p:()=>tr('tcSwitchWeekP')},
+  {el:()=>$('#wk'),t:()=>tr('tcDayStrip'),p:()=>tr('tcDayStripP')},
+  {el:()=>firstOf('#todo .row','#done .row'),t:()=>tr('tcCheckHabit'),p:()=>tr('tcCheckHabitP')},
+  {el:()=>$('#editBtn'),t:()=>tr('tcEditList'),p:()=>tr('tcEditListP')},
+  {el:()=>$('#tabs'),t:()=>tr('tcSwitchTabs'),p:()=>tr('tcSwitchTabsP')},
   AISTEP,
-  {el:()=>$('#gear'),t:'Cài đặt',p:'Đặt tên, bật tắt thông báo, rung, nhắc sự kiện và đồng bộ bằng công tắc. Sao lưu dữ liệu hoặc xem lại các hướng dẫn này bất cứ lúc nào.'}],
+  {el:()=>$('#gear'),t:()=>tr('tcSettingsStep'),p:()=>tr('tcSettingsStepP')}],
  task:[
-  {el:()=>$('#tcard .hd'),t:'Tiến độ công việc',p:'Vòng tròn đầy dần khi bạn hoàn thành các việc đến hạn hôm nay, hoặc trong tuần khi xem theo Tuần.'},
+  {el:()=>$('#tcard .hd'),t:()=>tr('tcTaskProgress'),p:()=>tr('tcTaskProgressP')},
   TSTEP.mot,TSTEP.seg,TSTEP.chart,
-  {el:()=>firstOf('#tList .grp .lab','#tList .empty'),t:'Nhóm theo hạn',p:'Công việc tự xếp vào các nhóm Quá hạn, Hôm nay, Ngày mai, Sắp tới và Chưa đặt hạn.'},
-  {el:()=>firstOf('#tList .row .cb'),t:'Hoàn thành công việc',p:'Chạm vào vòng tròn để đánh dấu xong. Chạm vào tên việc để mở chi tiết và sửa.'},
-  {el:()=>firstOf('#tList .row .meta'),t:'Thông tin nhanh',p:'Hạn, số việc con, tập tin đính kèm và giờ nhắc hiện ngay dưới tên việc.'},
-  {el:()=>shown($('#fab')),t:'Thêm công việc',p:'Đặt hạn, chọn giờ nhắc sau khi có ngày, chia nhỏ thành việc con và đính kèm tập tin.'},
-  {el:()=>firstOf('#tDlab'),t:'Việc đã xong',p:'Việc đã hoàn thành gom lại ở đây. Bấm “Xem tất cả” để mở toàn bộ danh sách.'}],
+  {el:()=>firstOf('#tList .grp .lab','#tList .empty'),t:()=>tr('tcGroupByDue'),p:()=>tr('tcGroupByDueP')},
+  {el:()=>firstOf('#tList .row .cb'),t:()=>tr('tcCompleteTask'),p:()=>tr('tcCompleteTaskP')},
+  {el:()=>firstOf('#tList .row .meta'),t:()=>tr('tcQuickInfo'),p:()=>tr('tcQuickInfoP')},
+  {el:()=>shown($('#fab')),t:()=>tr('tcAddTask2'),p:()=>tr('tcAddTask2P')},
+  {el:()=>firstOf('#tDlab'),t:()=>tr('tcDoneTasks'),p:()=>tr('tcDoneTasksP')}],
  cal:[
-  {el:()=>$('#ccard .cseg'),t:'Tuần hoặc tháng',p:'Chuyển giữa dải tuần gọn gàng và lưới cả tháng.'},
-  {el:()=>$('#ccard .wn'),t:'Chuyển tuần, tháng',p:'Dùng ‹ › để đi tới hoặc lùi lại. Nút “Hôm nay” đưa bạn về ngày hiện tại.'},
-  {el:()=>firstOf('#cwk','#cmg'),t:'Chọn ngày',p:'Chạm một ngày để xem lịch trình. Chấm màu bên dưới cho biết ngày đó có sự kiện.'},
+  {el:()=>$('#ccard .cseg'),t:()=>tr('tcWeekOrMonth'),p:()=>tr('tcWeekOrMonthP')},
+  {el:()=>$('#ccard .wn'),t:()=>tr('tcSwitchWeekMonth'),p:()=>tr('tcSwitchWeekMonthP')},
+  {el:()=>firstOf('#cwk','#cmg'),t:()=>tr('tcPickDay'),p:()=>tr('tcPickDayP')},
   {el:()=>firstOf('#cList .cempty','#cList .adc','#cList .ev','#cList .empty'),
-   t:el=>el.matches('.cempty')?'Kết nối lịch':'Lịch trình trong ngày',
-   p:el=>el.matches('.cempty')?'Thêm lịch Google, iPhone hay Outlook bằng link iCal, có hướng dẫn từng bước. Sự kiện sẽ hiện ngay tại đây.':'Sự kiện từ các lịch đã kết nối và công việc có giờ nhắc nằm chung một dòng thời gian. Chạm để xem chi tiết.'},
-  {el:()=>firstOf('#cBell'),t:'Nhắc sự kiện',p:'Nhận thông báo trước khi sự kiện bắt đầu, từ 5 phút đến 1 giờ.'},
-  {el:()=>firstOf('#cRf'),t:'Cập nhật lịch',p:'Lịch tự làm mới định kỳ. Chạm để tải lại ngay.'},
-  {el:()=>$('#calBtn'),t:'Quản lý lịch',p:'Thêm lịch mới, đổi màu, tạm ẩn hoặc gỡ các lịch đã kết nối.'},
-  {el:()=>shown($('#fab')),t:'Thêm việc vào ngày này',p:'Tạo công việc có hạn đúng ngày đang chọn trên lịch.'}],
+   t:el=>el.matches('.cempty')?tr('tcConnectCal2'):tr('tcDaySchedule'),
+   p:el=>el.matches('.cempty')?tr('tcConnectCal2P'):tr('tcDayScheduleP')},
+  {el:()=>firstOf('#cBell'),t:()=>tr('tcEventReminder'),p:()=>tr('tcEventReminderP')},
+  {el:()=>firstOf('#cRf'),t:()=>tr('tcCalRefresh'),p:()=>tr('tcCalRefreshP')},
+  {el:()=>$('#calBtn'),t:()=>tr('manageCal'),p:()=>tr('tcManageCal2P')},
+  {el:()=>shown($('#fab')),t:()=>tr('tcAddTaskThisDay'),p:()=>tr('tcAddTaskThisDayP')}],
  note:[
-  {el:()=>$('#v-note .srch'),t:'Tìm ghi chú',p:'Gõ vài chữ để lọc theo tiêu đề và nội dung.'},
-  {el:()=>firstOf('#notes .nc'),t:'Ghi chú của bạn',p:'Chạm để mở và sửa, mọi thay đổi đều tự lưu. Ghi chú đã ghim luôn nằm trên cùng.'},
-  {el:()=>shown($('#fab')),t:'Viết ghi chú mới',p:'Chạm để bắt đầu viết. Dùng nút ghim trong ghi chú để giữ nó ở đầu danh sách.'}]};
+  {el:()=>$('#v-note .srch'),t:()=>tr('tcSearchNotes2'),p:()=>tr('tcSearchNotes2P')},
+  {el:()=>firstOf('#notes .nc'),t:()=>tr('tcYourNotes'),p:()=>tr('tcYourNotesP')},
+  {el:()=>shown($('#fab')),t:()=>tr('tcWriteNote'),p:()=>tr('tcWriteNoteP')}]};
 
 /* hình khung theo hình phần tử: đọc border-radius thật; tròn/pill thì khung tròn/pill, vuông/chữ nhật thì bo đúng bán kính + phần đệm */
 function shapeRadius(el,r,w,h,pad){const v=(getComputedStyle(el).borderTopLeftRadius||'0').split(' ')[0],half=Math.min(r.width,r.height)/2;
@@ -2495,13 +2884,13 @@ function coachKick(){if(kmWant&&kmWant===view)coachMaybe(view,700)}
 const kmWill=k=>!kmSeen[k]&&!KM&&introSeen()&&!$('#ob');
 function coachSheet(k,ok,delay=460){if(!kmWill(k))return false;setTimeout(()=>{if(kmWill(k)&&sheetOpen()&&ok())startCoach(k,true)},RM?80:delay);return true}
 /* Cài đặt → Xem lại hướng dẫn: chọn một mục, app chuyển sang đó và chỉ chạy tour của mục đó (không đụng cờ đã xem của mục khác) */
-const COACH_LIST=[['habit','habit','Thói quen','Tiến độ, chuỗi ngày, dải tuần'],['task','task','Công việc','Hạn, biểu đồ tuần, việc con'],['cal','cal','Lịch','Tuần, tháng, sự kiện, nhắc'],['note','note','Ghi chú','Tìm, ghim, viết ghi chú'],['ai','aistar','Trợ lý AI','Chat, nói thay vì gõ, key'],['set','gear','Cài đặt','Tên, thông báo, đồng bộ, sao lưu']];
+const COACH_LIST=()=>[['habit','habit',tr('clHabits'),tr('clHabitsD')],['task','task',tr('clTasks'),tr('clTasksD')],['cal','cal',tr('clCal'),tr('clCalD')],['note','note',tr('clNote'),tr('clNoteD')],['ai','aistar',tr('clAi'),tr('clAiD')],['set','gear',tr('clSet'),tr('clSetD')]];
 function openCoachPick(){openSheet(pn=>{pn.classList.add('stg');
-  pn.innerHTML=`<h2>Xem lại hướng dẫn</h2><p class="m">Chọn mục muốn xem. App sẽ chuyển sang mục đó và chỉ hiện hướng dẫn của mục đó.</p>
-  <div class="sl">${COACH_LIST.map(([k,ic,t,d])=>navRow('cp-'+k,ic,t,d)).join('')}</div>
-  <div class="sl"><button class="si" id="cpBack" type="button">${ui('chev')}<div>Quay lại Cài đặt</div></button></div>`;
+  pn.innerHTML=`<h2>${t('reviewCoach')}</h2><p class="m">${t('coachPickSub')}</p>
+  <div class="sl">${COACH_LIST().map(([k,ic,t2,d])=>navRow('cp-'+k,ic,t2,d)).join('')}</div>
+  <div class="sl"><button class="si" id="cpBack" type="button">${ui('chev')}<div>${t('backToSettings')}</div></button></div>`;
   $('#cpBack',pn).onclick=openSettings;
-  COACH_LIST.forEach(([k])=>{$('#cp-'+k,pn).onclick=()=>coachGo(k)})},null,'Xem lại hướng dẫn')}
+  COACH_LIST().forEach(([k])=>{$('#cp-'+k,pn).onclick=()=>coachGo(k)})},null,t('reviewCoach'))}
 function coachGo(k){closeSheet(true);clearTimeout(kmT);const run=(key,inSheet)=>setTimeout(()=>{if(!KM&&!$('#ob'))startCoach(key,inSheet)},RM?120:520);
   if(k==='ai'){setTimeout(()=>{openAI();kmWant=null;run(aiKey()?'aichat':'aisu',true)},RM?0:260);return}
   if(k==='set'){setTimeout(()=>{openSettings();kmWant=null;run('set',true)},RM?0:260);return}
