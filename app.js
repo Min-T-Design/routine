@@ -1,6 +1,6 @@
 'use strict';
 {
-const VER='1.55.0';
+const VER='1.56.0';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const E='cubic-bezier(.22,.8,.24,1)',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -441,6 +441,7 @@ const STR={
  calEventsUpdated:{vi:(n,when)=>`${n} sự kiện · cập nhật ${when}`,en:(n,when)=>`${n} event${n===1?'':'s'} · updated ${when}`},calNotLoaded:{vi:'Chưa tải',en:'Not loaded'},
  calBackBtn:{vi:'Lịch',en:'Calendars'},editCal:{vi:'Sửa lịch',en:'Edit calendar'},addCal:{vi:'Thêm lịch',en:'Add calendar'},
  calOther:{vi:'Khác',en:'Other'},icalLink:{vi:'Link lịch (iCal)',en:'Calendar link (iCal)'},pasteFromClipboard:{vi:'Dán từ bộ nhớ',en:'Paste from clipboard'},
+ icalPh:{vi:'https://… hoặc webcal://…',en:'https://… or webcal://…'},
  displayName:{vi:'Tên hiển thị',en:'Display name'},displayNamePh:{vi:'Tự lấy từ lịch nếu để trống',en:'Auto-filled from the calendar if left blank'},
  colorLabel:{vi:'Màu',en:'Color'},showInApp:{vi:'Hiện trong app',en:'Show in app'},
  deleteCal:{vi:'Xoá lịch',en:'Delete calendar'},
@@ -2183,7 +2184,7 @@ function openCals(adding,editId){openSheet(pn=>{pn.classList.add('cm');
     const ex=id?S.cals.find(c=>c.id===id):null;let src=ex?null:'google',col=ex?ex.c:CCOL[S.cals.length%CCOL.length],off=!!ex?.off;
     pn.innerHTML=`<div class="evh"><button class="bk2" type="button">${ui('chev')}${t('calBackBtn')}</button><h2>${ex?t('editCal'):t('addCal')}</h2><span></span></div>
       ${ex?'':`<div class="seg" role="tablist"><button type="button" data-s="google" class="on">Google</button><button type="button" data-s="apple">iPhone / Mac</button><button type="button" data-s="other">${t('calOther')}</button></div><div class="gd" id="cmG"></div>`}
-      <label class="fl2">${t('icalLink')}<textarea id="cmU" rows="2" placeholder="https://… hoặc webcal://…" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+      <label class="fl2">${t('icalLink')}<textarea id="cmU" rows="2" placeholder="${t('icalPh')}" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
       ${ex?'':'<button class="mb" id="cmP" type="button">'+ui('paste')+t('pasteFromClipboard')+'</button>'}
       <label class="fl2">${t('displayName')}<input id="cmN" maxlength="60" placeholder="${t('displayNamePh')}"></label>
       <div class="fl2">${t('colorLabel')}<div class="cols" id="cmC"></div></div>
@@ -2402,7 +2403,8 @@ const AI_TOOLS=[
    question:{type:'string',description:'Câu hỏi lại cho các việc còn thiếu thông tin (giờ, ngày, một lần hay mỗi ngày). Đánh số theo việc nếu hỏi nhiều ý. Bỏ trống nếu không cần hỏi.'},
    options:{type:'array',maxItems:4,items:{type:'string'},description:'Vài câu trả lời nhanh, ngắn (dưới 30 ký tự) cho question'}},
    required:['items'],additionalProperties:false}}];
-const AI_Q=['Gợi ý 3 thói quen buổi sáng cho mình','Sắp xếp việc hôm nay giúp mình','Mai 7h đi gym, 9h họp nhóm, tối nhắc gọi mẹ','Tuần này mình giữ thói quen thế nào?'];
+const AI_Q_VI=['Gợi ý 3 thói quen buổi sáng cho mình','Sắp xếp việc hôm nay giúp mình','Mai 7h đi gym, 9h họp nhóm, tối nhắc gọi mẹ','Tuần này mình giữ thói quen thế nào?'];
+const AI_Q_EN=['Suggest 3 morning habits for me','Help me sort out today\'s tasks','Tomorrow 7am gym, 9am team meeting, remind me to call mom tonight','How am I doing with my habits this week?'];
 
 /* dữ liệu hiện tại gửi kèm (đủ để tư vấn, không gửi ghi chú hay tập tin) */
 function aiSnap(){const d=fromKey(TODAY),L=[`Hôm nay: ${WL[d.getDay()]}, ${TODAY}.`];if(S.name)L.push('Tên người dùng: '+S.name+'.');
@@ -2543,7 +2545,7 @@ function aiDraw(scroll){const pn=aiPn;if(!pn||!pn.isConnected)return;const L=$('
   if(!AI.ui.length){const w=mk('div','aiw');w.innerHTML=`<div class="aiwi">${ui('aistar')}</div><h3></h3><p>${t('aiWelcomeSub')}</p><div class="aiq"></div>`;
     $('h3',w).textContent=t('aiGreet',S.name||t('youFallback'));
     if(!pn.dataset.w){w.classList.add('nw');pn.dataset.w='1'}
-    AI_Q.forEach((q,i)=>{const b=mk('button','chip');b.type='button';b.style.setProperty('--i',i);b.innerHTML=`<span></span>${ui('send')}`;$('span',b).textContent=q;b.onclick=()=>aiSend(q);$('.aiq',w).append(b)});L.append(w)}
+    (CL==='en'?AI_Q_EN:AI_Q_VI).forEach((q,i)=>{const b=mk('button','chip');b.type='button';b.style.setProperty('--i',i);b.innerHTML=`<span></span>${ui('send')}`;$('span',b).textContent=q;b.onclick=()=>aiSend(q);$('.aiq',w).append(b)});L.append(w)}
   let prev='';
   for(const m of AI.ui){const grp=prev===m.r?' gp':'';prev=m.r;
     if(m.r==='u'){const b=mk('div','am u'+grp);b.textContent=m.t;nw(b,m);L.append(b);m.sn=1;continue}
